@@ -101,17 +101,22 @@ for (const larg of LARGURAS) {
   ok(s.esboco === 0 && !s.formulario, 'apagar a caixa tira o esboço');
   cls.apagar = s.cls - cls.esboco;
   if (SERVIDOR) ok(pedidos.length > 0 && pedidos.every((u) => /acao=reagir/.test(u)), 'só a reação foi ao servidor (' + pedidos.length + ')' + (pedidos.some((u) => !/acao=reagir/.test(u)) ? ': ' + pedidos.join(' ') : ''));
-  else ok(pedidos.length === 0, 'nenhuma requisição enquanto ela digita' + (pedidos.length ? ': ' + pedidos.join(' ') : ''));
+  /* (sem SERVIDOR) o esboço é do aparelho: nada vai ao servidor além da anotação da fase 1b, quando o servidor tem a reação ligada */
+  else { const outros = pedidos.filter((u) => !/acao=reagir/.test(u)); ok(outros.length === 0, 'nenhuma requisição enquanto ela digita (além da anotação)' + (outros.length ? ': ' + outros.join(' ') : '')); }
 
   await page.fill('#o-texto', PEDIDO);
   await espera(PAUSA);
   const n = await page.locator('#o-log .msg--agente').count();
   /* o dublê responde em menos de 1 s (o Zero real leva ~20 s): a resposta atrasa 3 s para o esboço firme ficar à vista */
-  await page.route('**/api/vendas**', async (r) => { if (r.request().method() === 'POST') await espera(3000); await r.continue(); });
+  /* (PR 3b) o corpo da mensagem do Enter: leva o rascunho firme, só { acao, peca } */
+  let corpoMensagem = null;
+  await page.route('**/api/vendas**', async (r) => { if (/acao=mensagem/.test(r.request().url())) corpoMensagem = r.request().postDataJSON(); if (r.request().method() === 'POST') await espera(3000); await r.continue(); });
   await page.press('#o-texto', 'Enter');
   await espera(1200);
   s = await estado(page, sel);
   ok(s.esboco === 0 && s.ajustado, 'o Enter firma: sem esboço, com "Ajustado"');
+  const esperado = { acao: 'entra', peca: SERVIDOR ? 'galeria' : 'formulario' };
+  ok(!!corpoMensagem && JSON.stringify(corpoMensagem.rascunho) === JSON.stringify(esperado), 'a mensagem leva o rascunho firme (' + JSON.stringify(corpoMensagem && corpoMensagem.rascunho) + ')');
   cls.enter = s.cls - cls.esboco - cls.apagar;
   if (process.env.FONTES) console.log('  deslocamentos até o Enter: ' + (await page.evaluate(() => window.__fontes.join(' | '))));
   await alvo.screenshot({ path: path.join(PASTA, 'firme-' + larg + '.png') });

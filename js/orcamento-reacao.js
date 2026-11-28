@@ -34,7 +34,7 @@
     var st = { carga: 'nao', fila: null, campo: null, timer: 0, ouvindo: false, falhou: false, E: null, espera: 0, tentativas: 0, novas: [] };
     /* o esboço: oficial (o plano validado de E.planta), esboco (o plano em esboço na tela), firme (o esboço firmado no Enter) e firmeEm (quantas
        mensagens havia no Enter) */
-    var aj = { carga: 'nao', falhou: false, oficial: null, oficialJson: '', chave: '', esboco: null, esbocoJson: '', doServidor: '', firme: null, firmeEm: 0, form: null, ouveFalha: false };
+    var aj = { carga: 'nao', falhou: false, oficial: null, oficialJson: '', chave: '', esboco: null, esbocoJson: '', doServidor: '', ajuste: null, firme: null, firmeAjuste: null, firmeTexto: '', firmeEm: 0, form: null, ouveFalha: false };
     var $ = function (id) { return doc.getElementById(id); };
 
     function falhar(e) {
@@ -115,7 +115,7 @@
     /* ---------- o nó em esboço (Fase 3, PR 2) ---------- */
     function falharAjuste(e) {
       aj.falhou = true;
-      aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.firme = null;
+      aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.ajuste = null; aj.firme = null; aj.firmeAjuste = null; aj.firmeTexto = '';
       if (win.console) win.console.warn('[beyon] ajuste', e && e.message ? e.message : e);
     }
     /* o plano oficial que a tela mostra: o de E.planta, com a forma do mapa (v3) e o desenho na página; senão, nada de esboço */
@@ -141,7 +141,7 @@
     }
     /* o mapa volta ao oficial, calado (sem status, sem luz): o esboço sai de cena */
     function voltarAoOficial() {
-      aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.firme = null;
+      aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.ajuste = null; aj.firme = null; aj.firmeAjuste = null; aj.firmeTexto = '';
       if (aj.oficial) win.BZMapa.atualizar(aj.oficial, { rascunho: true });
     }
     /* na pausa da digitação: o pedido dela vira o esboço; nada roteado (ou não coube) e havia esboço: o oficial volta */
@@ -152,7 +152,7 @@
       try {
         var texto = st.campo.value, pedido = texto.trim() ? win.BZMapaAjuste.rotear(texto) : null;
         var r = pedido ? win.BZMapaAjuste.aplicarAjuste(aj.oficial, pedido) : null;
-        if (r && r.ok) { desenharEsboco(r.plano, ''); return; }
+        if (r && r.ok) { desenharEsboco(r.plano, '', pedido); return; }
         /* (PR 3a) o esboço que veio da reação fica enquanto ela continua a MESMA frase (o texto de agora começa com o que foi lido) */
         if (!pedido && aj.doServidor && aj.esboco && texto.trim().indexOf(aj.doServidor) === 0 && !desdiz(texto.trim().slice(aj.doServidor.length))) return;
         if (aj.esboco || aj.firme) voltarAoOficial();   /* (revisão técnica) o firme também sai se ela troca ou apaga a frase */
@@ -162,11 +162,12 @@
        (reconferência 2) estreito: "que eu tirei", "sem medo", "nem sempre" são continuação comum, não desdizer */
     var DESDIZ = /(?:^|[^a-z])(?:nao|nunca|esquec\w*|desist\w*|cancel\w*|talvez|deixa pra la|deixa para la)(?:[^a-z]|$)|\?/;
     function desdiz(resto) { return !!resto && DESDIZ.test(win.BZOracao && win.BZOracao.semAcento ? win.BZOracao.semAcento(resto) : String(resto).toLowerCase()); }
-    function desenharEsboco(plano, doServidor) {
+    /* (PR 3b) ajuste: o { acao, peca } que gerou o esboço, para a mensagem do Enter levar como dica (rascunhoFirme) */
+    function desenharEsboco(plano, doServidor, ajuste) {
       var j = JSON.stringify(plano);
-      if (j === aj.esbocoJson) { aj.doServidor = doServidor; return; }
+      if (j === aj.esbocoJson) { aj.doServidor = doServidor; aj.ajuste = ajuste; return; }
       var x = win.BZMapa.atualizar(plano, { rascunho: true });
-      if (x && x.ok) { aj.esboco = plano; aj.esbocoJson = j; aj.firme = null; aj.doServidor = doServidor; }
+      if (x && x.ok) { aj.esboco = plano; aj.esbocoJson = j; aj.firme = null; aj.firmeAjuste = null; aj.firmeTexto = ''; aj.doServidor = doServidor; aj.ajuste = ajuste; }
     }
     /* ---------- Fase 3, PR 3a: quando o aparelho não sabe, a reação (js/orcamento-anotacao.js) pergunta ao servidor ----------
        precisaDoServidor(texto): o mapa oficial está na tela, o ajuste carregou e o roteador daqui não decidiu: a chamada de reação leva mapa: true.
@@ -186,7 +187,7 @@
         if (!ehObjeto(ajuste)) { if (aj.doServidor && aj.esboco) voltarAoOficial(); return false; }
         var r = win.BZMapaAjuste.aplicarAjuste(aj.oficial, { acao: ajuste.acao, peca: ajuste.peca });
         if (!r || !r.ok) return false;
-        desenharEsboco(r.plano, agora);
+        desenharEsboco(r.plano, agora, { acao: ajuste.acao, peca: ajuste.peca });
         return aj.doServidor === agora;
       } catch (e) { falharAjuste(e); return false; }
     }
@@ -198,10 +199,10 @@
       esbocar();
       if (aj.falhou || !aj.esboco) return;
       try {
-        var plano = aj.esboco, n = st.E && Array.isArray(st.E.mensagens) ? st.E.mensagens.length : 0;
-        aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = '';
+        var plano = aj.esboco, ajuste = aj.ajuste, n = st.E && Array.isArray(st.E.mensagens) ? st.E.mensagens.length : 0;
+        aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.ajuste = null;
         win.BZMapa.atualizar(plano, { rascunho: false });
-        aj.firme = plano; aj.firmeEm = n;
+        aj.firme = plano; aj.firmeAjuste = ajuste; aj.firmeTexto = st.campo.value.trim(); aj.firmeEm = n;
       } catch (e) { falharAjuste(e); }
     }
     /* (revisão técnica) o envio que não entrou (rede, servidor ocupado, releitura sem resposta): o js/orcamento.js avisa com
@@ -221,11 +222,11 @@
       if (aj.falhou) return;
       try {
         var of = oficialDe(E);
-        if (!of) { aj.oficial = null; aj.oficialJson = ''; aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.firme = null; return; }
+        if (!of) { aj.oficial = null; aj.oficialJson = ''; aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.ajuste = null; aj.firme = null; aj.firmeAjuste = null; aj.firmeTexto = ''; return; }
         /* (revisão técnica) a cola da planta redesenha o oficial também quando muda a versão, a origem ou o editável com o mesmo plano: o
            esboço na tela some, e a mesma frase tem de poder esboçar de novo */
         var j = JSON.stringify(of), p = E.planta, chave = p.versao + '|' + p.origem + '|' + E.planta_editavel, novo = j !== aj.oficialJson || chave !== aj.chave;
-        if (novo) { aj.oficial = of; aj.oficialJson = j; aj.chave = chave; aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.firme = null; }
+        if (novo) { aj.oficial = of; aj.oficialJson = j; aj.chave = chave; aj.esboco = null; aj.esbocoJson = ''; aj.doServidor = ''; aj.ajuste = null; aj.firme = null; aj.firmeAjuste = null; aj.firmeTexto = ''; }
         ouvirEnvio();
         carregarAjuste();   /* (depois do oficial: ao chegar, o ajuste já esboça o que estiver na caixa) */
         if (novo) return;
@@ -281,7 +282,13 @@
       } catch (e) { falhar(e); }
     }
 
-    return { atualizar: atualizar, precisaDoServidor: precisaDoServidor, ajusteDoServidor: ajusteDoServidor, _estado: st, _reagir: reagir };
+    /* (PR 3b) o esboço firme do Enter, para a mensagem: só { acao, peca }, cópia; sem firme, null (js/orcamento.js). (revisão técnica 2) só com a
+       MESMA frase do Enter: um atalho ou outro texto enviado com o firme na tela não leva a dica de outra frase */
+    function rascunhoFirme(texto) {
+      return aj.firme && aj.firmeAjuste && typeof texto === 'string' && texto.trim() === aj.firmeTexto ? { acao: aj.firmeAjuste.acao, peca: aj.firmeAjuste.peca } : null;
+    }
+
+    return { atualizar: atualizar, precisaDoServidor: precisaDoServidor, ajusteDoServidor: ajusteDoServidor, rascunhoFirme: rascunhoFirme, _estado: st, _reagir: reagir };
   }
 
   return { criar: criar, ESPERA: ESPERA, LEITOR: LEITOR, ligada: ligada };
