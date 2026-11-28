@@ -54,7 +54,7 @@ test('instruções: a etapa de ajustes descreve o fluxo sem IA (opções prontas
 test('instruções: tamanho que cabe e que entra em cache (Haiku 5.5: mínimo de 512 tokens)', () => {
   const s = montarSistema(REGRAS);
   assert.ok(s.length > 4000, 'contexto de verdade, não um parágrafo: ' + s.length);
-  assert.ok(s.length < 28500, 'sem inchar o turno: ' + s.length);   /* (28/11: a conta mais curta pedida pelo dono coube tirando a repetição do "preço de novo" da lista de exemplos) 27700 -> 28500 em 25/11: a lapidação pedida pelo dono (regras vindas da auditoria com IA real: uma pergunta só, fala do valor curta, urgência só com data, garante?, agendamento); 27500 -> 27700 em 20/11: a frase de que o prazo para na aprovação da prévia (decisão do dono); 27000 -> 27500 em 17/11: a linha do Perfil no Google (adicional novo); 26000 -> 27000 em 01/11: fatos e negociação pedidos pelo dono; o enxugamento do texto é a tarefa seguinte */
+  assert.ok(s.length < 28700, 'sem inchar o turno: ' + s.length);   /* 28500 -> 28700 em 28/11: o Zero mais curto pedido pelo dono (teto em palavras, aberturas secas e "Faz sentido pra você?" na lista de robô, contato no texto reconhecido, o fato da objeção protegido no corte), medido com IA real e revisado; a repetição do "preço de novo" saiu; 27700 -> 28500 em 25/11: a lapidação pedida pelo dono (regras vindas da auditoria com IA real: uma pergunta só, fala do valor curta, urgência só com data, garante?, agendamento); 27500 -> 27700 em 20/11: a frase de que o prazo para na aprovação da prévia (decisão do dono); 27000 -> 27500 em 17/11: a linha do Perfil no Google (adicional novo); 26000 -> 27000 em 01/11: fatos e negociação pedidos pelo dono; o enxugamento do texto é a tarefa seguinte */
 });
 
 test('instruções: regras que valem a conversa inteira, transparência de ser IA, e nada de pedir contato no texto', () => {
@@ -589,16 +589,24 @@ test('o prompt termina com a conta de frases: até 2 contando a pergunta (3 na p
   /* (1ª medição com IA real: a conta de frases sozinha não encurtou, média 267 -> 258 caracteres; as frases cresceram) o teto é em palavras */
   assert.match(fim, /até umas 40[^.]*fala do valor: até umas 70 palavras/);
   assert.doesNotMatch(fim, /no máximo três frases/);
-  assert.match(fim, /corte a explicação, nunca a pergunta, o valor ou o aviso do conselho/);
+  assert.match(fim, /corte a explicação, nunca a pergunta, o valor, o aviso do conselho nem o fato que responde à objeção dela/);
+  /* (revisão de conversa, 3ª rodada com IA real: aberturas secas "Campinas, anotado.", "Personal trainer, certo.") */
+  assert.match(fim, /nunca repetir o dado dela com "anotado", "certo" ou "bom"/);
   assert.match(fim, /simpatia/i, 'curto sem perder o calor (dono 28/11)');
 });
-/* (2ª medição com IA real, 28/11: média 267 -> 234; a fala do valor seguia em 5 frases, a referência do completo numa frase própria e o aviso
-   do conselho listando o que fica de fora) a fala do valor cai para 3 frases, com a referência do completo na frase do valor */
-test('turno do valor: 3 frases curtas, a referência do completo na frase do valor; prazo só em dias; aviso do conselho em meia frase', () => {
-  assert.match(TURNO_DO_VALOR, /até 3 frases curtas/);
-  assert.match(TURNO_DO_VALOR, /referência do completo[^.]*na mesma frase/);
+/* (2ª medição com IA real, 28/11: a fala do valor seguia em 5 frases e o aviso do conselho listava o que fica de fora. A 3ª rodada pôs a
+   referência do completo na frase do valor com ";", e a revisão de conversa viu o molde idêntico em 8 roteiros, cara de robô: a referência
+   volta a ser frase curta própria, com palavras variadas, e o aviso diz o motivo sem afirmar o que o conselho pede) */
+test('turno do valor: 4 frases curtas, a referência do completo em frase curta própria; prazo só em dias; aviso do conselho em meia frase com o motivo', () => {
+  assert.match(TURNO_DO_VALOR, /até 4 frases curtas/);
+  assert.match(TURNO_DO_VALOR, /referência do completo[^.]*frase curta própria/);
+  assert.match(TURNO_DO_VALOR, /regras de propaganda são do conselho/);
+  /* (4ª rodada com IA real: o aviso virou frase solta e a 1ª frase passava de 25 palavras; a fala do valor voltou a 5 frases) */
+  assert.match(TURNO_DO_VALOR, /até umas 15 palavras/);
+  assert.match(TURNO_DO_VALOR, /conselho[^;]*dentro da frase do formato/);
+  assert.match(TURNO_DO_VALOR, /sem dizer o que ele pede/);
   assert.match(TURNO_DO_VALOR, /prazo[^.;]*dias/);
   assert.match(TURNO_DO_VALOR, /conselho[^.;]*meia frase/);
-  assert.match(TURNO_DO_VALOR, /umas 60 palavras/);
-  assert.match(TURNO_DO_VALOR, /sem listar o que fica de fora/);
+  assert.match(TURNO_DO_VALOR, /umas 70 palavras/);
+  assert.match(TURNO_DO_VALOR, /nem listar o que fica de fora/);
 });
