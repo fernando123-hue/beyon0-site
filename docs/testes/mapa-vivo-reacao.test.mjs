@@ -540,23 +540,35 @@ test('PR 3b: rascunhoFirme só depois do Enter com esboço (o local ou o do serv
   a.w.avancar(300);
   assert.equal(a.api.rascunhoFirme(), null, 'esboço sem Enter não vai');
   a.form.disparar('submit');
-  assert.deepEqual(a.api.rascunhoFirme(), { acao: 'entra', peca: 'formulario' });
+  assert.deepEqual(a.api.rascunhoFirme('quero também um formulário'), { acao: 'entra', peca: 'formulario' });
   a.api.atualizar(comPlanta({ mensagens: [1, 2, 3, 4] }));
-  assert.equal(a.api.rascunhoFirme(), null, 'o Zero respondeu: o oficial voltou');
+  assert.equal(a.api.rascunhoFirme('quero também um formulário'), null, 'o Zero respondeu: o oficial voltou');
   const b = ambienteMapa();
   b.api.atualizar(comPlanta({ mensagens: [1, 2] }));
   b.digitar(SEM_ROTA);
   b.w.avancar(300);
   b.api.ajusteDoServidor(GALERIA, SEM_ROTA);
   b.form.disparar('submit');
-  assert.deepEqual(b.api.rascunhoFirme(), GALERIA);
-  const c = b.api.rascunhoFirme(); c.peca = 'loja';
-  assert.deepEqual(b.api.rascunhoFirme(), GALERIA, 'cópia: quem recebe não mexe no estado');
+  assert.deepEqual(b.api.rascunhoFirme(SEM_ROTA), GALERIA);
+  const c = b.api.rascunhoFirme(SEM_ROTA); c.peca = 'loja';
+  assert.deepEqual(b.api.rascunhoFirme(SEM_ROTA), GALERIA, 'cópia: quem recebe não mexe no estado');
 });
 
 test('PR 3b: a mensagem leva o rascunho firme (orcamento.js pergunta ao esboço; a API só o põe no corpo quando é objeto)', () => {
   const orc = lerFonte('js/orcamento.js'), api = lerFonte('js/orcamento-api.js');
-  assert.match(orc, /API\.mensagem\(texto, Toques\.pendentes\(\), rascunhoFirme\(\)\)/);
+  assert.match(orc, /API\.mensagem\(texto, Toques\.pendentes\(\), rascunhoFirme\(texto\)\)/);
   assert.match(api, /mensagem: async function \(texto, respostas, rascunho\)/);
   assert.match(api, /rascunho && typeof rascunho === 'object'/);
+});
+
+test('PR 3b (revisão técnica 2): o rascunho firme só vai com a MESMA frase do Enter (atalho ou outro texto: nada)', () => {
+  const a = ambienteMapa();
+  a.api.atualizar(comPlanta({ mensagens: [1, 2] }));
+  a.digitar('quero também um formulário');
+  a.w.avancar(300);
+  a.form.disparar('submit');
+  assert.deepEqual(a.api.rascunhoFirme('quero também um formulário'), { acao: 'entra', peca: 'formulario' });
+  assert.deepEqual(a.api.rascunhoFirme('  quero também um formulário '), { acao: 'entra', peca: 'formulario' }, 'espaços nas pontas');
+  assert.equal(a.api.rascunhoFirme('Quero ver os modelos'), null, 'o texto de um atalho');
+  assert.equal(a.api.rascunhoFirme(), null, 'sem texto, nada');
 });

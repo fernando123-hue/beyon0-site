@@ -27,7 +27,7 @@ test('a dica: o título da peça da tabela, dito como dica; sem número; entra e
   assert.notEqual(dicaDoRascunho({ acao: 'sai', peca: 'galeria' }), entra);
 });
 
-const PLANO = (icones) => ({ nos: icones.map((icone, i) => ({ id: 'n' + i, icone })) });
+const PLANO = (icones) => ({ nos: icones.map((icone, i) => ({ id: 'n' + i, papel: 'acao', icone })) });
 test('coincidência: entra = o plano tem um nó da peça; sai = não tem mais; sem plano, null', () => {
   assert.equal(coincide({ acao: 'entra', peca: 'galeria' }, PLANO(['conversa', 'galeria'])), true);
   assert.equal(coincide({ acao: 'entra', peca: 'galeria' }, PLANO(['conversa'])), false);
@@ -112,4 +112,29 @@ test('coincidência no log: uma linha por turno com rascunho, só a peça e o re
   assert.ok(coinc[0].coincidiu === null || typeof coinc[0].coincidiu === 'boolean');
   assert.equal(typeof coinc[0].redesenhou, 'boolean');
   assert.ok(!linhas.join(' ').includes('Sorocaba'), 'nenhuma linha leva o texto dela');
+});
+
+/* ---------- revisões do PR 3b ---------- */
+test('revisão técnica 1: só onde o Zero ainda desenha o mapa (fora do escopo/sinal e com o preço aberto); nas outras etapas, o ESTADO de hoje', () => {
+  const rasc = { acao: 'entra', peca: 'galeria' };
+  for (const etapa of ['escopo', 'aguardando_pagamento']) {
+    const base = { briefing: {}, estimativa: null, etapa, regras: null, metodos: [], planta: true };
+    assert.equal(estadoParaModelo({ ...base, rascunho: rasc }), estadoParaModelo(base), etapa);
+  }
+});
+
+test('revisão técnica 3 e 4: "sai" pela regra do aparelho (o nó da peça ou um nó de papel que pode sair); sem plano novo, null', () => {
+  const p = (nos) => ({ nos });
+  /* o aparelho não tira um lembrete (ícone mensagem) quando ela tira o WhatsApp: continua coincidindo */
+  assert.equal(coincide({ acao: 'sai', peca: 'whatsapp' }, p([{ id: 'n1', papel: 'acao', icone: 'mensagem' }])), true);
+  assert.equal(coincide({ acao: 'sai', peca: 'whatsapp' }, p([{ id: 'n1', papel: 'conversa', icone: 'conversa' }])), false);
+  assert.equal(coincide({ acao: 'sai', peca: 'whatsapp' }, p([{ id: 'aj_conversa', papel: 'ajustado', icone: 'conversa' }])), false);
+  assert.equal(coincide({ acao: 'sai', peca: 'whatsapp' }, p([{ id: 'n1', papel: 'site', icone: 'conversa' }])), true, 'o site não sai');
+  assert.equal(coincide({ acao: 'sai', peca: 'galeria' }, { semNos: true }), null);
+});
+
+test('revisão de segurança 3 e técnica 7: a dica não deixa dizer que já está no mapa oficial e lembra o que a Beyon não faz', () => {
+  const d = dicaDoRascunho({ acao: 'entra', peca: 'galeria' });
+  assert.match(d, /não diga que já está/i);
+  assert.match(d, /fora do que a Beyon/i);
 });

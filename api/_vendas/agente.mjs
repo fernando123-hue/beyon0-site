@@ -72,7 +72,8 @@ export function estadoParaModelo({ briefing, estimativa, etapa, regras, metodos,
     etapa, proximo_passo: proximoPasso({ etapa, briefing, estimativa, regras, metodos, planta, leitura, pedidoStatus, liberado }), ...funil,
     a_pessoa_ja_viu: ABERTURA_PADRAO,   /* (a primeira fala é fixa e a tela a mostra sem chamar o modelo: o Zero não se reapresenta) */
     /* (mapa vivo, Fase 3, PR 3b) o que a tela mostrou em esboço antes desta resposta: só dica de texto, com o título da tabela (api/_vendas/rascunho.mjs) */
-    ...(planta && rascunho ? { rascunho_na_tela: dicaDoRascunho(rascunho) } : {}),
+    /* (revisão técnica 1) só onde o desenhar_planta existe: fora do escopo/sinal e com o preço aberto; nas outras etapas, o ESTADO de hoje */
+    ...(planta && rascunho && !ETAPAS_SO_DUVIDAS.includes(etapa) && precoAberto(etapa, pedidoStatus) ? { rascunho_na_tela: dicaDoRascunho(rascunho) } : {}),
     ...(jaDitoNaConversa.length ? { ja_dito: jaDitoNaConversa } : {}),   /* (rótulos fixos que o CÓDIGO leu em toda a conversa guardada, não só nas 12 últimas: voltam só se a pessoa perguntar) */
     ...(regulado ? { saude_regulada: avisoRegulado(regulado, { pediuAgora: pediuItemProibido }) } : {}),
     ...(referenciaDoCompleto({ regras, jaDitoNaConversa, etapa, pedidoStatus, liberado, estimativa }) !== null ? { pacote_completo: INSTRUCAO_PACOTE_COMPLETO } : {}),

@@ -8,6 +8,8 @@ import AJUSTE from '../../js/mapa-ajuste.js';
 import { PECAS_DO_AJUSTE } from './reacao.mjs';
 
 const ACOES = Object.freeze(['entra', 'sai']);
+/* os papéis que o "tira" do aparelho pode tirar (js/mapa-ajuste.js, PODEM_SAIR; copiado aqui para não pesar o módulo da tela, que tem teto de bytes) */
+const PODEM_SAIR = Object.freeze(['acao', 'conversa', 'volta', 'ajustado']);
 const ehObjeto = o => !!o && typeof o === 'object' && !Array.isArray(o);
 
 /* o corpo -> { acao, peca } do conjunto fechado, ou null (só as duas chaves; o resto do objeto é ignorado) */
@@ -22,13 +24,15 @@ export function dicaDoRascunho(r) {
   const titulo = AJUSTE.PECAS[r.peca].titulo;
   const pedido = r.acao === 'entra' ? 'incluir "' + titulo + '"' : 'tirar "' + titulo + '"';
   return 'Só uma dica: antes desta resposta, a tela já mostrou no mapa, em esboço, o pedido de ' + pedido + '. O plano oficial é o seu (desenhar_planta);'
-    + ' se fizer o ajuste, use a peça de sempre; se não fizer, diga em uma frase curta por quê.';
+    + ' se fizer o ajuste, use a peça de sempre; se não fizer, diga em uma frase curta por quê. Não diga que já está no mapa oficial antes de desenhar;'
+    + ' se a peça estiver fora do que a Beyon vende, diga que não faz.';
 }
 
-/* o plano oficial depois do turno bate com o rascunho? entra: tem um nó da peça; sai: não tem mais. Sem plano ou sem rascunho: null */
+/* o plano oficial depois do turno bate com o rascunho? entra: tem um nó que conta como a peça (os ícones de "já tem"); sai: não sobrou nó que o
+   aparelho tiraria (o nó do ajuste dela, ou um de papel que pode sair com um ícone de "sai"; revisão técnica 3). Sem plano ou sem rascunho: null */
 export function coincide(r, plano) {
   if (!r || !ehObjeto(plano) || !Array.isArray(plano.nos)) return null;
-  const icones = AJUSTE.PECAS[r.peca].icones;
-  const tem = plano.nos.some(n => n && icones.includes(n.icone));
-  return r.acao === 'entra' ? tem : !tem;
+  const peca = AJUSTE.PECAS[r.peca];
+  if (r.acao === 'entra') return plano.nos.some(n => n && peca.icones.includes(n.icone));
+  return !plano.nos.some(n => n && (n.id === peca.id || (PODEM_SAIR.includes(n.papel) && peca.sai.includes(n.icone))));
 }

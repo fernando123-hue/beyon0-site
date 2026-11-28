@@ -422,14 +422,14 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     /* (planta viva) o log do Worker é da Cloudflare e o agente não o alcança; mesmo assim cada desenho gravado deixa uma linha JSON, sem texto de ninguém:
        origem, versão, tentativas e os códigos dos motivos (a medição de verdade é pelo banco, que guarda os mesmos campos) */
     const gravada = r.briefing && r.briefing.planta;
-    if (!soDuvidas && gravada && Number(gravada.versao) > (Number(est.conversa.briefing && est.conversa.briefing.planta && est.conversa.briefing.planta.versao) || 0)) {
+    const redesenhou = !!(gravada && Number(gravada.versao) > (Number(est.conversa.briefing && est.conversa.briefing.planta && est.conversa.briefing.planta.versao) || 0));
+    if (!soDuvidas && redesenhou) {
       console.log(JSON.stringify({ origem: 'vendas', nivel: 'info', request_id: requestId || null, evento: 'planta', planta_origem: gravada.origem, versao: gravada.versao, tentativas: gravada.tentativas, motivos: gravada.motivos }));
     }
     /* (mapa vivo, Fase 3, PR 3b) a coincidência do plano oficial depois do turno com o esboço que a tela mostrou: só a peça e o resultado, sem texto */
     if (!soDuvidas && rascunho && plantaLigada(env)) {
-      const depois = (r.briefing && r.briefing.planta) || (est.conversa.briefing && est.conversa.briefing.planta) || null;
       console.log(JSON.stringify({ origem: 'vendas', nivel: 'info', request_id: requestId || null, evento: 'coincidencia', ajuste: rascunho.acao + ':' + rascunho.peca,
-        coincidiu: coincide(rascunho, depois && depois.plano), redesenhou: !!(gravada && Number(gravada.versao) > (Number(est.conversa.briefing && est.conversa.briefing.planta && est.conversa.briefing.planta.versao) || 0)) }));
+        coincidiu: redesenhou ? coincide(rascunho, gravada.plano) : null, redesenhou }));   /* (revisão técnica 4) sem plano novo, o turno não confirmou nada: null */
     }
     /* (radar) o que o validador desceu na leitura deste turno: só códigos (eixo, nível de e para, motivo), nunca texto de ninguém; a rodada real mede por aqui quanto o modelo infla */
     if (!soDuvidas && r.leitura_rebaixos && r.leitura_rebaixos.length) {
