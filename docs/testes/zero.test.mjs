@@ -1348,6 +1348,9 @@ test('ESTADO: a instrução do pacote completo vai só no turno em que vale, sem
   const com = estado({});
   assert.match(com.pacote_completo, /\[\[completo\]\] \(este marcador vale só aqui\)/);
   assert.match(com.pacote_completo, /É referência, não oferta: não recomende o completo por isso/);
+  /* (28/11, dono: mais curto) a referência e o valor dela na mesma frase, ligados por ponto e vírgula (PACOTE_E_CONTRASTE do zero.mjs) */
+  assert.match(com.pacote_completo, /na mesma frase do valor dela/);
+  assert.match(com.pacote_completo, /\[\[completo\]\]; o seu fica \[\[total\]\]/);
   assert.doesNotMatch(com.pacote_completo, /\d/, 'sem número: o valor é do motor');
   assert.equal(estado({ jaDitoNaConversa: ['valor_dito'] }).pacote_completo, undefined, 'já disse um valor');
   assert.equal(estado({ liberado: false }).pacote_completo, undefined, 'o valor ainda espera');

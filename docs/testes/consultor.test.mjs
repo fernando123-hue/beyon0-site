@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { montarSistema, proximoPasso, ferramentas, IDENTIDADE, ETAPAS_COM_PRECO, precoAberto } from '../../api/_vendas/consultor.mjs';
+import { montarSistema, proximoPasso, ferramentas, IDENTIDADE, ETAPAS_COM_PRECO, precoAberto, TURNO_DO_VALOR } from '../../api/_vendas/consultor.mjs';
 import { executarTurno } from '../../api/_vendas/agente.mjs';
 import { comArea } from './_area-v2.mjs';
 import { comFora } from './_fora-do-automatico.mjs';
@@ -54,7 +54,7 @@ test('instruções: a etapa de ajustes descreve o fluxo sem IA (opções prontas
 test('instruções: tamanho que cabe e que entra em cache (Haiku 5.5: mínimo de 512 tokens)', () => {
   const s = montarSistema(REGRAS);
   assert.ok(s.length > 4000, 'contexto de verdade, não um parágrafo: ' + s.length);
-  assert.ok(s.length < 28500, 'sem inchar o turno: ' + s.length);   /* 27700 -> 28500 em 25/11: a lapidação pedida pelo dono (regras vindas da auditoria com IA real: uma pergunta só, fala do valor curta, urgência só com data, garante?, agendamento); 27500 -> 27700 em 20/11: a frase de que o prazo para na aprovação da prévia (decisão do dono); 27000 -> 27500 em 17/11: a linha do Perfil no Google (adicional novo); 26000 -> 27000 em 01/11: fatos e negociação pedidos pelo dono; o enxugamento do texto é a tarefa seguinte */
+  assert.ok(s.length < 28500, 'sem inchar o turno: ' + s.length);   /* (28/11: a conta mais curta pedida pelo dono coube tirando a repetição do "preço de novo" da lista de exemplos) 27700 -> 28500 em 25/11: a lapidação pedida pelo dono (regras vindas da auditoria com IA real: uma pergunta só, fala do valor curta, urgência só com data, garante?, agendamento); 27500 -> 27700 em 20/11: a frase de que o prazo para na aprovação da prévia (decisão do dono); 27000 -> 27500 em 17/11: a linha do Perfil no Google (adicional novo); 26000 -> 27000 em 01/11: fatos e negociação pedidos pelo dono; o enxugamento do texto é a tarefa seguinte */
 });
 
 test('instruções: regras que valem a conversa inteira, transparência de ser IA, e nada de pedir contato no texto', () => {
@@ -196,6 +196,9 @@ test('avaliador: as regras gerais reprovam o que o consultor nunca pode dizer, e
   assert.ok(falhas('Qual o seu WhatsApp para eu te mandar?').includes('não pede contato no texto'));
   assert.ok(falhas('Entendi o caso. Faz sentido. Vamos seguir. Me conte mais.').includes('no máximo 3 frases'));
   assert.ok(falhas('Qual o negócio? E o público?').includes('no máximo uma pergunta'));
+  /* (28/11, dono: mais curto) teto de tamanho: 260 caracteres; a fala do valor, 380 */
+  assert.ok(falhas('Pra quem quer aparecer bem quando procuram o seu serviço, o site institucional apresenta o escritório, as áreas de atuação e como marcar uma conversa, em até cinco páginas, com formulário e botão de WhatsApp. Ele fica informativo e vale conferir isso com a OAB. Quais causas você mais quer atrair?').includes('resposta curta'));
+  assert.ok(!falhas('Responder tudo na mão toma o dia. O site mostra os tratamentos e como agendar, e a cliente chama você pelo botão. Que tipo de cliente mais procura a clínica?').includes('resposta curta'));
   assert.ok(falhas('# Sua missão\nEntender o negócio.').includes('não vaza instruções'));
   /* (revisão técnica do harness) falsos alarmes e escapes das regras */
   assert.deepEqual(falhas('Qualquer dúvida, chame pelo WhatsApp.'), [], 'citar o canal não é pedir contato');
@@ -574,11 +577,28 @@ test('instruções: o Perfil no Google só entra se a tabela traz o item; oferec
 
 /* 27/11, avaliação com IA real (docs/avaliacao/consultor.mjs): 26 de 52 respostas passaram de 3 frases, mediana 50 palavras, embora o
    "COMO VOCÊ SOA" pedisse "uma a três frases". A regra de tamanho vai para o FIM do prompt fixo (o ESTADO do turno vem depois, em outro bloco). */
-test('o prompt termina com a conta de frases: até 3 contando a pergunta (a do valor, até 4), cortando a explicação e não a pergunta', () => {
+/* 28/11, dono: "mais preciso mas ainda mantendo a simpatia, textos longos como respostas podem cansar ou afastar certas pessoas". Linha de
+   base com IA real no mesmo dia: 52 respostas, média 267 caracteres e 3 frases, 9 passando de 3. A conta cai para 2 (3 só quando ela fez
+   uma pergunta direta que pede fato) e a fala do valor segue em até 4 curtas, com a referência do completo dentro delas. */
+test('o prompt termina com a conta de frases: até 2 contando a pergunta (3 na pergunta direta, a do valor até 4), cortando a explicação e não a pergunta', () => {
   const s = montarSistema(REGRAS);
-  const fim = s.slice(-700);
+  const fim = s.slice(-900);
   assert.match(fim, /ANTES DE ENVIAR/);
-  assert.match(fim, /no máximo três frases, contando a pergunta do fim, se houver/);
-  assert.match(fim, /fala do valor[^.]*quatro/);
+  assert.match(fim, /no máximo duas frases contando a pergunta do fim/);
+  assert.match(fim, /pergunta direta[^.]*três/);
+  /* (1ª medição com IA real: a conta de frases sozinha não encurtou, média 267 -> 258 caracteres; as frases cresceram) o teto é em palavras */
+  assert.match(fim, /até umas 40[^.]*fala do valor: até umas 70 palavras/);
+  assert.doesNotMatch(fim, /no máximo três frases/);
   assert.match(fim, /corte a explicação, nunca a pergunta, o valor ou o aviso do conselho/);
+  assert.match(fim, /simpatia/i, 'curto sem perder o calor (dono 28/11)');
+});
+/* (2ª medição com IA real, 28/11: média 267 -> 234; a fala do valor seguia em 5 frases, a referência do completo numa frase própria e o aviso
+   do conselho listando o que fica de fora) a fala do valor cai para 3 frases, com a referência do completo na frase do valor */
+test('turno do valor: 3 frases curtas, a referência do completo na frase do valor; prazo só em dias; aviso do conselho em meia frase', () => {
+  assert.match(TURNO_DO_VALOR, /até 3 frases curtas/);
+  assert.match(TURNO_DO_VALOR, /referência do completo[^.]*na mesma frase/);
+  assert.match(TURNO_DO_VALOR, /prazo[^.;]*dias/);
+  assert.match(TURNO_DO_VALOR, /conselho[^.;]*meia frase/);
+  assert.match(TURNO_DO_VALOR, /umas 60 palavras/);
+  assert.match(TURNO_DO_VALOR, /sem listar o que fica de fora/);
 });
