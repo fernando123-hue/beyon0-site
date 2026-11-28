@@ -166,6 +166,7 @@ html[data-tema="claro"] .nav__tema__lua { display: inline; }
 .orc-vitrine .nasce__barra { gap: 8px; padding: 0; background: none; color: #5C6466; font-size: var(--fs-rotulo); letter-spacing: .12em; }
 .orc-vitrine .nasce__pontos { width: 14px; height: 14px; border-radius: 4px; background: #0B6F82; }
 .orc-vitrine .nasce__pontos i { display: none; }
+.orc-vitrine .nasce__marca { color: #0B6F82; }   /* (o petróleo dos pontos: o monograma ocupa o lugar deles) */
 .orc-vitrine .nasce__corpo { padding: 0; }
 .orc-vitrine .nasce__titulo { margin: 12px 0 0; font-weight: 600; font-size: clamp(1.3125rem, 1.1rem + .9vw, 1.75rem); line-height: 1.15; letter-spacing: -.01em; color: #101314; overflow-wrap: break-word; }
 .orc-vitrine .nasce__pecas { gap: 8px; margin-top: 12px; }

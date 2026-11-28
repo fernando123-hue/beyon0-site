@@ -65,7 +65,7 @@
     if (!plano) { caixa.hidden = true; return; }
     var nome = doc.getElementById('o-nasce-nome'), titulo = doc.getElementById('o-nasce-titulo'), lista = doc.getElementById('o-nasce-pecas');
     if (!nome || !titulo || !lista) return;
-    var fim = plano.nome ? 'Seu site · ' + plano.nome : 'Seu site';
+    var fim = endereco || (plano.nome ? 'Seu site · ' + plano.nome : 'Seu site');
     if (nome.textContent !== fim) nome.textContent = fim;
     if (titulo.textContent !== plano.titulo) {
       titulo.textContent = plano.titulo;
@@ -87,10 +87,23 @@
     caixa.setAttribute('data-pecas', String(plano.pecas.length));
   }
 
+  /* o endereço que ela confirmou no "É este o seu?" (js/orcamento-identidade.js, mapa vivo fase 5a): vence o "Seu site · ramo" na barra, também
+     ao repintar. Só textContent; o teto protege de um texto gigante (quem chama já conferiu o endereço) */
+  var endereco = '';
+  var MAX_ENDERECO = 80;
+  function mostrarEndereco(doc, texto) {
+    if (typeof texto !== 'string' || !texto) return;
+    endereco = texto.slice(0, MAX_ENDERECO);
+    var nome = doc && typeof doc.getElementById === 'function' ? doc.getElementById('o-nasce-nome') : null;
+    if (!nome) return;
+    if (nome.textContent !== endereco) nome.textContent = endereco;
+    nome.classList.add('is-endereco');
+  }
+
   function ligar(doc, rotulos) {
     if (!doc || typeof doc.addEventListener !== 'function' || !doc.getElementById('o-nasce')) return;
     doc.addEventListener('bz:respostas', function (ev) { pintar(doc, planoDoSite(ev && ev.detail, typeof rotulos === 'function' ? rotulos() : rotulos)); });
   }
 
-  return Object.freeze({ TITULOS: TITULOS, PECAS: PECAS, planoDoSite: planoDoSite, pintar: pintar, ligar: ligar });
+  return Object.freeze({ TITULOS: TITULOS, PECAS: PECAS, planoDoSite: planoDoSite, pintar: pintar, ligar: ligar, endereco: mostrarEndereco });
 });

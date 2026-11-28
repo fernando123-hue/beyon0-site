@@ -986,7 +986,8 @@
     if (window.BZOrcReacao) window.BZOrcReacao.atualizar(E);   /* o mapa vivo, fase 1a (js/orcamento-reacao.js): as peças acendem ao digitar; só com a flag BZ_PLANTA e com as peças do esboço já na página */
     if (window.BZOrcAnotacao) window.BZOrcAnotacao.atualizar(E);   /* o mapa vivo, fase 1b (js/orcamento-anotacao.js): a linha "O Zero (IA) anotou"; só com reacao: true no estado (BZ_REACAO) */
     if (window.BZOrcCenaTela) window.BZOrcCenaTela.atualizar(E);   /* o mapa vivo, fase 2 (js/orcamento-cena-tela.js): a cena do lugar na miniatura; só com reacao: true (os módulos vêm sob demanda) */
-    if (window.BZOrcCoerenciaTela) window.BZOrcCoerenciaTela.atualizar(E);   /* o mapa vivo, fase 4 (js/orcamento-coerencia-tela.js): uma pergunta se o ramo tocado não bate com o texto; só com reacao: true e coerencia no estado */
+    var perguntou = window.BZOrcCoerenciaTela ? window.BZOrcCoerenciaTela.atualizar(E) : false;   /* o mapa vivo, fase 4 (js/orcamento-coerencia-tela.js): uma pergunta se o ramo tocado não bate com o texto; só com reacao: true e coerencia no estado */
+    if (window.BZOrcIdentidade && !perguntou) window.BZOrcIdentidade.atualizar(E);   /* o mapa vivo, fase 5a (js/orcamento-identidade.js): "É este o seu?" com o endereço que ela escreveu, sem rede; nunca no mesmo render da pergunta de coerência */
     if (window.BZOrcEscopo) window.BZOrcEscopo.atualizar(E);   /* o radar do escopo (js/orcamento-escopo.js): só lê o estado; sem o módulo a tela segue igual */
     if (window.BZPainel) window.BZPainel.atualizar(E.painel);   /* as peças da conversa: notas, ficha e caso (js/orcamento-painel.js); sem o módulo a tela segue igual */
     extrasNaConversa();
