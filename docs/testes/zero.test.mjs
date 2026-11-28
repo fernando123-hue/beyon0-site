@@ -1336,6 +1336,7 @@ import './reacao.test.mjs';
 import './coerencia.test.mjs';
 import './coerencia-servidor.test.mjs';
 import './coerencia-tela.test.mjs';
+import './identidade-tela.test.mjs';
 import './oracao.test.mjs';
 import './cena-forma.test.mjs';
 import './cena-dicionario.test.mjs';
