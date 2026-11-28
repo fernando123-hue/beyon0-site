@@ -727,7 +727,7 @@ export const SABOTAGENS = [
   { nome: "valor: o [[completo]] em contraste com o valor dela não aparece", fonte: "api/_vendas/zero.mjs", testes: ['docs/testes/zero.test.mjs'],
     de: "(!outroValor || PACOTE_E_CONTRASTE.test(f))", para: "!outroValor" },
   { nome: "valor: o [[completo]] com o valor dela sai só o número (o buraco de 28/11)", fonte: "api/_vendas/zero.mjs", testes: ['docs/testes/zero.test.mjs'],
-    de: "saida.push(semTrechoDoPacote(f));", para: "saida.push(semCompleto);" },
+    de: "saida.push(umPacoteSo(f) ? semTrechoDoPacote(f) :", para: "saida.push(umPacoteSo(f) ? semCompleto :" },
   { nome: "valor: o [[completo]] repetido na frase aparece como o preço dela", fonte: "api/_vendas/zero.mjs", testes: ['docs/testes/zero.test.mjs'],
     de: "if (vale && !usado && !valorAntes && umPacoteSo(f) && (", para: "if (vale && !usado && !valorAntes && (" },
   { nome: "valor: o contraste aceita o pacote depois de um valor dela", fonte: "api/_vendas/zero.mjs", testes: ['docs/testes/zero.test.mjs'],
