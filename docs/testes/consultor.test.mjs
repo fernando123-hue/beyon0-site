@@ -587,7 +587,7 @@ test('o prompt termina com a conta de frases: até 2 contando a pergunta (3 na p
   assert.match(fim, /no máximo duas frases contando a pergunta do fim/);
   assert.match(fim, /pergunta direta[^.]*três/);
   /* (1ª medição com IA real: a conta de frases sozinha não encurtou, média 267 -> 258 caracteres; as frases cresceram) o teto é em palavras */
-  assert.match(fim, /até umas 40[^.]*fala do valor: até umas 70 palavras/);
+  assert.match(fim, /até umas 40[^.]*fala do valor: até umas 65 palavras/);
   assert.doesNotMatch(fim, /no máximo três frases/);
   assert.match(fim, /corte a explicação, nunca a pergunta, o valor, o aviso do conselho nem o fato que responde à objeção dela/);
   /* (revisão de conversa, 3ª rodada com IA real: aberturas secas "Campinas, anotado.", "Personal trainer, certo.") */
@@ -597,9 +597,13 @@ test('o prompt termina com a conta de frases: até 2 contando a pergunta (3 na p
 /* (2ª medição com IA real, 28/11: a fala do valor seguia em 5 frases e o aviso do conselho listava o que fica de fora. A 3ª rodada pôs a
    referência do completo na frase do valor com ";", e a revisão de conversa viu o molde idêntico em 8 roteiros, cara de robô: a referência
    volta a ser frase curta própria, com palavras variadas, e o aviso diz o motivo sem afirmar o que o conselho pede) */
-test('turno do valor: 4 frases curtas, a referência do completo em frase curta própria; prazo só em dias; aviso do conselho em meia frase com o motivo', () => {
+/* (6ª rodada: com a referência na frase do valor o modelo ligou por vírgula ou "e", e a trava do zero.mjs (PACOTE_E_CONTRASTE, contra o
+   buraco do #309) cortou a referência: ela apareceu em 2 de 13 conversas, contra 9 de 14 na linha de base. A referência volta a ser frase
+   própria, curta, que o código mantém inteira; o resto da 6ª fica: bloco só, sem parágrafo, 1ª frase curta) */
+test('turno do valor: 4 frases curtas num bloco só, a referência do completo em frase própria de até ~10 palavras; prazo só em dias; aviso do conselho em meia frase com o motivo', () => {
   assert.match(TURNO_DO_VALOR, /até 4 frases curtas/);
-  assert.match(TURNO_DO_VALOR, /referência do completo[^.]*frase curta própria/);
+  assert.match(TURNO_DO_VALOR, /num bloco só, sem parágrafo/);
+  assert.match(TURNO_DO_VALOR, /referência do completo[^.]*frase própria[^.]*até umas 10 palavras/);
   assert.match(TURNO_DO_VALOR, /regras de propaganda são do conselho/);
   /* (4ª rodada com IA real: o aviso virou frase solta e a 1ª frase passava de 25 palavras; a fala do valor voltou a 5 frases) */
   assert.match(TURNO_DO_VALOR, /até umas 15 palavras/);
@@ -607,6 +611,6 @@ test('turno do valor: 4 frases curtas, a referência do completo em frase curta 
   assert.match(TURNO_DO_VALOR, /sem dizer o que ele pede/);
   assert.match(TURNO_DO_VALOR, /prazo[^.;]*dias/);
   assert.match(TURNO_DO_VALOR, /conselho[^.;]*meia frase/);
-  assert.match(TURNO_DO_VALOR, /umas 70 palavras/);
+  assert.match(TURNO_DO_VALOR, /umas 65 palavras/);
   assert.match(TURNO_DO_VALOR, /nem listar o que fica de fora/);
 });

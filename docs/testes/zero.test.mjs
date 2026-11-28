@@ -1351,6 +1351,8 @@ test('ESTADO: a instrução do pacote completo vai só no turno em que vale, sem
   /* (28/11, revisão de conversa) sem molde literal: a mesma frase em 8 roteiros soava a robô */
   assert.match(com.pacote_completo, /com palavras suas/);
   assert.doesNotMatch(com.pacote_completo, /\[\[completo\]\];/);
+  assert.match(com.pacote_completo, /frase própria/);
+  assert.match(com.pacote_completo, /nunca diga que ele não é o caso dela/);
   assert.doesNotMatch(com.pacote_completo, /\d/, 'sem número: o valor é do motor');
   assert.equal(estado({ jaDitoNaConversa: ['valor_dito'] }).pacote_completo, undefined, 'já disse um valor');
   assert.equal(estado({ liberado: false }).pacote_completo, undefined, 'o valor ainda espera');
