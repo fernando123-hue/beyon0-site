@@ -261,8 +261,29 @@ const MARCADORES_COMPLETO = /\[\[\s*(?:pacote\s+)?completo\s*\]\]/gi;
 const VALOR_DO_CASO_FIXO = 'Pro seu caso, fica [[total]].';
 /* (revisões do PR) o [[completo]] só vale na PRIMEIRA frase que o cita, sozinho (sem outro valor na frase) e antes de qualquer valor do
    caso: "o seu fica [[completo]] e o total [[total]]" nunca mostra o pacote como se fosse o preço dela, e a referência não se repete.
-   Qualquer outra citação sai: a frase inteira, ou só o marcador quando a frase também traz o valor do caso (o valor dela nunca some).
-   Sem a referência valendo, toda citação sai; se não sobrar nada, fica o valor do caso numa frase */
+   Qualquer outra citação sai: a frase inteira, ou o TRECHO do pacote quando a frase também traz o valor do caso (o valor dela nunca some).
+   Sem a referência valendo, toda citação sai; se não sobrar nada, fica o valor do caso numa frase.
+   (28/11, conversa real com a IA) A exceção: o pacote e o valor dela na mesma frase em CONTRASTE, o pacote primeiro ("O completo sai por
+   [[completo]], mas o seu caso... sai por [[total]]"): é a referência que a instrução pede, só com vírgula no lugar do ponto, e os dois
+   aparecem. Antes, só o marcador saía e a frase ficava com um buraco ("sai por , mas"). */
+const PACOTE = '\\[\\[\\s*(?:pacote\\s+)?completo\\s*\\]\\]';
+const CONTRASTE = '(?:mas|porém|porem|já|enquanto|só que)';
+/* (revisões) o pacote é o 1º valor da frase e o ÚNICO pacote nela; o ponto e vírgula separa como um ponto; e o 1º valor depois do conectivo
+   é o total dela ("..., mas a entrada é [[sinal]]" não conta): o pacote nunca aparece no lugar do valor dela */
+const PACOTE_E_CONTRASTE = new RegExp('^[^\\[\\]]*?' + PACOTE + '[^\\[\\]]*?(?:;\\s*|(?:[,:]\\s*|\\s)' + CONTRASTE + '\\s)[^\\[\\]]*?\\[\\[\\s*(?:total|valor|valor total|pre[cç]o)\\s*\\]\\]', 'i');
+const umPacoteSo = f => (f.match(MARCADORES_COMPLETO) || []).length === 1;
+/* o trecho do pacote: do começo da frase até ele (e o "e"/"mas" que liga ao resto), ou, quando vem depois do valor dela, da vírgula ou do
+   conectivo antes dele até ele */
+const TRECHO_ANTES = new RegExp('^[\\s\\S]*?' + PACOTE + '[\\s,;:]*(?:(?:e|' + CONTRASTE + ')\\s+)?', 'i');
+const PARENTESE = new RegExp('\\s*\\([^()\\[\\]]*' + PACOTE + '[^()\\[\\]]*\\)', 'gi');   /* ("(o completo seria [[completo]])" sai inteiro) */
+const TRECHO_DEPOIS = new RegExp('(?:\\s*[,;:]\\s*|\\s+)(?:(?:e|' + CONTRASTE + ')\\s+)?[^,;:\\[\\]]*' + PACOTE, 'gi');
+const maiuscula = f => f.replace(/^(\s*)(\S)/, (_, a, b) => a + b.toUpperCase());
+function semTrechoDoPacote(frase) {
+  const f = frase.replace(PARENTESE, '');
+  const pacote = f.search(MARCADOR_COMPLETO), valor = f.replace(MARCADORES_COMPLETO, m => ' '.repeat(m.length)).search(TEM_MARCADOR);
+  const resto = pacote >= 0 && pacote < valor ? maiuscula(f.replace(TRECHO_ANTES, '')) : f;
+  return resto.replace(TRECHO_DEPOIS, '');
+}
 function arrumarCompleto(texto, vale) {
   let usado = false, valorAntes = false;
   const saida = [];
@@ -270,8 +291,8 @@ function arrumarCompleto(texto, vale) {
     const semCompleto = f.replace(MARCADORES_COMPLETO, '');
     const outroValor = TEM_MARCADOR.test(semCompleto);
     if (!MARCADOR_COMPLETO.test(f)) { saida.push(f); valorAntes ||= outroValor; continue; }
-    if (vale && !usado && !outroValor && !valorAntes) { usado = true; saida.push(f); continue; }
-    if (outroValor) { saida.push(semCompleto); valorAntes = true; }
+    if (vale && !usado && !valorAntes && umPacoteSo(f) && (!outroValor || PACOTE_E_CONTRASTE.test(f))) { usado = true; saida.push(f); valorAntes ||= outroValor; continue; }
+    if (outroValor) { saida.push(umPacoteSo(f) ? semTrechoDoPacote(f) : VALOR_DO_CASO_FIXO + (f.match(/\s+$/)?.[0] ?? '')); valorAntes = true; }   /* (o pacote repetido não tem trecho que se corte com sentido) */
   }
   return saida.join('').trim() || VALOR_DO_CASO_FIXO;
 }
