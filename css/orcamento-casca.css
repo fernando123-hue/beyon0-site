@@ -40,6 +40,13 @@
 .nasce__pontos { display: inline-flex; gap: .25rem; }
 .nasce__pontos i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--stroke); }
 .nasce__nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* o "É este o seu?" (mapa vivo, fase 5a, js/orcamento-identidade.js): com o Sim, o monograma dela no lugar dos pontos e o endereço como ela escreveu */
+.nasce__marca { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--t1); }
+.nasce__marca[hidden], .nasce__barra.tem-marca .nasce__pontos { display: none; }
+.nasce__marca svg, .msg__marca { display: block; width: 100%; height: 100%; overflow: visible; }
+.nasce__marca text, .msg__marca text { font-family: var(--sans); font-weight: 600; }
+.nasce__nome.is-endereco { text-transform: none; letter-spacing: .02em; }
+.msg__marca { width: 36px; height: 36px; margin: 2px 0 8px; color: var(--t1); }
 .nasce__corpo { padding: .85rem .95rem 1rem; }
 .nasce__titulo { margin: 0 0 .75rem; font-weight: 300; font-size: clamp(1.3rem, 1rem + 1.6vw, 1.8rem); line-height: 1.15; letter-spacing: -.02em; }
 .nasce__pecas { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
