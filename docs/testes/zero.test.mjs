@@ -365,11 +365,30 @@ test('marcadores: [[completo]] vira o valor do pacote completo; sem ele, a frase
   assert.equal(comMarcadores('Fica [[total]].', e, { completo: 17950 }).texto, 'Fica R$ 2.900.', 'sem o marcador, nada muda');
 });
 
+test('marcadores: o [[completo]] e o valor dela na mesma frase, em contraste ("..., mas o seu..."): os dois aparecem; sem contraste ou sem a referência valendo, sai o trecho do pacote, nunca um buraco (conversa real, 28/11)', () => {
+  const e = { valor_total: 2900, sinal: 1160 };
+  const ok = { completo: 17950 }, nao = { completo: null };
+  const real = 'O site mais completo que a gente faz sai por [[completo]], mas o seu caso não precisa dele: o site de uma página sai por [[total]], com [[sinal]] de entrada. Quer ver três modelos?';
+  assert.equal(comMarcadores(real, e, ok).texto, 'O site mais completo que a gente faz sai por R$ 17.950, mas o seu caso não precisa dele: o site de uma página sai por R$ 2.900, com R$ 1.160 de entrada. Quer ver três modelos?');
+  assert.equal(comMarcadores(real, e, nao).texto, 'O seu caso não precisa dele: o site de uma página sai por R$ 2.900, com R$ 1.160 de entrada. Quer ver três modelos?', 'sem a referência valendo, sai do começo até o contraste');
+  assert.equal(comMarcadores('O completo custa [[completo]]; já o seu fica [[total]].', e, ok).texto, 'O completo custa R$ 17.950; já o seu fica R$ 2.900.');
+  assert.equal(comMarcadores('Fica [[total]]. O completo custa [[completo]], mas o seu fica [[total]].', e, ok).texto, 'Fica R$ 2.900. O seu fica R$ 2.900.', 'depois do valor do caso, o contraste não traz o pacote');
+  assert.equal(comMarcadores('O seu fica [[total]], mas o completo sai por [[completo]].', e, ok).texto, 'O seu fica R$ 2.900.', 'o pacote depois do valor dela, na mesma frase: sai o trecho dele');
+  assert.equal(comMarcadores('O seu fica [[total]] e o completo sai por [[completo]]. Quer ver?', e, nao).texto, 'O seu fica R$ 2.900. Quer ver?');
+  const casos = [real, 'O completo fica [[completo]] e o seu caso [[total]].', 'O seu fica [[total]], mas o completo sai por [[completo]].', 'Completo: [[completo]], o seu [[total]].', 'O completo, [[completo]]; o seu, [[total]].'];
+  for (const c of casos) for (const o of [ok, nao]) {
+    const r = comMarcadores(c, e, o).texto;
+    assert.doesNotMatch(r, /\b(?:por|fica|sai|custa|de|em|é)\s*[,.;:]|\s[,.;:]|^[,;:\s]|\[\[/, c + ' → ' + r);
+    assert.match(r, /R\$ 2\.900/, 'o valor dela nunca some: ' + c);
+  }
+});
+
 test('marcadores: o [[completo]] só vale uma vez, sozinho na frase e antes do valor do caso; o valor dela nunca some (revisões do PR)', () => {
   const e = { valor_total: 2900, sinal: 1160 };
   const ok = { completo: 17950 }, nao = { completo: null };
-  assert.equal(comMarcadores('O completo fica [[completo]] e o seu caso [[total]]. Quer ver?', e, nao).texto, 'O completo fica e o seu caso R$ 2.900. Quer ver?', 'sem a referência, o total fica');
-  assert.equal(comMarcadores('O completo fica [[completo]] e o seu caso [[total]]. Quer ver?', e, ok).texto, 'O completo fica e o seu caso R$ 2.900. Quer ver?', 'na mesma frase do total, o pacote não sai como se fosse o preço dela');
+  /* (28/11, conversa real com a IA: "sai por , mas o seu caso...") quando o pacote não pode sair, sai o TRECHO dele, nunca só o número */
+  assert.equal(comMarcadores('O completo fica [[completo]] e o seu caso [[total]]. Quer ver?', e, nao).texto, 'O seu caso R$ 2.900. Quer ver?', 'sem a referência, o total fica, sem buraco');
+  assert.equal(comMarcadores('O completo fica [[completo]] e o seu caso [[total]]. Quer ver?', e, ok).texto, 'O seu caso R$ 2.900. Quer ver?', 'na mesma frase do total, sem contraste, o pacote não sai como se fosse o preço dela');
   assert.equal(comMarcadores('Completo [[completo]]. Repito: [[completo]]. Seu: [[total]].', e, ok).texto, 'Completo R$ 17.950. Seu: R$ 2.900.', 'uma vez só');
   assert.equal(comMarcadores('O seu fica [[total]]. O completo, [[completo]].', e, ok).texto, 'O seu fica R$ 2.900.', 'depois do valor do caso, não vale');
   assert.equal(comMarcadores('O seu fica [[completo]].', e, ok).texto.includes('17.950'), true, 'sozinho e primeiro: vale (a instrução manda escrever antes)');
