@@ -138,3 +138,10 @@ test('revisão de segurança 3 e técnica 7: a dica não deixa dizer que já est
   assert.match(d, /não diga que já está/i);
   assert.match(d, /fora do que a Beyon/i);
 });
+
+test('reconferência: a lista de papéis que o "sai" tira é a MESMA no aparelho e no servidor (cópia de propósito, para não pesar a tela)', async () => {
+  const fs = await import('node:fs');
+  const ler = (rel) => fs.readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');
+  const lista = (txt, re) => { const m = re.exec(txt); assert.ok(m, 'achou a lista'); return m[1].replace(/\s/g, ''); };
+  assert.equal(lista(ler('api/_vendas/rascunho.mjs'), /PODEM_SAIR = Object\.freeze\(\[([^\]]*)\]\)/), lista(ler('js/mapa-ajuste.js'), /var PODEM_SAIR = \[([^\]]*)\]/));
+});
