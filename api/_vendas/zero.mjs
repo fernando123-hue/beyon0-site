@@ -268,13 +268,18 @@ const VALOR_DO_CASO_FIXO = 'Pro seu caso, fica [[total]].';
    aparecem. Antes, só o marcador saía e a frase ficava com um buraco ("sai por , mas"). */
 const PACOTE = '\\[\\[\\s*(?:pacote\\s+)?completo\\s*\\]\\]';
 const CONTRASTE = '(?:mas|porém|porem|já|enquanto|só que)';
-const PACOTE_E_CONTRASTE = new RegExp(PACOTE + '[^\\[\\]]*?(?:[,;:]\\s*|\\s)' + CONTRASTE + '\\s[^\\[\\]]*?\\[\\[', 'i');
+/* (revisões) o pacote é o 1º valor da frase e o ÚNICO pacote nela; o ponto e vírgula separa como um ponto; e o 1º valor depois do conectivo
+   é o total dela ("..., mas a entrada é [[sinal]]" não conta): o pacote nunca aparece no lugar do valor dela */
+const PACOTE_E_CONTRASTE = new RegExp('^[^\\[\\]]*?' + PACOTE + '[^\\[\\]]*?(?:;\\s*|(?:[,:]\\s*|\\s)' + CONTRASTE + '\\s)[^\\[\\]]*?\\[\\[\\s*(?:total|valor|valor total|pre[cç]o)\\s*\\]\\]', 'i');
+const umPacoteSo = f => (f.match(MARCADORES_COMPLETO) || []).length === 1;
 /* o trecho do pacote: do começo da frase até ele (e o "e"/"mas" que liga ao resto), ou, quando vem depois do valor dela, da vírgula ou do
    conectivo antes dele até ele */
 const TRECHO_ANTES = new RegExp('^[\\s\\S]*?' + PACOTE + '[\\s,;:]*(?:(?:e|' + CONTRASTE + ')\\s+)?', 'i');
+const PARENTESE = new RegExp('\\s*\\([^()\\[\\]]*' + PACOTE + '[^()\\[\\]]*\\)', 'gi');   /* ("(o completo seria [[completo]])" sai inteiro) */
 const TRECHO_DEPOIS = new RegExp('(?:\\s*[,;:]\\s*|\\s+)(?:(?:e|' + CONTRASTE + ')\\s+)?[^,;:\\[\\]]*' + PACOTE, 'gi');
 const maiuscula = f => f.replace(/^(\s*)(\S)/, (_, a, b) => a + b.toUpperCase());
-function semTrechoDoPacote(f) {
+function semTrechoDoPacote(frase) {
+  const f = frase.replace(PARENTESE, '');
   const pacote = f.search(MARCADOR_COMPLETO), valor = f.replace(MARCADORES_COMPLETO, m => ' '.repeat(m.length)).search(TEM_MARCADOR);
   const resto = pacote >= 0 && pacote < valor ? maiuscula(f.replace(TRECHO_ANTES, '')) : f;
   return resto.replace(TRECHO_DEPOIS, '');
@@ -286,7 +291,7 @@ function arrumarCompleto(texto, vale) {
     const semCompleto = f.replace(MARCADORES_COMPLETO, '');
     const outroValor = TEM_MARCADOR.test(semCompleto);
     if (!MARCADOR_COMPLETO.test(f)) { saida.push(f); valorAntes ||= outroValor; continue; }
-    if (vale && !usado && !valorAntes && (!outroValor || PACOTE_E_CONTRASTE.test(f))) { usado = true; saida.push(f); valorAntes ||= outroValor; continue; }
+    if (vale && !usado && !valorAntes && umPacoteSo(f) && (!outroValor || PACOTE_E_CONTRASTE.test(f))) { usado = true; saida.push(f); valorAntes ||= outroValor; continue; }
     if (outroValor) { saida.push(semTrechoDoPacote(f)); valorAntes = true; }
   }
   return saida.join('').trim() || VALOR_DO_CASO_FIXO;

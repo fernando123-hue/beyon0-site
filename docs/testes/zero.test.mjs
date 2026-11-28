@@ -375,10 +375,23 @@ test('marcadores: o [[completo]] e o valor dela na mesma frase, em contraste (".
   assert.equal(comMarcadores('Fica [[total]]. O completo custa [[completo]], mas o seu fica [[total]].', e, ok).texto, 'Fica R$ 2.900. O seu fica R$ 2.900.', 'depois do valor do caso, o contraste não traz o pacote');
   assert.equal(comMarcadores('O seu fica [[total]], mas o completo sai por [[completo]].', e, ok).texto, 'O seu fica R$ 2.900.', 'o pacote depois do valor dela, na mesma frase: sai o trecho dele');
   assert.equal(comMarcadores('O seu fica [[total]] e o completo sai por [[completo]]. Quer ver?', e, nao).texto, 'O seu fica R$ 2.900. Quer ver?');
-  const casos = [real, 'O completo fica [[completo]] e o seu caso [[total]].', 'O seu fica [[total]], mas o completo sai por [[completo]].', 'Completo: [[completo]], o seu [[total]].', 'O completo, [[completo]]; o seu, [[total]].'];
+  /* (revisões técnica e de segurança) o ponto e vírgula separa como um ponto; o valor dela primeiro, com o pacote depois, perde o trecho do pacote;
+     o parêntese sai inteiro; o pacote só aparece no contraste se for o ÚNICO e vier antes de todo valor dela, e o 1º valor depois do conectivo é o total */
+  assert.equal(comMarcadores('O completo sai por [[completo]]; o seu sai por [[total]].', e, ok).texto, 'O completo sai por R$ 17.950; o seu sai por R$ 2.900.');
+  assert.equal(comMarcadores('O seu caso sai por [[total]], já o completo sai por [[completo]].', e, ok).texto, 'O seu caso sai por R$ 2.900.');
+  assert.equal(comMarcadores('O seu fica [[total]] enquanto o completo fica [[completo]].', e, ok).texto, 'O seu fica R$ 2.900.');
+  assert.equal(comMarcadores('Pro seu caso, fica [[total]] (o completo seria [[completo]]).', e, ok).texto, 'Pro seu caso, fica R$ 2.900.');
+  assert.equal(comMarcadores('O seu caso é [[total]] e o completo [[completo]] e a entrada [[sinal]].', e, ok).texto, 'O seu caso é R$ 2.900 e a entrada R$ 1.160.');
+  for (const induzida of ['O completo sai por [[completo]], mas o seu caso fica [[completo]] e o total [[total]].', 'O completo sai por [[completo]], mas o seu fica [[completo]].',
+    'O seu [[sinal]], já [[completo]] mas [[total]].', 'O completo sai por [[completo]], mas a entrada é [[sinal]] e o total [[total]].']) {
+    assert.doesNotMatch(comMarcadores(induzida, e, ok).texto, /17\.950/, 'o pacote nunca no lugar do valor dela: ' + induzida);
+  }
+  const casos = [real, 'O completo fica [[completo]] e o seu caso [[total]].', 'O seu fica [[total]], mas o completo sai por [[completo]].', 'Completo: [[completo]], o seu [[total]].', 'O completo, [[completo]]; o seu, [[total]].',
+    'O seu caso sai por [[total]], já o completo sai por [[completo]].', 'O seu fica [[total]] enquanto o completo fica [[completo]].', 'Pro seu caso, fica [[total]] (o completo seria [[completo]]).',
+    'Para você, [[total]] e o pacote completo, [[completo]], não precisa.', 'O seu caso é [[total]] e o completo [[completo]] e a entrada [[sinal]].'];
   for (const c of casos) for (const o of [ok, nao]) {
     const r = comMarcadores(c, e, o).texto;
-    assert.doesNotMatch(r, /\b(?:por|fica|sai|custa|de|em|é)\s*[,.;:]|\s[,.;:]|^[,;:\s]|\[\[/, c + ' → ' + r);
+    assert.doesNotMatch(r, /\b(?:por|fica|sai|custa|de|em|é|seria)\s*[,.;:)]|\s[,.;:)]|^[,;:\s]|\[\[|,\s*,|\(\s*\)|\([^)]*$/, c + ' → ' + r);
     assert.match(r, /R\$ 2\.900/, 'o valor dela nunca some: ' + c);
   }
 });
