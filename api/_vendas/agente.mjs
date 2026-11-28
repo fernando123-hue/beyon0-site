@@ -14,6 +14,7 @@
    Pontos de integração do "cérebro" futuro (conhecimento da empresa,
    objeções, histórico): CEREBRO abaixo — hoje vazio, de propósito.
    ========================================================================== */
+import { dicaDoRascunho } from './rascunho.mjs';
 import { limparAtualizacao, limparTexto, mesclar, avaliar, prontoParaEstimar, semChavesDoCodigo } from './briefing.mjs';
 import { IDENTIDADE, montarSistema, ferramentas, proximoPasso, pedePlanta, NOME_PLANTA, ETAPAS_SO_DUVIDAS, FERRAMENTAS_DE_PRECO, precoAberto, fluxoConversa, casoEntendido } from './consultor.mjs';
 import { NOME_LEITURA, resolverLeitura, turnoDaLeituraInicial, leituraParaModelo } from './leitura.mjs';
@@ -63,13 +64,16 @@ export function referenciaDoCompleto({ regras, jaDitoNaConversa = [], etapa, ped
   return Number(estimativa?.valor_total) >= completo ? null : completo;
 }
 
-export function estadoParaModelo({ briefing, estimativa, etapa, regras, metodos, regulado = null, pediuItemProibido = false, jaDitoNaConversa = [], planta = false, leitura = false, pedidoStatus, liberado = true }) {
+export function estadoParaModelo({ briefing, estimativa, etapa, regras, metodos, regulado = null, pediuItemProibido = false, jaDitoNaConversa = [], planta = false, leitura = false, pedidoStatus, liberado = true, rascunho = null }) {
   const { confianca, faltam } = avaliar(briefing);
   /* (no escopo e no sinal o briefing está fechado: o que falta nele só empurraria perguntas) */
   const funil = ETAPAS_SO_DUVIDAS.includes(etapa) ? {} : { confianca, ainda_falta: faltam.slice(0, 4) };
   return 'ESTADO ATUAL (do código da Beyon Zero)\n' + JSON.stringify({
     etapa, proximo_passo: proximoPasso({ etapa, briefing, estimativa, regras, metodos, planta, leitura, pedidoStatus, liberado }), ...funil,
     a_pessoa_ja_viu: ABERTURA_PADRAO,   /* (a primeira fala é fixa e a tela a mostra sem chamar o modelo: o Zero não se reapresenta) */
+    /* (mapa vivo, Fase 3, PR 3b) o que a tela mostrou em esboço antes desta resposta: só dica de texto, com o título da tabela (api/_vendas/rascunho.mjs) */
+    /* (revisão técnica 1) só onde o desenhar_planta existe: fora do escopo/sinal e com o preço aberto; nas outras etapas, o ESTADO de hoje */
+    ...(planta && rascunho && !ETAPAS_SO_DUVIDAS.includes(etapa) && precoAberto(etapa, pedidoStatus) ? { rascunho_na_tela: dicaDoRascunho(rascunho) } : {}),
     ...(jaDitoNaConversa.length ? { ja_dito: jaDitoNaConversa } : {}),   /* (rótulos fixos que o CÓDIGO leu em toda a conversa guardada, não só nas 12 últimas: voltam só se a pessoa perguntar) */
     ...(regulado ? { saude_regulada: avisoRegulado(regulado, { pediuAgora: pediuItemProibido }) } : {}),
     ...(referenciaDoCompleto({ regras, jaDitoNaConversa, etapa, pedidoStatus, liberado, estimativa }) !== null ? { pacote_completo: INSTRUCAO_PACOTE_COMPLETO } : {}),
@@ -138,7 +142,7 @@ function respostaFixa(briefing, resposta) {
 
 /* um turno completo. ia: a interface de _ia/provedor.mjs */
 /* leitura (o radar, PR 2d) segue a mesma flag da planta, salvo quem a desligar de propósito */
-export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, metodos, planta = false, leitura = planta }) {
+export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, metodos, planta = false, leitura = planta, rascunho = null }) {
   const soDuvidas = ETAPAS_SO_DUVIDAS.includes(conversa.etapa);
   /* no escopo e no sinal, "já paguei, confirma?", "tem desconto?" e "qual a chave Pix?" têm a resposta fixa, sem chamar o
      modelo (revisão de segurança do PR 34, rodada 3) */
@@ -159,7 +163,7 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   const liberado = valorLiberado({ briefing, estimativa: conversa.estimativa, mensagens: conversa.mensagens, mensagem });
   /* a planta pode ser desenhada neste turno? No fluxo novo, no turno do valor; no de hoje, só com a estimativa já existindo no começo dele */
   const plantaNoTurno = fluxoConversa(briefing) ? liberado : !!conversa.estimativa;
-  const contexto = estadoParaModelo({ briefing, estimativa: conversa.estimativa, etapa: conversa.etapa, regras, metodos, regulado: nicho, pediuItemProibido: pediuAgora, jaDitoNaConversa: ditoAntes, planta, leitura, pedidoStatus: conversa.pedido_status, liberado });
+  const contexto = estadoParaModelo({ briefing, estimativa: conversa.estimativa, etapa: conversa.etapa, regras, metodos, regulado: nicho, pediuItemProibido: pediuAgora, jaDitoNaConversa: ditoAntes, planta, leitura, pedidoStatus: conversa.pedido_status, liberado, rascunho });
   /* a planta viva: o ESTADO pediu o desenho neste turno? (a mesma condição do prefixo; conta o pedido que ficou sem resposta) */
   const prefixoUsado = pedePlanta({ planta, estimativa: conversa.estimativa, briefing, etapa: conversa.etapa, pedidoStatus: conversa.pedido_status, liberado });
   let desenho = turnoDaPlantaInicial(), terminouNatural = false, lendo = turnoDaLeituraInicial(), rebaixos = [];

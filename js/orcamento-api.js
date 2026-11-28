@@ -217,7 +217,13 @@
       return chamar('GET', 'estado', undefined, '&conversa=' + encodeURIComponent(sessao.conversa_id), ESTADO_MS);
     },
     /* (orçamento como conversa) as respostas tocadas seguem junto, quando houver (js/orcamento-toques.js) */
-    mensagem: async function (texto, respostas) { await garantirSessao(); return chamar('POST', 'mensagem', comConversa(respostas ? { texto: texto, respostas: respostas } : { texto: texto }), undefined, MENSAGEM_MS); },
+    /* (mapa vivo, Fase 3, PR 3b) rascunho: o esboço firme do Enter ({ acao, peca }); o servidor confere e só o usa como dica ao Zero */
+    mensagem: async function (texto, respostas, rascunho) {
+      await garantirSessao();
+      var corpo = respostas ? { texto: texto, respostas: respostas } : { texto: texto };
+      if (rascunho && typeof rascunho === 'object') corpo.rascunho = { acao: rascunho.acao, peca: rascunho.peca };
+      return chamar('POST', 'mensagem', comConversa(corpo), undefined, MENSAGEM_MS);
+    },
     /* (mapa vivo 1b) a anotação curta da IA enquanto a pessoa escreve (js/orcamento-anotacao.js): nunca abre sessão; sem ela, não chama */
     /* (Fase 3, PR 3a) mapa: o aparelho não soube ajustar o mapa na tela: a mesma chamada pede a peça (api/_vendas/reacao.mjs) */
     reagir: function (texto, seq, mapa) { if (!sessao || !sessao.conversa_id) return Promise.reject(new Falha(0, { erro: 'Sem sessão.' })); return chamar('POST', 'reagir', comConversa(mapa === true ? { texto: texto, seq: seq, mapa: true } : { texto: texto, seq: seq }), undefined, REAGIR_MS); },

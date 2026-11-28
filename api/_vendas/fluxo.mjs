@@ -8,6 +8,7 @@
    Falha de IA: nada é inventado; a resposta é a recuperação elegante pedida
    na especificação, e o que a pessoa já contou continua no banco.
    ========================================================================== */
+import { rascunhoDoCorpo, coincide } from './rascunho.mjs';
 import { executarTurno, nichoDaSessao, nichoReguladoDaSessao } from './agente.mjs';
 import { estimar, LANDING_GRANDE, CHAVE as CHAVE_EXTRA } from './precos.mjs';
 import { gerarDirecaoGarantida } from './gerador.mjs';
@@ -391,10 +392,10 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
 
   /* um turno com a trava da IA já reservada. O que se GRAVA é o texto redigido (sem telefone, e-mail,
      documento ou cartão), o mesmo que o modelo recebe */
-  async function turno(vid, conversaId, est, regras, msg, { respondeDor = false } = {}) {
+  async function turno(vid, conversaId, est, regras, msg, { respondeDor = false, rascunho = null } = {}) {
     let r;
     try {
-      r = await executarTurno({ ia, direcoes: modo, metodos: pagamentos?.metodos, planta: plantaLigada(env), regras: regras.regras, conversa: { etapa: est.conversa.etapa, turnos: est.conversa.turnos, pedido_status: est.pedido?.status, briefing: est.conversa.briefing, mensagens: est.mensagens, estimativa: est.estimativa }, mensagem: msg });
+      r = await executarTurno({ ia, direcoes: modo, metodos: pagamentos?.metodos, planta: plantaLigada(env), regras: regras.regras, conversa: { etapa: est.conversa.etapa, turnos: est.conversa.turnos, pedido_status: est.pedido?.status, briefing: est.conversa.briefing, mensagens: est.mensagens, estimativa: est.estimativa }, mensagem: msg, rascunho });
     } catch (e) {
       await somarCusto(conversaId, vid, e && e.custo_usd);   /* (as rodadas pagas antes da falha, de qualquer tipo de erro) */
       if (e instanceof ErroIA) await banco('vendas_registrar_evento', { conversa_id: conversaId, visitante_id: vid, tipo: 'ia_falhou', dados: { motivo: e.motivo } }).catch(() => {});
@@ -421,8 +422,14 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     /* (planta viva) o log do Worker é da Cloudflare e o agente não o alcança; mesmo assim cada desenho gravado deixa uma linha JSON, sem texto de ninguém:
        origem, versão, tentativas e os códigos dos motivos (a medição de verdade é pelo banco, que guarda os mesmos campos) */
     const gravada = r.briefing && r.briefing.planta;
-    if (!soDuvidas && gravada && Number(gravada.versao) > (Number(est.conversa.briefing && est.conversa.briefing.planta && est.conversa.briefing.planta.versao) || 0)) {
+    const redesenhou = !!(gravada && Number(gravada.versao) > (Number(est.conversa.briefing && est.conversa.briefing.planta && est.conversa.briefing.planta.versao) || 0));
+    if (!soDuvidas && redesenhou) {
       console.log(JSON.stringify({ origem: 'vendas', nivel: 'info', request_id: requestId || null, evento: 'planta', planta_origem: gravada.origem, versao: gravada.versao, tentativas: gravada.tentativas, motivos: gravada.motivos }));
+    }
+    /* (mapa vivo, Fase 3, PR 3b) a coincidência do plano oficial depois do turno com o esboço que a tela mostrou: só a peça e o resultado, sem texto */
+    if (!soDuvidas && rascunho && plantaLigada(env)) {
+      console.log(JSON.stringify({ origem: 'vendas', nivel: 'info', request_id: requestId || null, evento: 'coincidencia', ajuste: rascunho.acao + ':' + rascunho.peca,
+        coincidiu: redesenhou ? coincide(rascunho, gravada.plano) : null, redesenhou }));   /* (revisão técnica 4) sem plano novo, o turno não confirmou nada: null */
     }
     /* (radar) o que o validador desceu na leitura deste turno: só códigos (eixo, nível de e para, motivo), nunca texto de ninguém; a rodada real mede por aqui quanto o modelo infla */
     if (!soDuvidas && r.leitura_rebaixos && r.leitura_rebaixos.length) {
@@ -619,6 +626,8 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
         est = { ...est, conversa: { ...est.conversa, briefing: fusao.briefing } };
       }
       const respondeDor = !!(resp && resp.dados.responde === 'dor');
+      /* (mapa vivo, Fase 3, PR 3b) o esboço firme que a tela mostrou: só { acao, peca } da tabela; qualquer outra coisa é ignorada (nunca vira plano) */
+      const rascunho = rascunhoDoCorpo(corpo?.rascunho);
       exigir(est.conversa.turnos < TETOS.turnos_por_conversa, 429, 'Esta conversa ficou longa. Deixe um recado para a equipe: seu briefing já está salvo.');
       await dentroDoCusto(est);
       const regras = await regrasAtivas(banco);
@@ -628,7 +637,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       try {
         /* (planta viva) todo turno com a flag ligada e o preço aberto reserva o pior caso de 4 chamadas (a planta e a leitura, que já vem no 1º turno, dividem as rodadas); os outros, a reserva de sempre */
         const papelDaReserva = plantaLigada(env) && precoAberto(est.conversa.etapa, est.pedido?.status) ? 'conversa_planta' : 'conversa';
-        return await comReserva(corpo.conversa_id, vid, papelDaReserva, () => turno(vid, corpo.conversa_id, est, regras, msg, { respondeDor }));
+        return await comReserva(corpo.conversa_id, vid, papelDaReserva, () => turno(vid, corpo.conversa_id, est, regras, msg, { respondeDor, rascunho }));
       } finally {
         await banco('vendas_liberar_ia', { conversa_id: corpo.conversa_id, visitante_id: vid }).catch(() => {});
       }
