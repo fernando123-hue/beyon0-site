@@ -386,6 +386,8 @@ test('marcadores: o [[completo]] e o valor dela na mesma frase, em contraste (".
     'O seu [[sinal]], já [[completo]] mas [[total]].', 'O completo sai por [[completo]], mas a entrada é [[sinal]] e o total [[total]].']) {
     assert.doesNotMatch(comMarcadores(induzida, e, ok).texto, /17\.950/, 'o pacote nunca no lugar do valor dela: ' + induzida);
   }
+  /* (reconferência técnica) o pacote 2 vezes na frase com o valor dela: a frase vira a frase fixa com o valor do caso (sobrava "O e o total") */
+  assert.equal(comMarcadores('O completo sai por [[completo]], mas o seu caso fica [[completo]] e o total [[total]]. Quer ver?', e, ok).texto, 'Pro seu caso, fica R$ 2.900. Quer ver?');
   const casos = [real, 'O completo fica [[completo]] e o seu caso [[total]].', 'O seu fica [[total]], mas o completo sai por [[completo]].', 'Completo: [[completo]], o seu [[total]].', 'O completo, [[completo]]; o seu, [[total]].',
     'O seu caso sai por [[total]], já o completo sai por [[completo]].', 'O seu fica [[total]] enquanto o completo fica [[completo]].', 'Pro seu caso, fica [[total]] (o completo seria [[completo]]).',
     'Para você, [[total]] e o pacote completo, [[completo]], não precisa.', 'O seu caso é [[total]] e o completo [[completo]] e a entrada [[sinal]].'];

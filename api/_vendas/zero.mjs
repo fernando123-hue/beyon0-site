@@ -292,7 +292,7 @@ function arrumarCompleto(texto, vale) {
     const outroValor = TEM_MARCADOR.test(semCompleto);
     if (!MARCADOR_COMPLETO.test(f)) { saida.push(f); valorAntes ||= outroValor; continue; }
     if (vale && !usado && !valorAntes && umPacoteSo(f) && (!outroValor || PACOTE_E_CONTRASTE.test(f))) { usado = true; saida.push(f); valorAntes ||= outroValor; continue; }
-    if (outroValor) { saida.push(semTrechoDoPacote(f)); valorAntes = true; }
+    if (outroValor) { saida.push(umPacoteSo(f) ? semTrechoDoPacote(f) : VALOR_DO_CASO_FIXO + (f.match(/\s+$/)?.[0] ?? '')); valorAntes = true; }   /* (o pacote repetido não tem trecho que se corte com sentido) */
   }
   return saida.join('').trim() || VALOR_DO_CASO_FIXO;
 }
