@@ -66,7 +66,9 @@ describe('achar o endereço no que ela escreveu', () => {
       ['Instagram: @_doce.da.ana_', '@_doce.da.ana_', 'D'],
       ['https://instagram.com/oficina.zeca/', '@oficina.zeca', 'O'],
       ['www.tiktok.com/@salaobela', '@salaobela', 'S'],
-      ['facebook.com/padaria123 e só', '@padaria123', 'P']
+      ['facebook.com/padaria123 e só', '@padaria123', 'P'],
+      ['Nosso Instagram é @loja.', '@loja', 'L'],
+      ['@doce.da.ana, e o zap', '@doce.da.ana', 'D']
     ];
     for (const [texto, mostra, inicial] of casos) assert.deepEqual({ ...A.acharEndereco(texto) }, { tipo: 'perfil', mostra, inicial }, texto);
   });
@@ -78,7 +80,9 @@ describe('achar o endereço no que ela escreveu', () => {
       'Tenho uma padaria e quero vender mais', '', '   ', 'joao@loja.com.br', 'me manda em [e-mail]', 'vi no beyonzero.com.br',
       'pesquisei no google.com.br', 'meu email é gmail.com', 'chama no wa.me/5511999999999', 'vendo no ifood.com.br',
       'anuncio no mercadolivre.com.br e na shopee.com.br', 'instagram.com', 'instagram.com/p/abc123', 'facebook.com/profile.php',
-      'custa 1.500 reais', 'fiz.isso ontem', 'versão 2.0 do app', 'site.combr', 'a@b', '@', '@a', 'x'.repeat(5000)
+      'custa 1.500 reais', 'fiz.isso ontem', 'versão 2.0 do app', 'site.combr', 'a@b', '@', '@a', 'x'.repeat(5000),
+      /* (sem espaço depois do ponto: o nome do site com menos de 3 letras não vale; revisão técnica) */
+      'Sr.Me', 'ok.info', 'e.g. ex.me', 'a.io'
     ];
     for (const t of recusados) assert.equal(A.acharEndereco(t), null, t.slice(0, 60));
     for (const t of [null, undefined, 7, {}, ['loja.com']]) assert.equal(A.acharEndereco(t), null, String(t));
@@ -211,6 +215,36 @@ describe('a pergunta "É este o seu?" na conversa', () => {
     assert.equal(falas.length, 1);
     assert.equal(P.nome.textContent, 'loja.com.br');
     assert.equal(P.marca.hidden, false);
+  });
+
+  test('só as falas com papel "visitante" contam (papel estranho ou ausente, não)', () => {
+    const c = conversa('Tenho uma padaria');
+    c.mensagens = [{ papel: 'sistema', conteudo: 'loja.com.br' }, { conteudo: 'outra.com.br' }, ...c.mensagens];
+    assert.equal(A.atualizar(c), false);
+  });
+
+  test('render repetido depois do "Sim": o monograma da barra não é redesenhado', () => {
+    const c = conversa('loja.com.br');
+    A.atualizar(c);
+    grupos[0].aoEscolher('sim');
+    const svg = P.marca.children[0];
+    A.atualizar(c); A.atualizar(c);
+    assert.equal(P.marca.children.length, 1);
+    assert.equal(P.marca.children[0], svg, 'o mesmo nó');
+  });
+
+  test('recarregar com o cartão aberto (sem responder) não pergunta de novo nesta aba, como a pergunta de coerência', () => {
+    const c = conversa('loja.com.br');
+    assert.equal(A.atualizar(c), true);
+    A = carregar();
+    assert.equal(A.atualizar(c), false);
+    assert.equal(P.nome.textContent, 'Seu site');
+  });
+
+  test('a fala sem insertBefore (kit diferente) ainda pergunta, sem o monograma e sem erro', () => {
+    window.BZToques.kit.fala = tx => { falas.push(tx); return {}; };
+    assert.equal(A.atualizar(conversa('loja.com.br')), true);
+    assert.deepEqual(grupos[0].o, {});
   });
 
   test('o que está guardado é conferido de novo: um valor forjado no sessionStorage não vai para a barra', () => {

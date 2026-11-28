@@ -24,7 +24,9 @@
   var FINAIS = '[a-z]{2,3}\\.br|br|com|net|org|app|site|store|shop|online|io|me|art|blog|dev|tech|info|biz|co|link|page|digital|studio|design|xyz';
   /* (sem lookbehind, que falta em Safari antigo: o caractere antes vai no 1º grupo; @ e ponto antes recusam e-mail e pedaço de domínio) */
   var DOMINIO = new RegExp('(^|[^a-z0-9@._-])(?:https?:\\/\\/)?(?:www\\.)?((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:' + FINAIS + '))(\\/[a-z0-9._~%@\\/-]*)?(?![a-z0-9-])', 'g');
-  var ARROBA = /(^|[^a-z0-9@._-])@([a-z0-9_][a-z0-9._]{0,28}[a-z0-9_])(?![a-z0-9._-])/;
+  /* (o ponto final da frase não estraga o perfil: "@loja." vale; só não vale o ponto seguido de mais nome) */
+  var ARROBA = /(^|[^a-z0-9@._-])@([a-z0-9_][a-z0-9._]{0,28}[a-z0-9_])(?![a-z0-9_-]|\.[a-z0-9_])/;
+  var MIN_NOME_SITE = 3;   /* (o nome do site com 1 ou 2 letras é quase sempre frase sem espaço depois do ponto: "Sr.Me", "ok.info") */
   /* endereços que não são o site dela: a própria Beyon, buscadores, e-mail grátis, WhatsApp e marketplaces */
   var DE_FORA = ['beyonzero.com.br', 'google.com', 'google.com.br', 'gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.br',
     'wa.me', 'whatsapp.com', 'youtube.com', 'ifood.com.br', 'mercadolivre.com.br', 'shopee.com.br', 'olx.com.br', 'amazon.com.br'];
@@ -54,6 +56,7 @@
     var host = m[2].replace(/^www\./, '');
     if (dentro(DE_FORA, host)) return null;
     if (dentro(REDES, host)) return perfilDaRede(m[3]);
+    if (host.split('.')[0].length < MIN_NOME_SITE) return null;
     var inicial = inicialDe(host);
     return inicial ? { tipo: 'site', mostra: host, inicial: inicial } : null;
   }
@@ -102,10 +105,13 @@
     var w = raiz || {}, doc = w.document;
     if (!doc || typeof doc.getElementById !== 'function') return;
     if (w.BZOrcNasce && typeof w.BZOrcNasce.endereco === 'function') w.BZOrcNasce.endereco(doc, dado.mostra);
-    var marca = doc.getElementById('o-nasce-marca'), svg = monograma(doc, dado.inicial);
-    if (!marca || !svg) return;
+    var marca = doc.getElementById('o-nasce-marca');
+    if (!marca || (!marca.hidden && marca.getAttribute('data-inicial') === dado.inicial)) return;   /* (já pintada: o render repete, o desenho não) */
+    var svg = monograma(doc, dado.inicial);
+    if (!svg) return;
     while (marca.firstChild) marca.removeChild(marca.firstChild);
     marca.appendChild(svg);
+    marca.setAttribute('data-inicial', dado.inicial);
     marca.hidden = false;
     if (marca.parentNode && marca.parentNode.classList) marca.parentNode.classList.add('tem-marca');
   }
@@ -114,7 +120,7 @@
   function enderecoDela(mensagens) {
     for (var i = mensagens.length - 1; i >= 0; i--) {
       var m = mensagens[i];
-      if (ehObjeto(m) && m.papel !== 'agente') { var d = acharEndereco(m.conteudo); if (d) return d; }
+      if (ehObjeto(m) && m.papel === 'visitante') { var d = acharEndereco(m.conteudo); if (d) return d; }
     }
     return null;
   }
@@ -125,6 +131,7 @@
   /* (as palavras da pergunta presas por espaço que não quebra: a linha só quebra antes do endereço) */
   var pergunta = function (mostra) { return 'É este o seu? '.replace(/ (?=\S)/g, ' ') + mostra; };
 
+  /* marca ANTES da resposta: recarregar com o cartão aberto não pergunta de novo nesta aba (o mesmo desenho da pergunta de coerência) */
   function perguntar(id, dado, kit) {
     guardar(id, 'perguntou');
     var texto = pergunta(dado.mostra), li = kit.fala(texto), svg = li && li.insertBefore ? monograma((raiz || {}).document, dado.inicial) : null;
