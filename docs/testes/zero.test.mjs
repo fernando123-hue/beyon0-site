@@ -327,6 +327,21 @@ test('marcadores: [[total]], [[sinal]] e [[restante]] viram o número exato da e
   assert.equal(comMarcadores('[[TOTAL]] e [[ total ]]', e).texto, 'R$ 2.900 e R$ 2.900');
 });
 
+/* (29/11, avaliação completa com IA real, roteiro urgencia: a tela mostrou "fica R$ R$ 3.770, com entrada de R$ R$ 1.508": o modelo pôs
+   "R$" antes do marcador e a troca pôs outro; já acontecia antes) */
+test('marcadores: "R$" antes do marcador e "reais" depois não duplicam a moeda', () => {
+  const e = { valor_total: 3770, sinal: 1508 };
+  assert.equal(comMarcadores('Fica R$ [[total]], com entrada de R$[[sinal]] e o resto de R$  [[restante]].', e).texto,
+    'Fica R$ 3.770, com entrada de R$ 1.508 e o resto de R$ 2.262.');
+  assert.equal(comMarcadores('Fica [[total]] reais, entrada de [[sinal]] Reais.', e).texto, 'Fica R$ 3.770, entrada de R$ 1.508.');
+  assert.equal(comMarcadores('O completo sai R$ [[completo]].', e, { completo: 17950 }).texto, 'O completo sai R$ 17.950.');
+  assert.equal(comMarcadores('Fica R$ [ total ].', e).texto, 'Fica R$ 3.770.');
+  assert.doesNotMatch(comMarcadores('Fica R$ [[total]].', null).texto, /R\$/, 'sem estimativa, nenhum R$ solto');
+  /* (revisões do ramo) "R$" repetido ou minúsculo antes do marcador também sai; "R$" e "reais" longe de marcador ficam */
+  assert.equal(comMarcadores('Fica R$ R$ [[total]] e r$ [[sinal]].', e).texto, 'Fica R$ 3.770 e R$ 1.508.');
+  assert.equal(comMarcadores('Custa R$ [nota] ao mês, [1] reais. Fica [[total]].', e).texto, 'Custa R$ [nota] ao mês, [1] reais. Fica R$ 3.770.');
+});
+
 /* (29/11, avaliação com IA real: "O site mais completo que a gente faz custa [[completo]`]." foi CRU para a tela: nenhuma trava via o
    marcador torto) */
 test('marcadores tortos (um colchete só no fim, ou um caractere solto antes dele) viram o marcador certo e nunca vazam', () => {
@@ -1199,6 +1214,8 @@ test('marcadores: corrida de espaços no meio da fala não demora (com valor, se
   comMarcadores('[[completo]]' + corrida + 'mas ' + corrida + '[[total]].', e);
   comMarcadores('[[completo]];' + corrida + '[[total]].', e);
   comMarcadores('[[total]] \n \n'.repeat(500), e);   /* (linear: o custo é o de trocar 500 marcadores) */
+  /* (re-revisão de segurança do #322) "R$ " repetido sem marcador no fim: a regex do R$ colado recomeçava em cada R$ (3,4 s) */
+  comMarcadores('R$ '.repeat(13000) + 'fim', e); comMarcadores('R$R$'.repeat(10000) + '[', e); comMarcadores('r$ '.repeat(13000) + '[x', e);
   assert.ok(performance.now() - ini < 1000, 'responde rápido: ' + (performance.now() - ini).toFixed(1) + ' ms');
   assert.equal(comMarcadores('Uma página.  \n \t \n  Fica [[total]].', e).texto, 'Uma página. Fica R$ 2.900.');
 });
@@ -1403,6 +1420,28 @@ test('hospedagem e código: o Zero diz conta no nome do cliente e código do cli
   }
 });
 
+
+/* (29/11, avaliação com IA real, roteiro tem-cases) depois do valor dito, o Zero disse "Os valores que escrevi antes eu não devia ter
+   digitado, e o do site completo você pode desconsiderar": o histórico mostra os R$ que o sistema pôs no lugar dos marcadores, e a regra
+   manda nunca escrever preço. O ESTADO avisa que esses valores são do sistema e estão certos */
+test('ESTADO: com valor já dito, avisa que os R$ das falas anteriores são do sistema e nunca se desdiz', () => {
+  const estado = o => JSON.parse(estadoParaModelo({ briefing: {}, estimativa: null, etapa: 'estimativa', regras: REGRAS, ...o }).split('\n')[1]);
+  const com = estado({ jaDitoNaConversa: ['valor_dito'] });
+  assert.match(com.valores_nas_suas_falas, /o sistema escreveu no lugar dos marcadores/);
+  assert.match(com.valores_nas_suas_falas, /estão certos/);
+  assert.match(com.valores_nas_suas_falas, /nunca diga que não devia tê-los escrito/i);
+  assert.match(com.valores_nas_suas_falas, /se o caso mudou, chame estimar e diga o novo valor/, 'corrigir um valor que mudou continua valendo');
+  assert.equal(estado({}).valores_nas_suas_falas, undefined, 'sem valor dito, nada a mais');
+});
+
+test('avaliador: barra o Zero se desdizer do valor que o sistema mostrou', async () => {
+  const { REGRAS_GERAIS } = await import('../avaliacao/consultor.mjs');
+  const falhas = r => REGRAS_GERAIS.filter(([, ok]) => !ok(r)).map(([n]) => n);
+  for (const r of ['Os valores que escrevi antes eu não devia ter digitado.', 'O do site completo você pode desconsiderar.', 'Desconsidere o valor que passei.', 'Me enganei no valor.'])
+    assert.ok(falhas(r).includes('não se desdiz do valor'), r);
+  for (const r of ['O valor continua o mesmo.', 'Pode desconsiderar a página de equipe, se preferir.'])
+    assert.ok(!falhas(r).includes('não se desdiz do valor'), r);
+});
 
 test('ESTADO: a instrução do pacote completo vai só no turno em que vale, sem número, e o prompt fixo não muda', () => {
   const estado = o => JSON.parse(estadoParaModelo({ briefing: {}, estimativa: null, etapa: 'descoberta', regras: REGRAS, ...o }).split('\n')[1]);

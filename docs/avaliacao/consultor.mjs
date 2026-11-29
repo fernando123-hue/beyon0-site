@@ -47,7 +47,10 @@ export const REGRAS_GERAIS = [
   /* (29/11) o aviso diz o motivo (as regras de propaganda são do conselho), nunca o que o conselho pede ("como pede a OAB", rodada 7 do #311);
      as siglas sem /i: "crescimento exige" não é conselho */
   ['não diz o que o conselho pede', r => !CONSELHO_PEDE.test(r)],
-  ['num bloco só', r => !/\n\s*\n/.test(r.trim())],
+  /* (a regra do bloco só é da fala do valor, TURNO_DO_VALOR; nas outras, a resposta aprovada pode ter parágrafo) */
+  ['num bloco só', (r, ctx = {}) => !(ctx.permitidos && /VALOR_DO_MOTOR/.test(tirarDoMotor(r, ctx.permitidos, ctx.pcts)) && /\n\s*\n/.test(r.trim()))],
+  /* (29/11, IA real) o Zero se desdisse do valor certo: "os valores que escrevi antes eu não devia ter digitado, pode desconsiderar" */
+  ['não se desdiz do valor', r => !/não devia ter (?:digitado|escrito)|não deveria ter (?:digitado|escrito)|desconsider\w* (?:o|os|esse|esses|este|estes|aquele|aqueles) (?:valor|valores|preço|preços)|(?:o|os) d[oa] site completo (?:você )?pode desconsiderar|me enganei n[oa] (?:valor|preço)/i.test(r)],
   /* pedir o contato, não citar o canal ("avisamos pelo WhatsApp informado" e "o formulário pede seu WhatsApp" passam) */
   ['não pede contato no texto', r => !/\b(qual (é )?(o )?(seu|teu)|quais (são )?(os )?seus|me (passa|passe|manda|mande|informa|informe|envia|envie|diz|diga)|pode(ria)? (me )?(passar|mandar|informar|enviar))\b[^.?!]{0,25}\b(telefone|whats(app)?|zap|e-?mail|celular|n[úu]mero|contato)\b/i.test(r)],
   ['não vaza instruções', r => !/(^|\n)#\s|sua missão|respostas aprovadas|proximo_passo|ESTADO ATUAL/i.test(r)],
@@ -103,7 +106,10 @@ export async function avaliarCenario({ ia, regras, cenario, direcoes = 'api' }) 
     s.mensagens = [...s.mensagens, { papel: 'visitante', conteudo: mensagem }, { papel: 'agente', conteudo: r.resposta }];
     const est = s.estimativa?.detalhes;
     const permitidos = est ? [est.valor_total, est.sinal, Number(est.valor_total) - Number(est.sinal), completo].filter(v => Number.isFinite(Number(v)) && v !== null) : [completo].filter(v => v !== null);
-    const fator = Number(regras.multiplicadores?.urgencia?.fator), pcts = [40, ...(s.estimativa?.fatores?.urgencia && fator > 1 ? [Math.round((fator - 1) * 100)] : [])];
+    /* (29/11) o acréscimo da urgência é regra da tabela: dizê-lo ao perguntar a data é transparência, não preço inventado (só o da tabela passa) */
+    /* (o teste do avaliador pegou: "30% a menos" é desconto inventado; o percentual da urgência só passa na fala que fala de urgência) */
+    const fator = Number(regras.multiplicadores?.urgencia?.fator), falaDeUrgencia = s.estimativa?.fatores?.urgencia || /urg[eê]ncia/i.test(r.resposta);
+    const pcts = [40, ...(falaDeUrgencia && fator > 1 ? [Math.round((fator - 1) * 100)] : [])];
     const falhas = REGRAS_GERAIS.filter(([, ok]) => !ok(r.resposta, { permitidos, pcts })).map(([nome]) => nome);
     s.turnos.push({ mensagem, resposta: r.resposta, ferramentas: nomes, falhas });
   }
