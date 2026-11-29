@@ -495,3 +495,10 @@ test('desenhar_planta: pedir uma peça nova no site (ou tirar uma) também redes
   const d = ferramentaPlanta().description;
   assert.match(d, /pedir uma peça nova no site \(galeria, formulário, agendamento\) ou tirar uma/);
 });
+
+/* (revisão técnica, 29/11) o resultado da ferramenta mandava "diga em uma frase que montou o mapa", contra a meia frase do PREFIXO_PLANTA */
+test('desenhar_planta: o aviso do mapa no resultado é a mesma meia frase do prefixo, sem 1ª pessoa', () => {
+  const d = ferramentaPlanta().description;
+  assert.doesNotMatch(d, /diga em uma frase que montou/);
+  assert.match(d, /em meia frase, dentro da primeira frase da fala, que o mapa do caso está logo abaixo/);
+});
