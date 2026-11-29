@@ -438,3 +438,87 @@ test('PR 3a (revisão técnica 1): a resposta de uma chamada com mapa SEM ajuste
   await esvaziar();
   assert.deepEqual(e.entregues, [{ aj: null, t: PEDIDO }]);
 });
+
+/* (29/11, Enter rápido) gravando o vídeo do Mapa vivo com a IA real: ela pediu as fotos e apertou Enter ~0,7 s depois de parar; a reação ainda
+   estava no ar (ou nem tinha saído), o rascunho não foi junto e o Zero não redesenhou. reacaoDoEnvio(texto) dá ao envio a reação desta frase:
+   a que está no ar, ou uma nova agora, quando o mapa precisa do servidor; nunca a de outra frase */
+test('reacaoDoEnvio: devolve a reação em voo da MESMA frase, dispara uma quando o mapa precisa e não há voo, e nada para outra frase', async () => {
+  const a = ambiente();
+  a.w.BZOrcReacao = { precisaDoServidor: () => true };
+  a.abrir();
+  a.digitar(TEXTO); a.w.avancar(700);
+  assert.equal(a.chamadas.length, 1, 'a reação da pausa saiu');
+  assert.equal(a.chamadas[0].mapa, true);
+  const p = a.api.reacaoDoEnvio(TEXTO);
+  assert.ok(p && typeof p.then === 'function', 'a do voo, da mesma frase');
+  assert.equal(a.chamadas.length, 1, 'nenhuma chamada a mais');
+  a.chamadas[0].resolver({ reacao: { anotacao: 'Quer fotos', ajuste: { acao: 'entra', peca: 'galeria' } } });
+  assert.deepEqual(await p, { acao: 'entra', peca: 'galeria' });
+  a.api.reacaoDoEnvio('outra frase bem diferente desta aqui, com fotos da clínica');
+  assert.equal(a.chamadas.length, 2, 'outra frase: a do voo não serve, sai uma nova');
+});
+test('reacaoDoEnvio: sem voo e com o mapa precisando, dispara agora; desligada, sem sessão ou sem mapa, null', async () => {
+  const a = ambiente();
+  a.w.BZOrcReacao = { precisaDoServidor: () => true };
+  a.abrir();
+  a.campo.value = TEXTO;   /* Enter antes da pausa: nenhuma reação saiu */
+  const p = a.api.reacaoDoEnvio(TEXTO);
+  assert.equal(a.chamadas.length, 1, 'disparou agora');
+  a.chamadas[0].resolver({ reacao: { anotacao: '', ajuste: null } });
+  assert.equal(await p, null, 'sem ajuste: null');
+  const b = ambiente();
+  b.w.BZOrcReacao = { precisaDoServidor: () => false };
+  b.abrir(); b.campo.value = TEXTO;
+  assert.equal(b.api.reacaoDoEnvio(TEXTO), null, 'o aparelho resolve: o servidor não é chamado');
+  assert.equal(b.chamadas.length, 0);
+  const c = ambiente({ comSessao: false });
+  c.w.BZOrcReacao = { precisaDoServidor: () => true };
+  c.abrir(); c.campo.value = TEXTO;
+  assert.equal(c.api.reacaoDoEnvio(TEXTO), null, 'sem sessão: nada');
+  assert.equal(c.chamadas.length, 0);
+});
+
+/* (revisões técnica e de segurança do Enter rápido, 29/11) a chamada do envio não gasta a cota da próxima mensagem; a reação em voo não serve
+   a outra mensagem nem volta depois de desligar; com a anotação desligada ou a caixa do aviso escondida, nada */
+test('reacaoDoEnvio (revisões): só a cota da conversa; voo esquecido na mensagem nova e ao desligar; desligada ou aviso escondido, null', async () => {
+  const a = ambiente();
+  a.w.BZOrcReacao = { precisaDoServidor: () => true };
+  a.abrir();
+  a.campo.value = TEXTO;
+  a.api.reacaoDoEnvio(TEXTO);
+  assert.equal(a.api._estado.porMensagem, 0, 'a cota da mensagem não é gasta no envio');
+  assert.equal(a.api._estado.porConversa, 1, 'a da conversa conta');
+  a.pensar(true); a.pensar(false);   /* o envio: mensagem nova */
+  a.campo.value = TEXTO;
+  a.api.reacaoDoEnvio(TEXTO);
+  assert.equal(a.chamadas.length, 2, 'a mesma frase numa mensagem nova não reaproveita a reação velha');
+  a.chamadas[1].resolver({ reacao: { anotacao: 'x', ajuste: { acao: 'entra', peca: 'galeria' } } });
+  a.tocar(a.botoes().find((n) => /Desligar/.test(n.textContent)) ? a.botoes().find((n) => /Desligar/.test(n.textContent)).textContent : 'Desligar');
+  assert.equal(a.api.reacaoDoEnvio(TEXTO), null, 'desligada: nem a do voo');
+  const b = ambiente();
+  b.w.BZOrcReacao = { precisaDoServidor: () => true };
+  b.abrir(); b.campo.value = TEXTO;
+  b.api._estado.caixa.hidden = true;
+  assert.equal(b.api.reacaoDoEnvio(TEXTO), null, 'o aviso não está à vista: nenhuma chamada');
+  assert.equal(b.chamadas.length, 0);
+});
+
+/* (reconferência técnica do Enter rápido) o envio de verdade: a pausa solta a reação, o Enter dispara bz:pensando (mensagem nova) e SÓ DEPOIS o
+   orcamento.js pede a reação do envio: tem de ser a que já está no ar, sem chamada nem cota a mais; usada, ela é consumida */
+test('reacaoDoEnvio depois do bz:pensando do envio: reaproveita a reação em voo (sem 2ª chamada) e a consome', async () => {
+  const a = ambiente();
+  a.w.BZOrcReacao = { precisaDoServidor: () => true };
+  a.abrir();
+  a.digitar(TEXTO); a.w.avancar(700);
+  assert.equal(a.chamadas.length, 1);
+  a.pensar(true);   /* o Enter: ocupado(true) → bz:pensando → mensagem nova */
+  const p = a.api.reacaoDoEnvio(TEXTO);
+  assert.ok(p, 'a reação em voo da frase enviada');
+  assert.equal(a.chamadas.length, 1, 'nenhuma 2ª chamada');
+  assert.equal(a.api._estado.porConversa, 1, 'nenhuma cota a mais');
+  a.chamadas[0].resolver({ reacao: { anotacao: 'x', ajuste: { acao: 'entra', peca: 'galeria' } } });
+  assert.deepEqual(await p, { acao: 'entra', peca: 'galeria' });
+  a.pensar(false);
+  a.api.reacaoDoEnvio(TEXTO);
+  assert.equal(a.chamadas.length, 2, 'consumida: a mesma frase de novo pede outra');
+});
