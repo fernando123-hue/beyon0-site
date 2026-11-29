@@ -265,6 +265,9 @@ const TEM_MARCADOR = /\[\[[ \t]{0,3}[^\[\]\n]{1,30}?[ \t]{0,3}\]\]|\[[ \t]{0,3}(
 /* (revisão técnica) o espaço do fim da frase, sem /\s+$/ (quadrático numa corrida longa de espaços) */
 const fimEmBranco = f => f.slice(f.trimEnd().length);
 export const marcadorNormal = t => String(t ?? '')
+  /* (re-revisão de segurança) corrida de espaço vira um espaço e de linha em branco vira uma: nenhuma regex daqui para a frente (o
+     PACOTE_E_CONTRASTE levava ~5 s com 40 mil espaços) vê corrida longa; a tela já juntava os espaços no fim */
+  .replace(/[ \t]{2,}/g, ' ').replace(/\n(?:[ \t]?\r?\n){2,}/g, '\n\n')
   .replace(/\[\[\s+(?=[^\s\]])/g, '[[')
   /* (revisão técnica) a quebra de linha NO MEIO do nome ("[[pacote\ncompleto]]", "[[valor\ntotal]]") vira espaço: o nome nunca tem \n */
   .replace(/(?<=\[\[[^\[\]\r\n]{1,30})[ \t]*\r?\n\s*(?=[^\[\]\r\n]{1,30}\])/g, ' ')

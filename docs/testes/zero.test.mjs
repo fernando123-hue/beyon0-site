@@ -1195,6 +1195,10 @@ test('marcadores: corrida de espaços no meio da fala não demora (com valor, se
   comMarcadores('a' + corrida + 'b [[total]]', null);
   comMarcadores('O completo sai [[completo]]' + corrida + '. Fica [[total]].', e, { completo: 17950 });
   comMarcadores('a' + corrida + '\n' + corrida + '\nb [[total]]', e);
+  /* (re-revisão de segurança) o PACOTE_E_CONTRASTE sem o completo: 40 mil espaços dos dois lados do "mas" levavam ~5 s */
+  comMarcadores('[[completo]]' + corrida + 'mas ' + corrida + '[[total]].', e);
+  comMarcadores('[[completo]];' + corrida + '[[total]].', e);
+  comMarcadores('[[total]] \n \n'.repeat(500), e);   /* (linear: o custo é o de trocar 500 marcadores) */
   assert.ok(performance.now() - ini < 1000, 'responde rápido: ' + (performance.now() - ini).toFixed(1) + ' ms');
   assert.equal(comMarcadores('Uma página.  \n \t \n  Fica [[total]].', e).texto, 'Uma página. Fica R$ 2.900.');
 });
