@@ -337,6 +337,9 @@ test('marcadores: "R$" antes do marcador e "reais" depois não duplicam a moeda'
   assert.equal(comMarcadores('O completo sai R$ [[completo]].', e, { completo: 17950 }).texto, 'O completo sai R$ 17.950.');
   assert.equal(comMarcadores('Fica R$ [ total ].', e).texto, 'Fica R$ 3.770.');
   assert.doesNotMatch(comMarcadores('Fica R$ [[total]].', null).texto, /R\$/, 'sem estimativa, nenhum R$ solto');
+  /* (revisões do ramo) "R$" repetido ou minúsculo antes do marcador também sai; "R$" e "reais" longe de marcador ficam */
+  assert.equal(comMarcadores('Fica R$ R$ [[total]] e r$ [[sinal]].', e).texto, 'Fica R$ 3.770 e R$ 1.508.');
+  assert.equal(comMarcadores('Custa R$ [nota] ao mês, [1] reais. Fica [[total]].', e).texto, 'Custa R$ [nota] ao mês, [1] reais. Fica R$ 3.770.');
 });
 
 /* (29/11, avaliação com IA real: "O site mais completo que a gente faz custa [[completo]`]." foi CRU para a tela: nenhuma trava via o
@@ -1422,9 +1425,10 @@ test('hospedagem e código: o Zero diz conta no nome do cliente e código do cli
 test('ESTADO: com valor já dito, avisa que os R$ das falas anteriores são do sistema e nunca se desdiz', () => {
   const estado = o => JSON.parse(estadoParaModelo({ briefing: {}, estimativa: null, etapa: 'estimativa', regras: REGRAS, ...o }).split('\n')[1]);
   const com = estado({ jaDitoNaConversa: ['valor_dito'] });
-  assert.match(com.valores_nas_suas_falas, /escritos pelo sistema no lugar dos marcadores/);
+  assert.match(com.valores_nas_suas_falas, /o sistema escreveu no lugar dos marcadores/);
   assert.match(com.valores_nas_suas_falas, /estão certos/);
   assert.match(com.valores_nas_suas_falas, /nunca diga que não devia tê-los escrito/i);
+  assert.match(com.valores_nas_suas_falas, /se o caso mudou, chame estimar e diga o novo valor/, 'corrigir um valor que mudou continua valendo');
   assert.equal(estado({}).valores_nas_suas_falas, undefined, 'sem valor dito, nada a mais');
 });
 
