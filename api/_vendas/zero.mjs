@@ -276,7 +276,8 @@ export const marcadorNormal = t => String(t ?? '')
   .replace(/\[\s+(?=(?:total|sinal|restante)\s*\])/gi, '[').replace(/(?<=\[(?:total|sinal|restante))\s+\]/gi, ']')
   /* (29/11, IA real: a tela mostrou "R$ R$ 3.770") a moeda é do número do motor: o "R$" colado antes do marcador e o "reais" logo depois saem */
   /* (revisões do ramo) só colado a um marcador ("R$ [nota]" fica), repetido ou minúsculo ("R$ R$", "r$") */
-  .replace(/(?:R\$\s?)+(?=\[\[|\[(?:total|sinal|restante)\])/gi, '').replace(/(?<=\]\]|\[(?:total|sinal|restante)\])\s?reais\b/gi, '');
+  /* (o (?<!R\$\s?) só deixa começar no 1º R$ da sequência: sem ele, "R$ " repetido sem marcador no fim era quadrático, 3,5 s) */
+  .replace(/(?<!R\$\s?)(?:R\$\s?)+(?=\[\[|\[(?:total|sinal|restante)\])/gi, '').replace(/(?<=\]\]|\[(?:total|sinal|restante)\])\s?reais\b/gi, '');
 const CAMPO = { total: 'total', valor: 'total', 'valor total': 'total', preco: 'total', 'preço': 'total', sinal: 'sinal', entrada: 'sinal', restante: 'restante', resto: 'restante',
   completo: 'completo', 'pacote completo': 'completo' };
 const MARCADOR_COMPLETO = /\[\[[ \t]{0,3}(?:pacote\s+)?completo[ \t]{0,3}\]\]/i;

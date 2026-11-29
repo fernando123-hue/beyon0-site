@@ -1214,6 +1214,8 @@ test('marcadores: corrida de espaços no meio da fala não demora (com valor, se
   comMarcadores('[[completo]]' + corrida + 'mas ' + corrida + '[[total]].', e);
   comMarcadores('[[completo]];' + corrida + '[[total]].', e);
   comMarcadores('[[total]] \n \n'.repeat(500), e);   /* (linear: o custo é o de trocar 500 marcadores) */
+  /* (re-revisão de segurança do #322) "R$ " repetido sem marcador no fim: a regex do R$ colado recomeçava em cada R$ (3,4 s) */
+  comMarcadores('R$ '.repeat(13000) + 'fim', e); comMarcadores('R$R$'.repeat(10000) + '[', e); comMarcadores('r$ '.repeat(13000) + '[x', e);
   assert.ok(performance.now() - ini < 1000, 'responde rápido: ' + (performance.now() - ini).toFixed(1) + ' ms');
   assert.equal(comMarcadores('Uma página.  \n \t \n  Fica [[total]].', e).texto, 'Uma página. Fica R$ 2.900.');
 });
