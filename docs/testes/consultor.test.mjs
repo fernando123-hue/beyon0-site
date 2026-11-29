@@ -592,6 +592,8 @@ test('o prompt termina com a conta de frases: até 2 contando a pergunta (3 na p
   assert.match(fim, /corte a explicação, nunca a pergunta, o valor, o aviso do conselho nem o fato que responde à objeção dela/);
   /* (revisão de conversa, 3ª rodada com IA real: aberturas secas "Campinas, anotado.", "Personal trainer, certo.") */
   assert.match(fim, /nunca repetir o dado dela com "anotado", "certo" ou "bom"/);
+  /* (revisão de segurança: "você viu" podia fazer o modelo ecoar o número digitado) */
+  assert.match(montarSistema(REGRAS), /se ela mandar o contato no texto, responda primeiro a isso: você viu, sem repetir o número,/);
   assert.match(fim, /simpatia/i, 'curto sem perder o calor (dono 28/11)');
 });
 /* (2ª medição com IA real, 28/11: a fala do valor seguia em 5 frases e o aviso do conselho listava o que fica de fora. A 3ª rodada pôs a
