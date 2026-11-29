@@ -619,6 +619,10 @@ test('turno do valor: 4 frases curtas num bloco só, a referência do completo e
      frase própria no fim, 501 caracteres em dois blocos) */
   assert.match(TURNO_DO_VALOR, /nada de "como pede a OAB"/);
   assert.match(TURNO_DO_VALOR, /aviso vai uma vez só[^.]*nunca numa frase própria/);
+  /* (29/11, 2ª rodada com IA real: a regra 4 do prompt fixo ainda mandava "junto do valor" e o aviso seguia em frase própria depois do valor) */
+  const s = montarSistema(REGRAS);
+  assert.match(s, /Diga uma vez, em meia frase na frase do formato, que o site é informativo/);
+  assert.doesNotMatch(s, /junto do valor/);
 });
 
 test('avaliador: barra dizer o que o conselho pede e a fala em dois blocos, sem barrar o aviso com o motivo', async () => {
