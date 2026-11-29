@@ -307,7 +307,10 @@ test('rotas: o ctx do Worker chega só à rota que o pede (ctx: true); as outras
   assert.equal(recebidos.quer_ctx, ctx);
   assert.equal(recebidos.outra, 2, 'pagamentos e rotinas leem o 3º argumento como dependências: nunca o ctx');
   assert.equal(ROTAS.vendas.ctx, true);
-  for (const [nome, rota] of Object.entries(ROTAS)) if (nome !== 'vendas') assert.notEqual(rota.ctx, true, nome);
+  /* (29/11) o webhook do WhatsApp também: o receber dele lê o 3º argumento como ctx de propósito (dependências de teste vão no 4º) */
+  assert.equal(ROTAS.whatsapp.ctx, true);
+  const COM_CTX = ['vendas', 'whatsapp'];
+  for (const [nome, rota] of Object.entries(ROTAS)) if (!COM_CTX.includes(nome)) assert.notEqual(rota.ctx, true, nome);
 });
 
 /* ---------- 6. o relatório de leitura ---------- */
