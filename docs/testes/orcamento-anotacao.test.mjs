@@ -477,3 +477,28 @@ test('reacaoDoEnvio: sem voo e com o mapa precisando, dispara agora; desligada, 
   assert.equal(c.api.reacaoDoEnvio(TEXTO), null, 'sem sessão: nada');
   assert.equal(c.chamadas.length, 0);
 });
+
+/* (revisões técnica e de segurança do Enter rápido, 29/11) a chamada do envio não gasta a cota da próxima mensagem; a reação em voo não serve
+   a outra mensagem nem volta depois de desligar; com a anotação desligada ou a caixa do aviso escondida, nada */
+test('reacaoDoEnvio (revisões): só a cota da conversa; voo esquecido na mensagem nova e ao desligar; desligada ou aviso escondido, null', async () => {
+  const a = ambiente();
+  a.w.BZOrcReacao = { precisaDoServidor: () => true };
+  a.abrir();
+  a.campo.value = TEXTO;
+  a.api.reacaoDoEnvio(TEXTO);
+  assert.equal(a.api._estado.porMensagem, 0, 'a cota da mensagem não é gasta no envio');
+  assert.equal(a.api._estado.porConversa, 1, 'a da conversa conta');
+  a.pensar(true); a.pensar(false);   /* o envio: mensagem nova */
+  a.campo.value = TEXTO;
+  a.api.reacaoDoEnvio(TEXTO);
+  assert.equal(a.chamadas.length, 2, 'a mesma frase numa mensagem nova não reaproveita a reação velha');
+  a.chamadas[1].resolver({ reacao: { anotacao: 'x', ajuste: { acao: 'entra', peca: 'galeria' } } });
+  a.tocar(a.botoes().find((n) => /Desligar/.test(n.textContent)) ? a.botoes().find((n) => /Desligar/.test(n.textContent)).textContent : 'Desligar');
+  assert.equal(a.api.reacaoDoEnvio(TEXTO), null, 'desligada: nem a do voo');
+  const b = ambiente();
+  b.w.BZOrcReacao = { precisaDoServidor: () => true };
+  b.abrir(); b.campo.value = TEXTO;
+  b.api._estado.caixa.hidden = true;
+  assert.equal(b.api.reacaoDoEnvio(TEXTO), null, 'o aviso não está à vista: nenhuma chamada');
+  assert.equal(b.chamadas.length, 0);
+});

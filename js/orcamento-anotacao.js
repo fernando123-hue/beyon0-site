@@ -161,6 +161,7 @@
 
     function novaMensagem() {
       st.mensagem++;
+      st.voo = null;   /* (revisões do Enter rápido) a reação da frase de antes não serve à mensagem nova */
       st.porMensagem = 0;
       st.ultimo = '';
       st.anotacao = '';
@@ -169,7 +170,7 @@
       if (st.caixa && st.modo === 'anota') desenhar('aviso');
     }
     /* o que ainda está a caminho não aparece mais */
-    function esquecerEmVoo() { st.seq++; st.respondido = st.seq; }
+    function esquecerEmVoo() { st.seq++; st.respondido = st.seq; st.voo = null; }
     function naoEIsso() {
       esquecerEmVoo();   /* (a frase rejeitada não volta pela resposta que já tinha saído; revisão técnica do #276, achado 1) */
       st.anotacao = '';
@@ -331,14 +332,16 @@
     function reacaoDoEnvio(texto) {
       try {
         var t = String(texto || '').trim();
-        if (!t || st.falhou) return null;
+        /* (revisão de segurança) desligada ou o aviso fora da vista: nada, nem a reação que já estava no ar */
+        if (!t || st.falhou || !st.caixa || st.caixa.hidden || desligada() || st.modo === 'desligada') return null;
         if (st.voo && st.voo.texto === t) return st.voo.promessa.then(ajusteDe, function () { return null; });
         var Api = win.BZOrcamento, Esb = win.BZOrcReacao;
-        if (!st.caixa || desligada() || st.modo === 'desligada' || !Api || typeof Api.reagir !== 'function') return null;
+        if (!Api || typeof Api.reagir !== 'function') return null;
         if (typeof Api.temSessao === 'function' && !Api.temSessao()) return null;
         if (!(Esb && typeof Esb.precisaDoServidor === 'function' && Esb.precisaDoServidor(t) === true)) return null;
-        if (t.length < MINIMO || st.porMensagem >= POR_MENSAGEM || st.porConversa >= POR_CONVERSA) return null;
-        st.porMensagem++; st.porConversa++; st.ultimo = t;
+        /* (revisão técnica 1) só a cota da conversa: a da mensagem e o "último" são da PRÓXIMA (o envio já virou a mensagem) */
+        if (t.length < MINIMO || st.porConversa >= POR_CONVERSA) return null;
+        st.porConversa++;
         var p = Promise.resolve(Api.reagir(t.slice(-FINAL), ++st.seq, true));
         st.voo = { texto: t, promessa: p };
         return p.then(ajusteDe, function () { return null; });
