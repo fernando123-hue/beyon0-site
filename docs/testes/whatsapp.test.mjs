@@ -30,7 +30,8 @@ function pedido({ corpo = corpoDe(), cru, evento = 'whatsapp.message.received', 
 /* o ctx do Worker de mentira: guarda as promessas do waitUntil para o teste esperar */
 const ctxFalso = () => { const fila = []; return { fila, waitUntil: p => fila.push(p) }; };
 const registro = () => { const linhas = []; return { linhas, log: (...a) => linhas.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')) }; };
-const comProcessar = () => { const vistas = []; return { vistas, processar: async m => { vistas.push(m); } }; };
+/* (PR 2a) o processar recebe a LISTA de mensagens da entrega (uma, ou o lote do buffer) */
+const comProcessar = () => { const vistas = []; return { vistas, processar: async lista => { vistas.push(...lista); } }; };
 async function chamar(req, env = ENV, extra = {}) {
   const ctx = ctxFalso(), p = comProcessar(), r = registro();
   const resp = await receber(req, env, ctx, { processar: p.processar, log: r.log, repetidos: criarRepetidos(), ...extra });
@@ -108,7 +109,7 @@ test('o processar roda DEPOIS da resposta (waitUntil): a resposta não espera po
 });
 test('sem ctx (servidor local): o processar é aguardado antes de responder', async () => {
   const vistas = [];
-  const resp = await receber(pedido(), ENV, undefined, { processar: async m => { vistas.push(m.id); }, log: () => {}, repetidos: criarRepetidos() });
+  const resp = await receber(pedido(), ENV, undefined, { processar: async lista => { vistas.push(...lista.map(m => m.id)); }, log: () => {}, repetidos: criarRepetidos() });
   assert.equal(resp.status, 200);
   assert.equal(vistas.length, 1);
 });
@@ -143,15 +144,31 @@ test('evento que não é mensagem recebida (status, conversa): 200 ignorado, pro
     assert.equal(c.vistas.length, 0, evento);
   }
 });
-test('lote (buffer ligado no painel): 200 ignorado e log alto para desligar o buffer', async () => {
-  const pelo_cabecalho = await chamar(pedido({ cabecalhos: { 'x-webhook-batch': 'true' } }));
-  const pelo_corpo = await chamar(pedido({ corpo: { type: 'whatsapp.message.received', batch: true, data: [corpoDe()] } }));
-  for (const c of [pelo_cabecalho, pelo_corpo]) {
-    assert.equal(c.resp.status, 200);
-    assert.deepEqual(c.corpo, { ok: true, ignorado: 'lote' });
+test('lote (buffer da Kapso, PR 2a): as mensagens válidas vão JUNTAS ao processar; repetida e fora do formato ficam de fora', async () => {
+  const a = corpoDe(), b = corpoDe(), ruim = corpoDe();
+  a.message.id = 'wamid.lote-a'; b.message.id = 'wamid.lote-b'; b.message.text.body = 'segunda';
+  delete ruim.message.id;
+  const c = await chamar(pedido({ corpo: { type: 'whatsapp.message.received', batch: true, data: [a, b, ruim] }, cabecalhos: { 'x-webhook-batch': 'true' } }));
+  assert.equal(c.resp.status, 200);
+  assert.deepEqual(c.corpo, { ok: true });
+  assert.deepEqual(c.vistas.map(m => m.id), ['wamid.lote-a', 'wamid.lote-b']);
+  assert.ok(c.linhas.some(l => /formato/.test(l)), 'o item ruim vai ao log');
+  const evento = await chamar(pedido({ evento: '', corpo: { type: 'whatsapp.message.received', batch: true, data: [corpoDe()] } }));
+  assert.equal(evento.vistas.length, 1, 'o evento do lote também vale pelo type do corpo (assinado)');
+});
+test('lote fora do formato (sem data, vazio, mais de 50) e lote só de repetidas: 200 sem processar', async () => {
+  for (const corpo of [{ batch: true, type: 'whatsapp.message.received' }, { batch: true, type: 'whatsapp.message.received', data: [] }, { batch: true, type: 'whatsapp.message.received', data: Array.from({ length: 51 }, corpoDe) }]) {
+    const c = await chamar(pedido({ corpo }));
+    assert.deepEqual(c.corpo, { ok: true, ignorado: 'formato' });
     assert.equal(c.vistas.length, 0);
-    assert.ok(c.linhas.some(l => /desligue o buffer/.test(l)));
   }
+  const repetidos = criarRepetidos();
+  const p = comProcessar();
+  const item = corpoDe();
+  await receber(pedido({ corpo: { batch: true, type: 'whatsapp.message.received', data: [item] } }), ENV, undefined, { processar: p.processar, log: () => {}, repetidos });
+  const r = await receber(pedido({ corpo: { batch: true, type: 'whatsapp.message.received', data: [item] } }), ENV, undefined, { processar: p.processar, log: () => {}, repetidos });
+  assert.deepEqual(await r.json(), { ok: true, repetido: true });
+  assert.equal(p.vistas.length, 1);
 });
 test('corpo fora do formato, mas assinado: 200 ignorado com o motivo no log', async () => {
   const semId = corpoDe(); delete semId.message.id;

@@ -1,7 +1,7 @@
 /* O ZERO RESPONDE PELO WHATSAPP (PR 2a, docs/specs/2026-11-29-whatsapp-zero-responde.md): o responder com o banco REAL (PGlite
-   + migrations), visitantes, Zero e Kapso falsos. Prova a ordem (guardar antes, a vez, a sessão, o IP do número, o envio, o
-   estado), o repetido entre instâncias, a corrida do mesmo número, a sessão perdida, o teto do dia e o log sem conteúdo.
-   npm run testar */
+   + migrations), visitantes, Zero e Kapso falsos. Prova a ordem (guardar com o texto, a vez com posse, juntar as pendentes,
+   a sessão, o IP do número, o envio, o estado), o orçamento de tempo (o waitUntil corta em 30 s), a rajada e a corrida do
+   mesmo número, as falhas no meio (a pessoa nunca fica sem resposta), os tetos e o log sem conteúdo. npm run testar */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -21,44 +21,40 @@ const novoUsuario = async () => { const id = randomUUID(); await db.query('inser
 let seq = 0;
 const numero = () => '55219' + String(++seq).padStart(8, '0');
 const mensagem = (de, extra = {}) => ({ id: 'wamid.' + randomUUID(), de, texto: 'Quanto custa um site para a minha clínica?', tipo: 'text', numeroId: '123456789012345', conversaId: 'conv_1', nova: false, ...extra });
+const responde = texto => new Response(JSON.stringify({ resposta: texto }), { status: 200 });
 
-/* os falsos: visitantes (criar/renovar com refresh que gira), o Zero (responde e conta) e a Kapso (guarda o que enviaria) */
-function cenario({ zero, renovarRecusa = false, kapsoFalha = null } = {}) {
-  const ctx = { criados: 0, renovados: [], ips: [], chamadas: [], enviados: [], linhas: [] };
-  const criarVisitantes = ip => {
-    ctx.ips.push(ip);
-    return {
-      async criar() { ctx.criados++; return { token: 'tok-' + ctx.criados, refresh: 'ref-c' + ctx.criados, visitante_id: await novoUsuario() }; },
-      async renovar(refresh) { ctx.renovados.push(refresh); return renovarRecusa ? null : { token: 'tok-r', refresh: refresh + '+' }; }
-    };
-  };
+/* os falsos: visitantes (refresh que gira), o Zero (responde e conta) e a Kapso (guarda o que enviaria) */
+function cenario({ zero, renovar, criar, kapsoFalha = null, banco = null, opcoes = {} } = {}) {
+  const ctx = { criados: 0, renovados: [], chamadas: [], enviados: [], linhas: [] };
+  const criarVisitantes = () => ({
+    criar: criar || (async () => { ctx.criados++; return { token: 'tok-' + ctx.criados, refresh: 'ref-c' + ctx.criados, visitante_id: await novoUsuario() }; }),
+    renovar: renovar || (async r => { ctx.renovados.push(r); return { token: 'tok-r', refresh: r + '+' }; })
+  });
   const chamarZero = zero || (async req => {
     const corpo = JSON.parse(await req.text());
     ctx.chamadas.push({ token: req.headers.get('authorization'), ip: req.headers.get('x-forwarded-for'), conversa: corpo.conversa_id, texto: corpo.texto });
-    return new Response(JSON.stringify({ resposta: 'Um site institucional fica R$ 4.900.' }), { status: 200 });
+    return responde('Um site institucional fica R$ 4.900.');
   });
   const kapso = { async enviarTexto(e) { if (kapsoFalha) throw new ErroKapso(kapsoFalha); ctx.enviados.push(e); } };
   const log = (...a) => ctx.linhas.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
-  const responder = criarResponder({ banco: rpc, criarVisitantes, chamarZero, kapso, segredo: SEGREDO, log, esperar: async () => {}, tentativasVez: 5 });
+  const responder = criarResponder({ banco: banco || rpc, criarVisitantes, chamarZero, kapso, segredo: SEGREDO, log, esperar: async () => {}, ...opcoes });
   return { ctx, responder };
 }
-const estadoDe = id => um('select estado, motivo from privado.whatsapp_recebidas where message_id = $1', [id]);
+const estadoDe = id => um('select estado, motivo, texto from privado.whatsapp_recebidas where message_id = $1', [id]);
 const contato = n => um('select * from privado.whatsapp_contatos where numero = $1', [n]);
+const textos = ctx => ctx.enviados.map(e => e.texto);
 
-test('1ª mensagem: guarda, cria visitante e conversa do Zero, pergunta com o token e o IP do número, responde pela Kapso e grava a sessão', async () => {
+test('1ª mensagem: guarda, cria visitante e conversa do Zero, pergunta com o token e o IP do número, responde e grava a sessão', async () => {
   const { ctx, responder } = cenario();
   const n = numero(), m = mensagem(n);
   await responder(m);
   assert.equal(ctx.criados, 1);
   assert.equal(ctx.chamadas.length, 1);
-  assert.equal(ctx.chamadas[0].token, 'Bearer tok-1');
-  assert.equal(ctx.chamadas[0].ip, ipDoNumero(n, SEGREDO));
-  assert.equal(ctx.chamadas[0].texto, m.texto);
+  assert.deepEqual([ctx.chamadas[0].token, ctx.chamadas[0].ip, ctx.chamadas[0].texto], ['Bearer tok-1', ipDoNumero(n, SEGREDO), m.texto]);
   assert.deepEqual(ctx.enviados, [{ numeroId: m.numeroId, para: n, texto: 'Um site institucional fica R$ 4.900.' }]);
-  assert.equal((await estadoDe(m.id)).estado, 'respondida');
+  assert.deepEqual(await estadoDe(m.id), { estado: 'respondida', motivo: null, texto: null }, 'o texto sai depois de respondida');
   const c = await contato(n);
-  assert.equal(c.refresh, 'ref-c1');
-  assert.equal(c.ocupado_ate, null, 'a vez foi devolvida');
+  assert.deepEqual([c.refresh, c.ocupado_ate, c.posse], ['ref-c1', null, null], 'sessão gravada e vez devolvida');
   const conversa = await um('select origem_meio, origem_fonte from app.conversas where id = $1', [c.conversa_id]);
   assert.deepEqual([conversa.origem_meio, conversa.origem_fonte], ['mensagem', 'whatsapp']);
 });
@@ -68,133 +64,204 @@ test('2ª mensagem do mesmo número: renova o refresh guardado, usa a MESMA conv
   await responder(mensagem(n));
   const conversa = (await contato(n)).conversa_id;
   await responder(mensagem(n));
-  assert.equal(ctx.criados, 1, 'não criou outro visitante');
+  assert.equal(ctx.criados, 1);
   assert.deepEqual(ctx.renovados, ['ref-c1']);
   assert.equal(ctx.chamadas[1].conversa, conversa);
-  assert.equal((await contato(n)).refresh, 'ref-c1+', 'o refresh girou e o novo ficou guardado');
+  assert.equal((await contato(n)).refresh, 'ref-c1+');
 });
-test('repetida no banco (a mesma mensagem chegando em outra instância): não pergunta nem responde de novo', async () => {
+test('repetida no banco (a mesma mensagem em outra instância): não pergunta nem responde de novo', async () => {
   const a = cenario(), b = cenario();
   const m = mensagem(numero());
   await a.responder(m);
   await b.responder(m);
   assert.equal(a.ctx.enviados.length + b.ctx.enviados.length, 1);
   assert.equal(b.ctx.chamadas.length, 0);
-  assert.ok(b.ctx.linhas.some(l => /repetida/.test(l)));
 });
-test('duas mensagens do mesmo número ao mesmo tempo: uma espera a vez da outra; as duas respondidas, sem perder a sessão', { timeout: 15000 }, async () => {
+test('rajada no lote do buffer ("oi" + "quero um site"): UM turno do Zero com as duas juntas, UMA resposta, as duas respondidas', async () => {
+  const { ctx, responder } = cenario();
+  const n = numero();
+  const a = mensagem(n, { texto: 'oi' }), b = mensagem(n, { texto: 'quero um site para a minha padaria' });
+  await responder([a, b]);
+  assert.equal(ctx.chamadas.length, 1);
+  assert.equal(ctx.chamadas[0].texto, 'oi\nquero um site para a minha padaria');
+  assert.equal(ctx.enviados.length, 1);
+  for (const m of [a, b]) assert.equal((await estadoDe(m.id)).estado, 'respondida');
+});
+test('corrida do mesmo número: quem tem a vez responde também a que chegou no meio; nunca dois turnos juntos; sem "problema"', { timeout: 15000 }, async () => {
   let soltar; const preso = new Promise(ok => { soltar = ok; });
   let emCurso = 0, maxEmCurso = 0;
-  const { ctx, responder } = cenario({
-    zero: async req => {
-      emCurso++; maxEmCurso = Math.max(maxEmCurso, emCurso);
-      const corpo = JSON.parse(await req.text());
-      if (corpo.texto === 'primeira') await preso;
-      emCurso--;
-      return new Response(JSON.stringify({ resposta: 'ok ' + corpo.texto }), { status: 200 });
-    }
-  });
+  const chamadas = [], enviados = [];
+  const zero = async req => {
+    emCurso++; maxEmCurso = Math.max(maxEmCurso, emCurso);
+    const c = JSON.parse(await req.text()); chamadas.push(c.texto);
+    if (c.texto === 'primeira') await preso;
+    emCurso--;
+    return responde('ok ' + c.texto);
+  };
+  const kapso = { async enviarTexto(e) { enviados.push(e.texto); } };
+  const vis = { async criar() { return { token: 't', refresh: 'x', visitante_id: await novoUsuario() }; }, async renovar(r) { return { token: 't2', refresh: r + '!' }; } };
+  const base = { banco: rpc, criarVisitantes: () => vis, chamarZero: zero, kapso, segredo: SEGREDO, log: () => {} };
+  const r1 = criarResponder({ ...base, esperar: async () => {} });
+  const r2 = criarResponder({ ...base, esperar: async () => { soltar(); await new Promise(ok => setTimeout(ok, 5)); } });
   const n = numero();
-  const esperas = [];
-  const r2 = criarResponder({ banco: rpc, criarVisitantes: () => ({ async criar() { return { token: 't', refresh: 'x', visitante_id: await novoUsuario() }; }, async renovar(r) { return { token: 't2', refresh: r + '!' }; } }),
-    chamarZero: async req => { const c = JSON.parse(await req.text()); ctx.chamadas.push(c.texto); return new Response(JSON.stringify({ resposta: 'ok ' + c.texto }), { status: 200 }); },
-    kapso: { async enviarTexto(e) { ctx.enviados.push(e.texto); } }, segredo: SEGREDO, log: () => {},
-    esperar: async ms => { esperas.push(ms); soltar(); await new Promise(ok => setTimeout(ok, 5)); }, tentativasVez: 50 });
-  const p1 = responder(mensagem(n, { texto: 'primeira' }));
+  const p1 = r1(mensagem(n, { texto: 'primeira' }));
   await new Promise(ok => setTimeout(ok, 30));   /* a 1ª já pegou a vez e está presa no Zero */
   const p2 = r2(mensagem(n, { texto: 'segunda' }));
   await Promise.all([p1, p2]);
-  assert.ok(esperas.length >= 1, 'a 2ª esperou a vez');
-  assert.deepEqual(ctx.enviados.map(e => (typeof e === 'string' ? e : e.texto)).sort(), ['ok primeira', 'ok segunda']);
-  assert.equal(maxEmCurso, 1);
-  assert.match((await contato(n)).refresh, /!$/, 'a 2ª renovou o refresh que a 1ª guardou');
+  assert.equal(maxEmCurso, 1, 'nunca dois turnos do mesmo número ao mesmo tempo (contador dos dois responders)');
+  assert.deepEqual([...chamadas].sort(), ['primeira', 'segunda']);
+  assert.deepEqual([...enviados].sort(), ['ok primeira', 'ok segunda']);
+  assert.ok(!enviados.includes(DEU_PROBLEMA));
 });
-test('sem a vez depois das tentativas: falhou "ocupado", sem perguntar ao Zero', async () => {
-  const { ctx, responder } = cenario();
+test('sem a vez dentro do orçamento: a mensagem fica PENDENTE (com o texto), sem perguntar nem mandar "problema"; a próxima do número responde as duas juntas', async () => {
+  let t = 0;
+  const { ctx, responder } = cenario({ opcoes: { agora: () => t, esperar: async () => { t += 1500; } } });
   const n = numero();
-  await rpc('whatsapp_pegar_vez', { numero: n });   /* alguém segura a vez */
-  const m = mensagem(n);
-  await responder(m);
+  const v = await rpc('whatsapp_pegar_vez', { numero: n });   /* alguém segura a vez */
+  const m1 = mensagem(n, { texto: 'primeira' });
+  await responder(m1);
   assert.equal(ctx.chamadas.length, 0);
-  assert.deepEqual(await estadoDe(m.id), { estado: 'falhou', motivo: 'ocupado' });
-  await rpc('whatsapp_devolver_vez', { numero: n });
+  assert.equal(ctx.enviados.length, 0);
+  assert.deepEqual(await estadoDe(m1.id), { estado: 'recebida', motivo: null, texto: 'primeira' });
+  await rpc('whatsapp_devolver_vez', { numero: n, posse: v.posse });
+  t = 0;
+  const m2 = mensagem(n, { texto: 'segunda' });
+  await responder(m2);
+  assert.deepEqual(ctx.chamadas.map(c => c.texto), ['primeira\nsegunda']);
+  assert.equal((await estadoDe(m1.id)).estado, 'respondida');
 });
 test('refresh recusado (sessão perdida): visitante e conversa NOVOS, com log, e a resposta sai', async () => {
   const n = numero();
   await cenario().responder(mensagem(n));
   const antes = (await contato(n)).conversa_id;
-  const { ctx, responder } = cenario({ renovarRecusa: true });
+  const { ctx, responder } = cenario({ renovar: async () => null });
   await responder(mensagem(n));
   assert.equal(ctx.criados, 1);
   assert.notEqual((await contato(n)).conversa_id, antes);
   assert.equal(ctx.enviados.length, 1);
   assert.ok(ctx.linhas.some(l => /sessão perdida/.test(l)));
 });
-test('o Zero recusa com frase (429 teto da conversa, 409 etapa): a frase vai ao Zap e a mensagem conta como respondida', async () => {
-  for (const status of [429, 409, 400]) {
+test('o Zero recusa com frase de limite/etapa (409, 429, 503): a frase vai ao Zap; o 409 limpa a sessão (a próxima abre conversa nova)', async () => {
+  for (const status of [409, 429, 503]) {
+    const n = numero();
     const { ctx, responder } = cenario({ zero: async () => new Response(JSON.stringify({ erro: 'Esta conversa ficou longa. Deixe um recado.' }), { status }) });
-    const m = mensagem(numero());
+    const m = mensagem(n);
     await responder(m);
-    assert.deepEqual(ctx.enviados.map(e => e.texto), ['Esta conversa ficou longa. Deixe um recado.'], String(status));
-    assert.deepEqual(await estadoDe(m.id), { estado: 'respondida', motivo: 'zero ' + status });
+    assert.deepEqual(textos(ctx), ['Esta conversa ficou longa. Deixe um recado.'], String(status));
+    const e = await estadoDe(m.id);
+    assert.deepEqual([e.estado, e.motivo], ['respondida', 'zero ' + status]);
+    assert.equal((await contato(n)).conversa_id === null, status === 409, 'só o 409 limpa: ' + status);
   }
 });
-test('o Zero quebra (500, corpo ilegível): frase fixa de problema e falhou', async () => {
-  for (const r of [new Response(JSON.stringify({ erro: 'Erro interno.', pedido: 'x' }), { status: 500 }), new Response('<html>', { status: 502 })]) {
+test('frases de TELA não vão ao Zap (401, 404, 413, 415, 400): frase fixa; 401 e 404 limpam a sessão', async () => {
+  for (const status of [401, 404, 413, 415, 400]) {
+    const n = numero();
+    const { ctx, responder } = cenario({ zero: async () => new Response(JSON.stringify({ erro: 'Recarregue a página.' }), { status }) });
+    await responder(mensagem(n));
+    assert.deepEqual(textos(ctx), [DEU_PROBLEMA], String(status));
+    assert.equal((await contato(n)).conversa_id === null, status === 401 || status === 404, 'limpa: ' + status);
+  }
+});
+test('o Zero quebra (500, corpo ilegível): frase fixa e falhou', async () => {
+  for (const r of [new Response(JSON.stringify({ erro: 'Erro interno.' }), { status: 500 }), new Response('<html>', { status: 502 })]) {
     const { ctx, responder } = cenario({ zero: async () => r });
     const m = mensagem(numero());
     await responder(m);
-    assert.deepEqual(ctx.enviados.map(e => e.texto), [DEU_PROBLEMA]);
+    assert.deepEqual(textos(ctx), [DEU_PROBLEMA]);
     assert.equal((await estadoDe(m.id)).estado, 'falhou');
   }
 });
-test('401 do Zero (visitante não vale mais): a sessão é apagada e a próxima abre conversa nova', async () => {
+test('o Zero não responde a tempo: tempo limite pelo orçamento, frase fixa, falhou "zero tempo", vez devolvida', async () => {
+  const n = numero();
+  const { ctx, responder } = cenario({ zero: () => new Promise(() => {}), opcoes: { orcamentoMs: 300, rodadaMinimaMs: 100, envioMs: 50 } });
+  const m = mensagem(n);
+  const t0 = Date.now();
+  await responder(m);
+  assert.ok(Date.now() - t0 < 2000, 'não espera para sempre');
+  assert.deepEqual(textos(ctx), [DEU_PROBLEMA]);
+  const e = await estadoDe(m.id);
+  assert.deepEqual([e.estado, e.motivo], ['falhou', 'zero tempo']);
+  assert.equal((await contato(n)).ocupado_ate, null);
+});
+test('falha antes do Zero (renovar lança, criar devolve nada): a pessoa recebe a frase fixa e a vez é devolvida (revisão técnica, M3)', async () => {
   const n = numero();
   await cenario().responder(mensagem(n));
-  await cenario({ zero: async () => new Response(JSON.stringify({ erro: 'Sessão inválida ou expirada.' }), { status: 401 }) }).responder(mensagem(n));
+  const a = cenario({ renovar: async () => { throw Object.assign(new Error('auth fora'), { name: 'AuthIndisponivel' }); } });
+  await a.responder(mensagem(n));
+  assert.deepEqual(textos(a.ctx), [DEU_PROBLEMA]);
+  assert.equal((await contato(n)).ocupado_ate, null);
+  assert.equal((await contato(n)).refresh, 'ref-c1', 'o refresh guardado fica (não foi usado)');
+  const b = cenario({ criar: async () => null });
+  const m = mensagem(numero());
+  await b.responder(m);
+  assert.deepEqual(textos(b.ctx), [DEU_PROBLEMA]);
+  assert.equal((await estadoDe(m.id)).estado, 'recebida', 'fica pendente: a próxima mensagem tenta de novo junto');
+});
+test('vendas_iniciar falha depois de criar o visitante: o visitante fica guardado e a próxima mensagem o reaproveita (sem órfão)', async () => {
+  const n = numero();
+  let quebra = true;
+  const banco = async (nome, p) => { if (nome === 'vendas_iniciar' && quebra) throw Object.assign(new Error('x'), { codigo: 'XX000' }); return rpc(nome, p); };
+  const a = cenario({ banco });
+  await a.responder(mensagem(n));
+  assert.deepEqual(textos(a.ctx), [DEU_PROBLEMA]);
   const c = await contato(n);
-  assert.deepEqual([c.visitante_id, c.conversa_id, c.refresh], [null, null, null]);
+  assert.ok(c.visitante_id && c.refresh && c.conversa_id === null, 'visitante + refresh, sem conversa');
+  quebra = false;
+  const b = cenario({ banco });
+  await b.responder(mensagem(n));
+  assert.equal(b.ctx.criados, 0, 'não criou outro visitante');
+  assert.deepEqual(b.ctx.renovados, ['ref-c1']);
+  assert.ok((await contato(n)).conversa_id, 'a conversa abriu agora');
+  assert.equal(b.ctx.chamadas.length, 1);
+  assert.equal(b.ctx.chamadas[0].texto, 'Quanto custa um site para a minha clínica?\nQuanto custa um site para a minha clínica?', 'a pendente da 1ª vai junto');
 });
-test('mensagem que não é texto: resposta fixa pedindo texto, sem IA nem sessão', async () => {
+test('mensagem que não é texto (áudio): resposta fixa pedindo texto, sem IA nem sessão; reação e não suportada: silêncio', async () => {
   const { ctx, responder } = cenario();
-  const m = mensagem(numero(), { texto: null, tipo: 'audio', semTexto: true });
-  await responder(m);
-  assert.equal(ctx.chamadas.length, 0);
-  assert.equal(ctx.criados, 0);
-  assert.deepEqual(ctx.enviados.map(e => e.texto), [SO_TEXTO]);
-  assert.equal((await estadoDe(m.id)).estado, 'respondida');
+  const audio = mensagem(numero(), { texto: null, tipo: 'audio', semTexto: true });
+  await responder(audio);
+  assert.equal(ctx.chamadas.length, 0); assert.equal(ctx.criados, 0);
+  assert.deepEqual(textos(ctx), [SO_TEXTO]);
+  assert.equal((await estadoDe(audio.id)).estado, 'respondida');
+  const reacao = mensagem(numero(), { texto: null, tipo: 'reaction', semTexto: true });
+  const outra = mensagem(numero(), { texto: null, tipo: 'unsupported', semTexto: true });
+  await responder([reacao, outra]);
+  assert.equal(ctx.enviados.length, 1, 'nada a mais');
+  assert.equal(await estadoDe(reacao.id), undefined, 'nem guarda');
 });
-test('Kapso fora do ar: falhou com o motivo, a vez é devolvida e a sessão nova fica guardada (não lança)', async () => {
+test('Kapso fora do ar: falhou com o motivo, a vez é devolvida e a sessão criada fica guardada (não lança)', async () => {
   const { responder } = cenario({ kapsoFalha: 'kapso 503' });
   const n = numero(), m = mensagem(n);
   await responder(m);
-  assert.deepEqual(await estadoDe(m.id), { estado: 'falhou', motivo: 'kapso 503' });
+  const e = await estadoDe(m.id);
+  assert.deepEqual([e.estado, e.motivo], ['falhou', 'kapso 503']);
   const c = await contato(n);
-  assert.equal(c.ocupado_ate, null);
-  assert.equal(c.refresh, 'ref-c1', 'a sessão criada não se perde');
+  assert.deepEqual([c.ocupado_ate, c.refresh], [null, 'ref-c1']);
 });
-test('teto do dia do canal: acima dele, nada de IA nem envio', async () => {
-  const { ctx } = cenario();
-  const r = criarResponder({ banco: rpc, criarVisitantes: () => { throw new Error('não devia'); }, chamarZero: async () => { throw new Error('não devia'); },
-    kapso: { async enviarTexto() { ctx.enviados.push(1); } }, segredo: SEGREDO, log: () => {}, tetoDia: 0 });
-  const m = mensagem(numero());
-  await r(m);
-  assert.equal(ctx.enviados.length, 0);
-  assert.deepEqual(await estadoDe(m.id), { estado: 'falhou', motivo: 'teto do dia' });
+test('tetos: o número no teto e o canal no teto não chegam ao Zero nem à Kapso', async () => {
+  const n = numero();
+  const a = cenario({ opcoes: { tetoNumero: 1 } });
+  await a.responder(mensagem(n));
+  await a.responder(mensagem(n));
+  assert.equal(a.ctx.chamadas.length, 1, 'a 2ª do número passou do teto');
+  const b = cenario({ opcoes: { tetoCanal: 0 } });
+  await b.responder(mensagem(numero()));
+  assert.equal(b.ctx.chamadas.length + b.ctx.enviados.length, 0);
+  assert.ok(b.ctx.linhas.some(l => /teto do canal/.test(l)));
 });
-test('IP do número: estável, diferente entre números, privado (fd00::/8) e um balde /64 por número', () => {
+test('IP do número: estável, diferente entre números, privado (fd00::/8), um balde /64 por número, e depende do segredo', () => {
   const a = ipDoNumero('5521900000001', SEGREDO), b = ipDoNumero('5521900000002', SEGREDO);
   assert.equal(a, ipDoNumero('5521900000001', SEGREDO));
   assert.notEqual(a, b);
   assert.match(a, /^fd00:[0-9a-f]{4}:[0-9a-f]{4}:[0-9a-f]{4}::1$/);
   assert.notEqual(normalizarIp(a), normalizarIp(b));
-  assert.notEqual(ipDoNumero('5521900000001', 'outro'.repeat(8)), a, 'depende do segredo: não se adivinha o IP pelo número');
+  assert.notEqual(ipDoNumero('5521900000001', 'outro'.repeat(8)), a);
 });
 test('o log não leva número, texto, token nem refresh', async () => {
   const { ctx, responder } = cenario();
   const n = numero(), m = mensagem(n);
   await responder(m);
   await responder(m);
+  await responder(mensagem(n, { texto: null, tipo: 'audio', semTexto: true }));
   const tudo = ctx.linhas.join('\n');
   for (const proibido of [n, m.texto, 'tok-', 'ref-', 'R$']) assert.ok(!tudo.includes(proibido), proibido);
 });
@@ -212,5 +279,5 @@ test('Kapso: URL com encodeURIComponent do id, X-API-Key, corpo da Cloud API; er
   const rede = criarKapso({ chave: 'k'.repeat(32), buscar: async () => { throw new TypeError('fetch failed'); } });
   await assert.rejects(rede.enviarTexto({ numeroId: '1', para: '5521999990001', texto: 'a' }), e => e.motivo === 'kapso rede');
   await assert.rejects(k.enviarTexto({ numeroId: '1', para: '+55 21', texto: 'a' }), e => e.motivo === 'destino invalido');
-  assert.equal(criarKapso({ chave: 'curta' }), null, 'sem chave de verdade, sem Kapso');
+  assert.equal(criarKapso({ chave: 'curta' }), null);
 });

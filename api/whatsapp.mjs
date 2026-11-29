@@ -18,7 +18,7 @@
 import { assinaturaValida, lerMensagem, criarRepetidos, resumoDoNumero } from './_whatsapp/entrada.mjs';
 import { criarFreio, ipDe } from './_freio.mjs';
 import { criarKapso } from './_whatsapp/kapso.mjs';
-import { criarResponder, TETO_DIA_PADRAO } from './_whatsapp/responder.mjs';
+import { criarResponder, TETO_CANAL_PADRAO } from './_whatsapp/responder.mjs';
 import { criarTransporte } from './_vendas/transporte.mjs';
 import { criarVisitantes } from './_vendas/visitante.mjs';
 import { atender } from './vendas.mjs';
@@ -27,6 +27,7 @@ export const LIMITE_BYTES = 65536;
 const SEGREDO_MIN = 32;
 const EVENTO_MENSAGEM = 'whatsapp.message.received';
 const EVENTO_FORMATO = /^[a-z._]{1,60}$/;
+const LOTE_MAX = 50;
 /* a Kapso manda de poucos IPs: o freio só segura rajada absurda (429 conta para a pausa automática do webhook) */
 const freio = criarFreio({ max: 600, janelaMs: 60e3 });
 const repetidosDaInstancia = criarRepetidos();
@@ -38,19 +39,19 @@ const logPadrao = (...a) => console.error('[whatsapp]', ...a);
 const naoEncontrado = () => json({ erro: 'Não encontrado.' }, 404);
 
 /* sem a chave da Kapso ou sem o banco, o processar só anota que chegou (sem conteúdo), como no PR 1 */
-const anotar = (log, segredo) => async m => { log('recebida', { tipo: m.tipo, tamanho: m.texto ? m.texto.length : 0, numero: resumoDoNumero(m.de, segredo), nova: m.nova }); };
+const anotar = (log, segredo) => async lista => { for (const m of lista) log('recebida', { tipo: m.tipo, tamanho: m.texto ? m.texto.length : 0, numero: resumoDoNumero(m.de, segredo), nova: m.nova }); };
 
 /* (PR 2a) o processar de verdade: o Zero responde pelo mesmo caminho do site (api/_whatsapp/responder.mjs) */
 function processarDoAmbiente(env, ctx, log, segredo) {
   const banco = criarTransporte(env);
   const kapso = criarKapso({ chave: env.KAPSO_API_KEY });
   if (!banco || !kapso) return anotar(log, segredo);
-  const teto = Number.parseInt(env.WHATSAPP_TETO_DIA, 10);
+  const teto = Number.parseInt(env.WHATSAPP_TETO_DIA, 10);   /* respostas do canal em 24 h */
   return criarResponder({
     banco, kapso, segredo, log,
     criarVisitantes: ip => criarVisitantes(env, { ip }),
     chamarZero: req => atender(req, env, 'POST', undefined, ctx),
-    tetoDia: Number.isInteger(teto) && teto > 0 ? teto : TETO_DIA_PADRAO
+    tetoCanal: Number.isInteger(teto) && teto > 0 ? teto : TETO_CANAL_PADRAO
   });
 }
 
@@ -88,23 +89,30 @@ export async function receber(request, env, ctx, deps = {}) {
   const evento = EVENTO_FORMATO.test(eventoCru) ? eventoCru : 'outro';
   let corpo;
   try { corpo = JSON.parse(cru.toString('utf8')); } catch { log('ignorado: formato', { motivo: 'JSON inválido' }); return json({ ok: true, ignorado: 'formato' }); }
-  if (/^true$/i.test(request.headers.get('x-webhook-batch') || '') || (corpo && corpo.batch === true)) {
-    log('ignorado: lote recusado: desligue o buffer do webhook no painel da Kapso');
-    return json({ ok: true, ignorado: 'lote' });
-  }
-  if (evento !== EVENTO_MENSAGEM) { log('ignorado: evento', { evento }); return json({ ok: true, ignorado: 'evento' }); }
+  /* (PR 2a) o LOTE do buffer da Kapso: a rajada do mesmo número chega junta e vira um turno só do Zero. O evento do lote vem
+     no cabeçalho ou no "type" do corpo (assinado) */
+  const lote = /^true$/i.test(request.headers.get('x-webhook-batch') || '') || (corpo && corpo.batch === true);
+  const tipoDoCorpo = lote && corpo && typeof corpo.type === 'string' ? corpo.type : null;
+  if (evento !== EVENTO_MENSAGEM && tipoDoCorpo !== EVENTO_MENSAGEM) { log('ignorado: evento', { evento }); return json({ ok: true, ignorado: 'evento' }); }
+  const itens = lote ? (corpo && Array.isArray(corpo.data) ? corpo.data : null) : [corpo];
+  if (!itens || !itens.length || itens.length > LOTE_MAX) { log('ignorado: formato', { motivo: 'lote fora do formato' }); return json({ ok: true, ignorado: 'formato' }); }
   const agora = deps.agora ?? Date.now();
-  const lido = lerMensagem(corpo, agora);
-  if (!lido.ok) { log('ignorado: formato', { motivo: lido.motivo }); return json({ ok: true, ignorado: 'formato' }); }
-  if (lido.aviso) log('aviso: ' + lido.aviso + ' (a defesa da idade não valeu nesta mensagem)');
-
   const repetidos = deps.repetidos || repetidosDaInstancia;
-  if (repetidos('m:' + lido.mensagem.id, agora)) return json({ ok: true, repetido: true });
+  const mensagens = [];
+  let repetidas = 0;
+  for (const item of itens) {
+    const lido = lerMensagem(item, agora);
+    if (!lido.ok) { log('ignorado: formato', { motivo: lido.motivo }); continue; }
+    if (lido.aviso) log('aviso: ' + lido.aviso + ' (a defesa da idade não valeu nesta mensagem)');
+    if (repetidos('m:' + lido.mensagem.id, agora)) { repetidas++; continue; }
+    mensagens.push(lido.mensagem);
+  }
+  if (!mensagens.length) return json(repetidas ? { ok: true, repetido: true } : { ok: true, ignorado: 'formato' });
 
-  /* (revisão) o processar roda depois do 200: se ele falhar, a Kapso NÃO tenta de novo. Hoje ele só anota; o PR 2, que
-     responde, guarda a mensagem antes (tabela) e trata a própria falha */
+  /* o processar roda depois do 200 (se ele falhar, a Kapso NÃO tenta de novo): o responder guarda a mensagem antes e trata
+     a própria falha, dentro do orçamento do waitUntil */
   const processar = deps.processar || processarDoAmbiente(env, ctx, log, segredo);
-  const trabalho = Promise.resolve().then(() => processar(lido.mensagem)).catch(e => { log('processar falhou', { erro: e && e.name ? e.name : 'erro' }); });
+  const trabalho = Promise.resolve().then(() => processar(mensagens)).catch(e => { log('processar falhou', { erro: e && e.name ? e.name : 'erro' }); });
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(trabalho);
   else await trabalho;
   return json({ ok: true });

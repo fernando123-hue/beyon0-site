@@ -6,7 +6,7 @@
    ========================================================================== */
 export const BASE_KAPSO = 'https://api.kapso.ai/meta/whatsapp/v24.0';
 export const TEXTO_MAX_ENVIO = 4096;
-const TEMPO_MS = 10e3;
+const TEMPO_MS = 5e3;   /* cabe no orçamento de 25 s do responder (o waitUntil corta em 30 s) */
 
 export class ErroKapso extends Error {
   constructor(motivo) { super(motivo); this.name = 'ErroKapso'; this.motivo = motivo; }

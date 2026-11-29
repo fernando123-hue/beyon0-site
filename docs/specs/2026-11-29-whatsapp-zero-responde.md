@@ -70,3 +70,32 @@ mensagens do mesmo número ao mesmo tempo são respondidas em ordem, sem perder 
 cada número com IP próprio (dois números não dividem o freio); teto do dia; áudio = resposta fixa sem IA; erro com frase do
 Zero vai ao Zap; Kapso fora do ar = `falhou` sem lançar; URL da Kapso com `encodeURIComponent`; nada de número, texto ou refresh
 no log; faxina apaga o que venceu.
+
+## Rodada 1 das revisões (técnica, segurança e banco, 29/11): o que mudou no desenho
+
+As três APROVARAM COM RESSALVAS. O achado ALTO (técnica) e médio (segurança): o `waitUntil` da Cloudflare corta o trabalho 30 s
+depois do 200 (doc conferida: "up to 30 seconds after the response is sent", tempo dividido entre todos os waitUntil do pedido).
+Esperar a vez por até 60 s não cabia. O desenho novo:
+
+- **Orçamento de 25 s** por entrega; o Zero tem tempo limite (o que sobra do orçamento menos 5 s para a Kapso, que tem 5 s).
+- **A fila do número:** toda mensagem é guardada COM o texto (apagado ao responder; pendente com mais de 1 h vira `falhou: sem
+  resposta` na rotina). Quem pega a vez lê TODAS as pendentes do número e manda UM turno ao Zero com elas juntas (até 1.900
+  caracteres por turno; até 3 rodadas, enquanto couber no orçamento). Quem não pega a vez tenta em passos de 1,5 s enquanto ainda
+  sobrar tempo para um turno; sem a vez, a mensagem fica pendente e é respondida junto (por quem tem a vez ou pela próxima).
+- **O lote do buffer da Kapso é aceito** (o PR 1 o ignorava): a rajada "oi" + "quero um site" chega junta e vira um turno só.
+  Ligar o buffer no painel da Kapso (janela curta) faz parte do "antes de ligar".
+- **A vez:** 45 s (maior que o corte de 30 s: quem foi cortado solta sozinho) com TOKEN DE POSSE; só quem pegou devolve e lê as
+  pendentes (revisão de banco).
+- **Tetos:** por número (30 em 24 h) ANTES do teto do canal; o barrado pelo do número não conta no do canal (um chip só não cala
+  os outros). Teto do canal padrão 100 em 24 h (custo do canal limitado a poucos dólares por dia: não derruba os US$ 25/dia do
+  Zero do site; revisão de segurança).
+- **A pessoa nunca fica sem resposta:** falha antes do Zero (renovar/criar/vendas_iniciar), Zero que quebra ou demora = frase
+  fixa. A frase do próprio Zero só vai ao Zap para 409/429/503 (limite, etapa); 401, 404, 413, 415 e 400 são frases de tela →
+  frase fixa. 401, 404 e 409 limpam a sessão (a próxima mensagem abre conversa nova).
+- **Sem visitante órfão:** o visitante criado é guardado já (visitante + refresh, sem conversa) e reaproveitado se a conversa não
+  abriu. Estados válidos da sessão no banco: nada, visitante+refresh, ou os três.
+- Reação, figurinha não suportada e mensagens de sistema: silêncio (nem guarda).
+- Casts do banco com 22023; `marcar` recusa estado nulo e valida os ids.
+- Riscos aceitos e registrados: o refresh fica em texto na tabela fechada (60 dias); confirmar com o projeto real que o Supabase
+  aceita `Sb-Forwarded-For` com ULA (senão todos os números dividem 30 logins anônimos por hora); BSUID sem número não tem como
+  ser respondido.
