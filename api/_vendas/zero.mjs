@@ -94,7 +94,7 @@ export function semPromessaDeRecado(texto) {
     if (!prometeRecado(f)) { saida.push(f); continue; }
     if (jaPos) continue;
     jaPos = true;
-    saida.push(RECADO_FIXO + (/\s$/.test(f) ? f.match(/\s+$/)[0] : ''));
+    saida.push(RECADO_FIXO + fimEmBranco(f));
   }
   return { texto: saida.join('').trim(), trocou: true };
 }
@@ -262,9 +262,15 @@ const MARCADOR = /\[\[[ \t]{0,3}([^\[\]\n]{1,30}?)[ \t]{0,3}\]\]|\[[ \t]{0,3}(to
 const TEM_MARCADOR = /\[\[[ \t]{0,3}[^\[\]\n]{1,30}?[ \t]{0,3}\]\]|\[[ \t]{0,3}(?:total|sinal|restante)[ \t]{0,3}\]/i;
 /* (revisão de segurança do ramo) o limite acima não pode deixar marcador cru: o espaço (com quebra de linha) colado no "[[" e no "]]" sai
    antes, em tempo linear (cada \s+ começa num colchete ou logo depois de um caractere que não é espaço, e o recuo fica no próprio trecho) */
+/* (revisão técnica) o espaço do fim da frase, sem /\s+$/ (quadrático numa corrida longa de espaços) */
+const fimEmBranco = f => f.slice(f.trimEnd().length);
 export const marcadorNormal = t => String(t ?? '')
-  .replace(/\[\[\s+(?=[^\s\]])/g, '[[').replace(/(?<=\[\[[^\[\]\n]{0,30}[^\s\[\]])\s+\]/g, ']')
-  .replace(/\[\s+(?=(?:total|sinal|restante)\s{0,3}\])/gi, '[').replace(/(?<=\[(?:total|sinal|restante))\s+\]/gi, ']');
+  .replace(/\[\[\s+(?=[^\s\]])/g, '[[')
+  /* (revisão técnica) a quebra de linha NO MEIO do nome ("[[pacote\ncompleto]]", "[[valor\ntotal]]") vira espaço: o nome nunca tem \n */
+  .replace(/(?<=\[\[[^\[\]\r\n]{1,30})[ \t]*\r?\n\s*(?=[^\[\]\r\n]{1,30}\])/g, ' ')
+  .replace(/(?<=\[\[[^\[\]\n]{0,30}[^\s\[\]])\s+\]/g, ']')
+  /* o colchete simples: qualquer espaço dentro (cada "[" só varre o próprio trecho) */
+  .replace(/\[\s+(?=(?:total|sinal|restante)\s*\])/gi, '[').replace(/(?<=\[(?:total|sinal|restante))\s+\]/gi, ']');
 const CAMPO = { total: 'total', valor: 'total', 'valor total': 'total', preco: 'total', 'preço': 'total', sinal: 'sinal', entrada: 'sinal', restante: 'restante', resto: 'restante',
   completo: 'completo', 'pacote completo': 'completo' };
 const MARCADOR_COMPLETO = /\[\[[ \t]{0,3}(?:pacote\s+)?completo[ \t]{0,3}\]\]/i;
@@ -303,7 +309,7 @@ function arrumarCompleto(texto, vale) {
     const outroValor = TEM_MARCADOR.test(semCompleto);
     if (!MARCADOR_COMPLETO.test(f)) { saida.push(f); valorAntes ||= outroValor; continue; }
     if (vale && !usado && !valorAntes && umPacoteSo(f) && (!outroValor || PACOTE_E_CONTRASTE.test(f))) { usado = true; saida.push(f); valorAntes ||= outroValor; continue; }
-    if (outroValor) { saida.push(umPacoteSo(f) ? semTrechoDoPacote(f) : VALOR_DO_CASO_FIXO + (f.match(/\s+$/)?.[0] ?? '')); valorAntes = true; }   /* (o pacote repetido não tem trecho que se corte com sentido) */
+    if (outroValor) { saida.push(umPacoteSo(f) ? semTrechoDoPacote(f) : VALOR_DO_CASO_FIXO + fimEmBranco(f)); valorAntes = true; }   /* (o pacote repetido não tem trecho que se corte com sentido) */
   }
   return saida.join('').trim() || VALOR_DO_CASO_FIXO;
 }
@@ -365,8 +371,8 @@ export function comMarcadores(texto, e, { completo = null } = {}) {
     const base = MARCADOR_COMPLETO.test(original) ? arrumarCompleto(original, temCompleto) : original;
     const valores = { ...v, completo: temCompleto ? completo : null };
     /* (29/11, IA real) a fala com o valor sai num bloco só: a linha em branco (parágrafo) vira espaço, como o turno do valor manda */
-    const trocado = base.replace(MARCADOR, (_, a, b) => { const campo = CAMPO[String(a || b).toLowerCase()]; return campo && valores[campo] !== null ? dinheiro(valores[campo]) : ''; });
-    return { texto: semColcheteSolto(trocado).replace(/[ \t]*\n[ \t]*\n\s*/g, ' ').replace(/ {2,}/g, ' '), semEstimativa: false };
+    const trocado = base.replace(MARCADOR, (_, a, b) => { const campo = CAMPO[String(a || b).replace(/\s+/g, ' ').toLowerCase()]; return campo && valores[campo] !== null ? dinheiro(valores[campo]) : ''; });
+    return { texto: semColcheteSolto(trocado).replace(/(?<![ \t])[ \t]+(?=\r?\n)/g, '').replace(/\r?\n(?:[ \t]*\r?\n)+[ \t]*/g, ' ').replace(/ {2,}/g, ' '), semEstimativa: false };
   }
   let jaAvisou = false;
   const saida = [];
@@ -374,7 +380,7 @@ export function comMarcadores(texto, e, { completo = null } = {}) {
     if (!TEM_MARCADOR.test(f)) { saida.push(f); continue; }
     if (jaAvisou) continue;
     jaAvisou = true;
-    saida.push(`${SEM_VALOR} ${RECADO_FIXO}` + (f.match(/\s+$/)?.[0] ?? ''));
+    saida.push(`${SEM_VALOR} ${RECADO_FIXO}` + fimEmBranco(f));
   }
   return { texto: saida.join('').trim(), semEstimativa: true };
 }

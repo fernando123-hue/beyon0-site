@@ -1178,6 +1178,25 @@ test('marcadores: "[[" com milhares de espaços (ou de "[") não demora, e o mar
     assert.equal(comMarcadores(t, e).texto, 'Fica R$ 2.900.', JSON.stringify(t));
   assert.equal(marcadorSemValor('Fica [[\ntotal]].', null), true, 'sem estimativa, o marcador com quebra ainda pede o estimar');
   assert.equal(comMarcadores('Texto [ comum ] e fim ]', e).texto, 'Texto [ comum ] e fim ]', 'sem marcador, nada muda');
+  /* (revisão técnica do ramo) o colchete simples com 4+ espaços, tab ou quebra; o nome com 2 espaços, tab ou quebra no meio */
+  for (const t of ['Fica [ total    ].', 'Fica [\ttotal\t\t\t\t].', 'Fica [ total\n\n\n\n].', 'Fica [[valor  total]].', 'Fica [[valor\ttotal]].', 'Fica [[valor\ntotal]].'])
+    assert.equal(comMarcadores(t, e).texto, 'Fica R$ 2.900.', JSON.stringify(t));
+  for (const t of ['O [[ pacote  completo ]] sai.', 'O [[pacote\ncompleto]] sai.'])
+    assert.equal(comMarcadores(t, e, { completo: 17950 }).texto, 'O R$ 17.950 sai.', JSON.stringify(t));
+});
+
+/* (revisão técnica do ramo) espaço no MEIO do texto, fora de marcador: a junção de parágrafos e o "\s+$" das frases eram quadráticos
+   (40 mil espaços: ~2,6 s cada) */
+test('marcadores: corrida de espaços no meio da fala não demora (com valor, sem estimativa e com o completo)', () => {
+  const e = { valor_total: 2900, sinal: 1160 };
+  const corrida = ' '.repeat(40000);
+  const ini = performance.now();
+  comMarcadores('a' + corrida + 'b [[total]]', e);
+  comMarcadores('a' + corrida + 'b [[total]]', null);
+  comMarcadores('O completo sai [[completo]]' + corrida + '. Fica [[total]].', e, { completo: 17950 });
+  comMarcadores('a' + corrida + '\n' + corrida + '\nb [[total]]', e);
+  assert.ok(performance.now() - ini < 1000, 'responde rápido: ' + (performance.now() - ini).toFixed(1) + ' ms');
+  assert.equal(comMarcadores('Uma página.  \n \t \n  Fica [[total]].', e).texto, 'Uma página. Fica R$ 2.900.');
 });
 
 test('travas de resultado e garantia: entrada estranha não quebra nem demora (ReDoS: 50 mil caracteres patológicos)', () => {
