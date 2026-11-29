@@ -338,6 +338,17 @@ export function semNotacaoInterna(texto) {
 /* (29/11, IA real) o marcador torto: "[[completo]`]", "[[total]" (um colchete só no fim, ou até 3 caracteres soltos antes do 2º):
    vira o marcador certo antes da troca; o certo ("]]") não casa por causa do (?!\]) */
 const MARCADOR_TORTO = /\[\[\s*([^\[\]\n]{1,30}?)\s*\](?!\])(?:[^\[\]\s]{1,3}\])?/g;
+/* (revisões do PR) o colchete sem par que sobra do marcador torto ("[[total]]]", "[[[total]]", "[[total]) ok]") sai da fala com valor;
+   o par fechado fica */
+function semColcheteSolto(t) {
+  const abertos = [], fora = new Set();
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '[') abertos.push(i);
+    else if (t[i] === ']') { if (abertos.length) abertos.pop(); else fora.add(i); }
+  }
+  for (const i of abertos) fora.add(i);
+  return fora.size ? t.split('').filter((_, i) => !fora.has(i)).join('') : t;   /* (split por unidade UTF-16: os mesmos índices do laço) */
+}
 export function comMarcadores(texto, e, { completo = null } = {}) {
   const original = String(texto).replace(MARCADOR_TORTO, (_, nome) => '[[' + nome + ']]');
   if (!TEM_MARCADOR.test(original)) return { texto: original, semEstimativa: false };
@@ -347,7 +358,8 @@ export function comMarcadores(texto, e, { completo = null } = {}) {
     const base = MARCADOR_COMPLETO.test(original) ? arrumarCompleto(original, temCompleto) : original;
     const valores = { ...v, completo: temCompleto ? completo : null };
     /* (29/11, IA real) a fala com o valor sai num bloco só: a linha em branco (parágrafo) vira espaço, como o turno do valor manda */
-    return { texto: base.replace(MARCADOR, (_, a, b) => { const campo = CAMPO[String(a || b).toLowerCase()]; return campo && valores[campo] !== null ? dinheiro(valores[campo]) : ''; }).replace(/[ \t]*\n[ \t]*\n\s*/g, ' ').replace(/ {2,}/g, ' '), semEstimativa: false };
+    const trocado = base.replace(MARCADOR, (_, a, b) => { const campo = CAMPO[String(a || b).toLowerCase()]; return campo && valores[campo] !== null ? dinheiro(valores[campo]) : ''; });
+    return { texto: semColcheteSolto(trocado).replace(/[ \t]*\n[ \t]*\n\s*/g, ' ').replace(/ {2,}/g, ' '), semEstimativa: false };
   }
   let jaAvisou = false;
   const saida = [];

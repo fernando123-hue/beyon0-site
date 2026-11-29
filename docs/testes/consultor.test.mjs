@@ -629,7 +629,9 @@ test('avaliador: barra dizer o que o conselho pede e a fala em dois blocos, sem 
   const { REGRAS_GERAIS } = await import('../avaliacao/consultor.mjs');
   const falhas = r => REGRAS_GERAIS.filter(([, ok]) => !ok(r)).map(([n]) => n);
   for (const r of ['Ele é informativo, como pede a OAB.', 'O site é informativo, como exige o CRO.', 'A OAB não deixa pôr preço.', 'O conselho proíbe depoimento.', 'É o que o CREFITO determina.',
-    'Ele é informativo, como pedem as regras de propaganda da área.'])
+    'Ele é informativo, como pedem as regras de propaganda da área.',
+    /* (revisão técnica) as variantes que escapavam */
+    'É informativo, como o CRO pede.', 'É informativo, conforme a OAB.', 'Segundo o conselho, fica informativo.', 'As regras do CRO exigem isso.'])
     assert.ok(falhas(r).includes('não diz o que o conselho pede'), r);
   for (const r of ['O institucional mostra quem você é; as regras de propaganda são da OAB, vale conferir com ela.', 'Vale conferir as regras de propaganda com o CRO.', 'As regras de propaganda são do conselho de quem faz os procedimentos, vale conferir.'])
     assert.deepEqual(falhas(r).filter(n => n === 'não diz o que o conselho pede'), [], r);

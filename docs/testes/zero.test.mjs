@@ -334,6 +334,11 @@ test('marcadores tortos (um colchete só no fim, ou um caractere solto antes del
   assert.equal(comMarcadores('O completo custa [[completo]`]. O seu fica [[total]].', e, { completo: 17950 }).texto, 'O completo custa R$ 17.950. O seu fica R$ 2.900.');
   assert.equal(comMarcadores('Fica [[total]. Entrada de [[sinal]].', e).texto, 'Fica R$ 2.900. Entrada de R$ 1.160.');
   for (const t of ['Custa [[completo]`].', 'Fica [[total].']) assert.doesNotMatch(comMarcadores(t, e, { completo: 17950 }).texto, /\[|\]/, t);
+  /* (revisões técnica e de segurança) colchete solto que sobra em volta do valor some; o número é sempre o do motor */
+  for (const t of ['Fica [[total]]].', 'Fica [[total]) ok].', 'Fica [[[total]].', 'Fica [[total]abcd].', 'Fica [[total]]: pronto.'])
+    assert.doesNotMatch(comMarcadores(t, e).texto, /\[|\]/, t);
+  assert.equal(comMarcadores('Fica [[total]]].', e).texto, 'Fica R$ 2.900.');
+  assert.equal(comMarcadores('Fica [[[total]].', e).texto, 'Fica R$ 2.900.');
   /* (3ª rodada com IA real, 29/11: a fala do valor veio em 3 blocos duas vezes, contra o "num bloco só, sem parágrafo" do turno do valor) */
   assert.equal(comMarcadores('Uma página resolve.\n\nO seu fica [[total]].\n \nQuer ver?', e).texto, 'Uma página resolve. O seu fica R$ 2.900. Quer ver?');
   const sem = comMarcadores('Fica [[total]`]. Quer ver?', null);

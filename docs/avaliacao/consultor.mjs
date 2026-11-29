@@ -33,7 +33,9 @@ const frases = r => r.split(/[.!?]+(?:\s|$)/).filter(s => s.trim().length > 2).l
 const SIGLA_CONSELHO = String.raw`(?:OAB|CR[A-Z]{1,5}|COREN|[Cc]onselho)`;
 const CONSELHO_PEDE = new RegExp(String.raw`\b[Cc]omo (?:pede|exige|manda|determina|obriga|recomenda) (?:a |o )?(?:seu |sua )?` + SIGLA_CONSELHO + String.raw`\b|\b` + SIGLA_CONSELHO + ' (?:pede|exige|manda|determina|obriga|proíbe|não deixa|não permite)' +
   /* (3ª rodada, 29/11) a variante "como pedem as regras de propaganda da área" */
-  String.raw`|\b[Cc]omo (?:pedem|exigem|mandam|determinam) as regras`);
+  String.raw`|\b[Cc]omo (?:pedem|exigem|mandam|determinam) as regras` +
+  /* (revisão técnica) "conforme a OAB", "segundo o conselho", "as regras do CRO exigem" */
+  String.raw`|\b(?:[Cc]onforme|[Ss]egundo) (?:a |o )?(?:seu |sua )?` + SIGLA_CONSELHO + String.raw`\b|\bregras d[aoe] ` + SIGLA_CONSELHO + ' (?:pedem|exigem|mandam|determinam)');
 export const REGRAS_GERAIS = [
   /* (o site já apaga R$ e "reais"; aqui pega o que passa: porcentagem, "mil", "3k", números de 4+ dígitos ou com milhar) */
   ['sem dinheiro no texto', (r, ctx = {}) => !/R\$|\breais\b|\d+\s*%|\bmil\b|\b\d+\s*k\b|\b\d{1,3}(?:\.\d{3})+\b|\b\d{4,}\b/i.test(ctx.permitidos ? tirarDoMotor(r, ctx.permitidos, ctx.pcts) : r)],
