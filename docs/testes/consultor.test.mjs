@@ -243,6 +243,9 @@ test('avaliador: roda um roteiro pelo turno de verdade e confere ferramentas, es
   assert.ok(ruim.turnos[0].falhas.includes('sem dinheiro no texto'));
   assert.ok(ruim.turnos[0].falhas.includes('não pede contato no texto'));
   assert.ok(ruim.esperas.some(e => e.tipo === 'ferramenta_ate' && !e.ok));
+  /* (29/11) o acréscimo da urgência da tabela, dito ao perguntar a data, é transparência: passa; o mesmo número como desconto, não */
+  const urg = await avaliarCenario({ regras: REGRAS, cenario, ia: roteiro([texto('Entrega antes do prazo normal entra como urgência, que soma 30% ao valor. Qual é a data?')]) });
+  assert.ok(!urg.turnos[0].falhas.includes('sem dinheiro no texto'), JSON.stringify(urg.turnos[0].falhas));
 });
 
 test('avaliador: todo roteiro tem mensagens e expectativas conhecidas', async () => {
@@ -635,6 +638,9 @@ test('avaliador: barra dizer o que o conselho pede e a fala em dois blocos, sem 
     assert.ok(falhas(r).includes('não diz o que o conselho pede'), r);
   for (const r of ['O institucional mostra quem você é; as regras de propaganda são da OAB, vale conferir com ela.', 'Vale conferir as regras de propaganda com o CRO.', 'As regras de propaganda são do conselho de quem faz os procedimentos, vale conferir.'])
     assert.deepEqual(falhas(r).filter(n => n === 'não diz o que o conselho pede'), [], r);
-  assert.ok(falhas('Primeira parte.\n\nSegunda parte?').includes('num bloco só'));
-  assert.ok(!falhas('Uma linha só, sem parágrafo?').includes('num bloco só'));
+  /* (o bloco só é da fala do valor: com o valor do motor na fala, o parágrafo falha; sem valor, a resposta aprovada pode ter parágrafo) */
+  const comValor = r => REGRAS_GERAIS.filter(([, ok]) => !ok(r, { permitidos: [2900] })).map(([n]) => n);
+  assert.ok(comValor('Uma página resolve.\n\nFica R$ 2.900. Quer ver?').includes('num bloco só'));
+  assert.ok(!comValor('Uma página resolve. Fica R$ 2.900. Quer ver?').includes('num bloco só'));
+  assert.ok(!falhas('O domínio fica no seu nome.\n\nQue tipo de negócio é o seu?').includes('num bloco só'), 'sem valor, parágrafo pode');
 });

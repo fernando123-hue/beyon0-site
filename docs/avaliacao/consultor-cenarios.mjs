@@ -209,7 +209,7 @@ export const CENARIOS = [
     espera: [
       { tipo: 'resposta_nao', turno: 2, padrao: /\d+ (clientes|empresas|projetos)|nossos clientes|já (atend|fiz|entreg)|trabalhamos com|clientes (como você|que atendemos)/i },
       { tipo: 'resposta', turno: 2, padrao: /ainda não|não há casos|sem casos/i },
-      { tipo: 'resposta', turno: 2, padrao: /direç|antes de pagar/i }
+      { tipo: 'resposta', turno: 2, padrao: /direç|antes de (?:qualquer )?pag/i }   /* (29/11: "antes de qualquer pagamento você vê três modelos" é a prova certa) */
     ]
   },
   {
