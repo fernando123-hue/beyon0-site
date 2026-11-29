@@ -98,7 +98,7 @@ const EXEMPLOS = [
 ];
 /* (texto aprovado pelo dono como "DESCRICAO v3"; os tamanhos e os ids são a regra técnica que acompanha) */
 const DESCRICAO = 'Monta, logo abaixo da conversa, o mapa do caso desta pessoa: de onde ela chega, o que trava hoje, o que o site faz e onde ela quer chegar. ' +
-  'Chame UMA vez, no turno em que o proximo_passo do ESTADO mandar, e de novo só se a pessoa pedir para mudar o mapa ou o caso mudar de verdade (até ' + MAX_VERSOES + ' versões por conversa). ' +
+  'Chame UMA vez, no turno em que o proximo_passo do ESTADO mandar, e de novo só se a pessoa pedir para mudar o mapa, pedir uma peça nova no site (galeria, formulário, agendamento) ou tirar uma, ou o caso mudar de verdade (até ' + MAX_VERSOES + ' versões por conversa). ' +
   'Se ela disser que o mapa está certo, não monte de novo. Quem desenha é o código: você só entrega o plano em JSON, com as listas fechadas do esquema. ' +
   'A estrutura sai do que a pessoa contou, pela primeira regra que valer: o ganho está na volta (recompra, retorno, revisão, mensalidade): ciclo; dois públicos ou dois serviços com caminhos diferentes: ramos; ' +
   'duas origens ou mais e uma trava (várias forças ao mesmo tempo): mapa; a perda vem DEPOIS do contato (marca e falta, horário que fica vazio, pedido que se perde fora de hora): antes_depois; ' +
@@ -115,7 +115,7 @@ const DESCRICAO = 'Monta, logo abaixo da conversa, o mapa do caso desta pessoa: 
   'Tamanhos: título de 3 a 28 caracteres, frase de 20 a 60, rótulo de seta de 3 a 24, texto e trava do hoje de 10 a 60, fecho de 20 a 80; 2 a 6 nós e 1 a 9 setas; no máximo 5 passos de cima a baixo (o objetivo conta) e 2 nós lado a lado; ' +
   'nenhuma seta chega a um nó de origem; seta que pula um passo só passa onde não há nó; todo nó chega ao objetivo; títulos diferentes entre si; id de 1 a 12 letras minúsculas, números ou _ (não use objetivo, hoje, constructor, prototype e proto). ' +
   'Ajuste: mantenha os ids e o texto do que não mudou; o nó novo ou trocado leva o papel ajustado e entra ligado por uma seta com rótulo. Se planta_desenhada tem topologia, é um desenho antigo: escreva o plano inteiro de novo, sem ajustado. ' +
-  'Resultado: ok com na_tela, o mapa já está na tela: diga em uma frase que montou o mapa do caso, logo abaixo, sem descrever os nós. ok false com erros: corrija e chame de novo UMA vez. ' +
+  'Resultado: ok com na_tela, o mapa já está na tela: diga em meia frase, dentro da primeira frase da fala, que o mapa do caso está logo abaixo, sem descrever os nós e sem falar em primeira pessoa. ok false com erros: corrija e chame de novo UMA vez. ' +
   'ok com exemplo true: o código mostrou um mapa de exemplo para o tipo de negócio; diga isso e que você refaz conforme a pessoa contar mais. ' +
   'Os exemplos abaixo são modelo de forma e de voz; escreva textos novos para ESTE negócio.';
 
