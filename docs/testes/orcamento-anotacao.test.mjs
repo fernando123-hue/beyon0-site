@@ -438,3 +438,42 @@ test('PR 3a (revisão técnica 1): a resposta de uma chamada com mapa SEM ajuste
   await esvaziar();
   assert.deepEqual(e.entregues, [{ aj: null, t: PEDIDO }]);
 });
+
+/* (29/11, Enter rápido) gravando o vídeo do Mapa vivo com a IA real: ela pediu as fotos e apertou Enter ~0,7 s depois de parar; a reação ainda
+   estava no ar (ou nem tinha saído), o rascunho não foi junto e o Zero não redesenhou. reacaoDoEnvio(texto) dá ao envio a reação desta frase:
+   a que está no ar, ou uma nova agora, quando o mapa precisa do servidor; nunca a de outra frase */
+test('reacaoDoEnvio: devolve a reação em voo da MESMA frase, dispara uma quando o mapa precisa e não há voo, e nada para outra frase', async () => {
+  const a = ambiente();
+  a.w.BZOrcReacao = { precisaDoServidor: () => true };
+  a.abrir();
+  a.digitar(TEXTO); a.w.avancar(700);
+  assert.equal(a.chamadas.length, 1, 'a reação da pausa saiu');
+  assert.equal(a.chamadas[0].mapa, true);
+  const p = a.api.reacaoDoEnvio(TEXTO);
+  assert.ok(p && typeof p.then === 'function', 'a do voo, da mesma frase');
+  assert.equal(a.chamadas.length, 1, 'nenhuma chamada a mais');
+  a.chamadas[0].resolver({ reacao: { anotacao: 'Quer fotos', ajuste: { acao: 'entra', peca: 'galeria' } } });
+  assert.deepEqual(await p, { acao: 'entra', peca: 'galeria' });
+  a.api.reacaoDoEnvio('outra frase bem diferente desta aqui, com fotos da clínica');
+  assert.equal(a.chamadas.length, 2, 'outra frase: a do voo não serve, sai uma nova');
+});
+test('reacaoDoEnvio: sem voo e com o mapa precisando, dispara agora; desligada, sem sessão ou sem mapa, null', async () => {
+  const a = ambiente();
+  a.w.BZOrcReacao = { precisaDoServidor: () => true };
+  a.abrir();
+  a.campo.value = TEXTO;   /* Enter antes da pausa: nenhuma reação saiu */
+  const p = a.api.reacaoDoEnvio(TEXTO);
+  assert.equal(a.chamadas.length, 1, 'disparou agora');
+  a.chamadas[0].resolver({ reacao: { anotacao: '', ajuste: null } });
+  assert.equal(await p, null, 'sem ajuste: null');
+  const b = ambiente();
+  b.w.BZOrcReacao = { precisaDoServidor: () => false };
+  b.abrir(); b.campo.value = TEXTO;
+  assert.equal(b.api.reacaoDoEnvio(TEXTO), null, 'o aparelho resolve: o servidor não é chamado');
+  assert.equal(b.chamadas.length, 0);
+  const c = ambiente({ comSessao: false });
+  c.w.BZOrcReacao = { precisaDoServidor: () => true };
+  c.abrir(); c.campo.value = TEXTO;
+  assert.equal(c.api.reacaoDoEnvio(TEXTO), null, 'sem sessão: nada');
+  assert.equal(c.chamadas.length, 0);
+});

@@ -205,7 +205,9 @@
         var seq = ++st.seq, mensagem = st.mensagem;
         /* (Fase 3, PR 3a) o esboço do mapa (js/orcamento-reacao.js) não soube: a mesma chamada pede a peça; nenhuma chamada a mais */
         var Esb = win.BZOrcReacao, mapa = !!(Esb && typeof Esb.precisaDoServidor === 'function' && Esb.precisaDoServidor(t) === true);
-        Promise.resolve(Api.reagir(t.slice(-FINAL), seq, mapa)).then(function (r) { receber(r, seq, mensagem, mapa ? t : ''); }, function () { /* sem reação: a tela segue a de hoje */ });
+        var p = Promise.resolve(Api.reagir(t.slice(-FINAL), seq, mapa));
+        if (mapa) st.voo = { texto: t, promessa: p };   /* (Enter rápido, 29/11) o envio desta frase pode esperar por ela */
+        p.then(function (r) { receber(r, seq, mensagem, mapa ? t : ''); }, function () { /* sem reação: a tela segue a de hoje */ });
       } catch (e) { falhar(e); }
     }
     function receber(r, seq, mensagem, lido) {
@@ -319,7 +321,30 @@
       } catch (e) { falhar(e); }
     }
 
-    return { atualizar: atualizar, _estado: st, _tentar: tentar };
+    /* (Enter rápido, 29/11) a reação DESTA frase para o envio: a que está no ar (a mesma frase), ou uma nova agora quando o mapa precisa do
+       servidor (o mesmo porteiro: ligada, com sessão, 25 caracteres, cotas). Devolve a promessa de { acao, peca } ou null; nunca a de outra frase.
+       Quem espera (js/orcamento.js) põe o teto de tempo; aqui nada desenha: o esboço depois do envio não volta à tela */
+    function ajusteDe(r) {
+      var aj = r && ehObjeto(r.reacao) && ehObjeto(r.reacao.ajuste) ? r.reacao.ajuste : null;
+      return aj && typeof aj.acao === 'string' && typeof aj.peca === 'string' ? { acao: aj.acao, peca: aj.peca } : null;
+    }
+    function reacaoDoEnvio(texto) {
+      try {
+        var t = String(texto || '').trim();
+        if (!t || st.falhou) return null;
+        if (st.voo && st.voo.texto === t) return st.voo.promessa.then(ajusteDe, function () { return null; });
+        var Api = win.BZOrcamento, Esb = win.BZOrcReacao;
+        if (!st.caixa || desligada() || st.modo === 'desligada' || !Api || typeof Api.reagir !== 'function') return null;
+        if (typeof Api.temSessao === 'function' && !Api.temSessao()) return null;
+        if (!(Esb && typeof Esb.precisaDoServidor === 'function' && Esb.precisaDoServidor(t) === true)) return null;
+        if (t.length < MINIMO || st.porMensagem >= POR_MENSAGEM || st.porConversa >= POR_CONVERSA) return null;
+        st.porMensagem++; st.porConversa++; st.ultimo = t;
+        var p = Promise.resolve(Api.reagir(t.slice(-FINAL), ++st.seq, true));
+        st.voo = { texto: t, promessa: p };
+        return p.then(ajusteDe, function () { return null; });
+      } catch (e) { falhar(e); return null; }
+    }
+    return { atualizar: atualizar, reacaoDoEnvio: reacaoDoEnvio, _estado: st, _tentar: tentar };
   }
 
   return { criar: criar, TEXTOS: TEXTOS, LIMITES: { MINIMO: MINIMO, PAUSA: PAUSA, NOVOS: NOVOS, POR_MENSAGEM: POR_MENSAGEM, POR_CONVERSA: POR_CONVERSA, FINAL: FINAL }, CHAVE: CHAVE, ligada: ligada };
