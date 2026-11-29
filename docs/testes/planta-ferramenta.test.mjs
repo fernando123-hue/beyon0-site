@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { montarSistema, proximoPasso, ferramentas, PREFIXO_PLANTA } from '../../api/_vendas/consultor.mjs';
 import { executarTurno, estadoParaModelo } from '../../api/_vendas/agente.mjs';
 import { planoPadrao } from '../../api/_vendas/planta-padrao.mjs';
+import { ferramentaPlanta } from '../../api/_vendas/planta.mjs';
 import { planoDoCaso, oQueSeSabe } from '../../api/_vendas/mapa-padrao.mjs';
 import { nichoDaPlanta } from '../../api/_vendas/planta-padrao.mjs';
 import { validarPlano } from '../../api/_vendas/planta-esquema.mjs';
@@ -485,4 +486,12 @@ test('plantaLigada: só "ligada" liga (o resto, inclusive "true", "1" e maiúscu
   assert.equal(plantaLigada(undefined), false);
   assert.equal(plantaLigada(null), false);
   assert.equal(plantaLigada({}), false);
+});
+
+/* (29/11, vídeo do Mapa vivo com a IA real) ela pediu "um lugar no site para mostrar fotos da clínica"; a reação pôs a galeria em esboço, o Zero
+   disse que cabia e não redesenhou (a descrição só mandava redesenhar se ela pedisse para mudar o mapa ou o caso mudasse de verdade), e o mapa
+   oficial ficou sem a galeria: pedir uma peça nova ou tirar uma também redesenha */
+test('desenhar_planta: pedir uma peça nova no site (ou tirar uma) também redesenha o mapa', () => {
+  const d = ferramentaPlanta().description;
+  assert.match(d, /pedir uma peça nova no site \(galeria, formulário, agendamento\) ou tirar uma/);
 });

@@ -98,7 +98,7 @@ const EXEMPLOS = [
 ];
 /* (texto aprovado pelo dono como "DESCRICAO v3"; os tamanhos e os ids são a regra técnica que acompanha) */
 const DESCRICAO = 'Monta, logo abaixo da conversa, o mapa do caso desta pessoa: de onde ela chega, o que trava hoje, o que o site faz e onde ela quer chegar. ' +
-  'Chame UMA vez, no turno em que o proximo_passo do ESTADO mandar, e de novo só se a pessoa pedir para mudar o mapa ou o caso mudar de verdade (até ' + MAX_VERSOES + ' versões por conversa). ' +
+  'Chame UMA vez, no turno em que o proximo_passo do ESTADO mandar, e de novo só se a pessoa pedir para mudar o mapa, pedir uma peça nova no site (galeria, formulário, agendamento) ou tirar uma, ou o caso mudar de verdade (até ' + MAX_VERSOES + ' versões por conversa). ' +
   'Se ela disser que o mapa está certo, não monte de novo. Quem desenha é o código: você só entrega o plano em JSON, com as listas fechadas do esquema. ' +
   'A estrutura sai do que a pessoa contou, pela primeira regra que valer: o ganho está na volta (recompra, retorno, revisão, mensalidade): ciclo; dois públicos ou dois serviços com caminhos diferentes: ramos; ' +
   'duas origens ou mais e uma trava (várias forças ao mesmo tempo): mapa; a perda vem DEPOIS do contato (marca e falta, horário que fica vazio, pedido que se perde fora de hora): antes_depois; ' +
