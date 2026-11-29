@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { montarSistema, proximoPasso, ferramentas, PREFIXO_PLANTA } from '../../api/_vendas/consultor.mjs';
 import { executarTurno, estadoParaModelo } from '../../api/_vendas/agente.mjs';
 import { planoPadrao } from '../../api/_vendas/planta-padrao.mjs';
+import { ferramentaPlanta } from '../../api/_vendas/planta.mjs';
 import { planoDoCaso, oQueSeSabe } from '../../api/_vendas/mapa-padrao.mjs';
 import { nichoDaPlanta } from '../../api/_vendas/planta-padrao.mjs';
 import { validarPlano } from '../../api/_vendas/planta-esquema.mjs';
@@ -102,7 +103,8 @@ test('proximoPasso: com planta, estimativa, sem plano gravado e preço aberto, c
   assert.equal(proximoPasso({ ...BASE, planta: true }), PREFIXO_PLANTA + hoje);
   assert.ok(PREFIXO_PLANTA.startsWith('Antes de tudo neste turno, chame desenhar_planta (uma vez)'));
   assert.ok(PREFIXO_PLANTA.endsWith('Depois: '));
-  assert.match(PREFIXO_PLANTA, /em uma frase/);
+  /* (29/11, vídeo do Mapa vivo com a IA real: o aviso do mapa em frase própria fez a fala do valor sair com 6 frases) meia frase, contando nas da fala */
+  assert.match(PREFIXO_PLANTA, /em meia frase, dentro da primeira frase da fala/);
   assert.match(PREFIXO_PLANTA, /o mapa do caso dela está logo abaixo, sem falar em primeira pessoa/, '(PR 4) o texto aprovado do mapa ("o mapa do seu caso"), sem a 1ª pessoa (lapidação 25/11)');
   for (const etapa of ['descoberta', 'contato']) assert.equal(proximoPasso({ ...BASE, etapa, planta: true }), PREFIXO_PLANTA + proximoPasso({ ...BASE, etapa }), etapa);
 });
@@ -484,4 +486,19 @@ test('plantaLigada: só "ligada" liga (o resto, inclusive "true", "1" e maiúscu
   assert.equal(plantaLigada(undefined), false);
   assert.equal(plantaLigada(null), false);
   assert.equal(plantaLigada({}), false);
+});
+
+/* (29/11, vídeo do Mapa vivo com a IA real) ela pediu "um lugar no site para mostrar fotos da clínica"; a reação pôs a galeria em esboço, o Zero
+   disse que cabia e não redesenhou (a descrição só mandava redesenhar se ela pedisse para mudar o mapa ou o caso mudasse de verdade), e o mapa
+   oficial ficou sem a galeria: pedir uma peça nova ou tirar uma também redesenha */
+test('desenhar_planta: pedir uma peça nova no site (ou tirar uma) também redesenha o mapa', () => {
+  const d = ferramentaPlanta().description;
+  assert.match(d, /pedir uma peça nova no site \(galeria, formulário, agendamento\) ou tirar uma/);
+});
+
+/* (revisão técnica, 29/11) o resultado da ferramenta mandava "diga em uma frase que montou o mapa", contra a meia frase do PREFIXO_PLANTA */
+test('desenhar_planta: o aviso do mapa no resultado é a mesma meia frase do prefixo, sem 1ª pessoa', () => {
+  const d = ferramentaPlanta().description;
+  assert.doesNotMatch(d, /diga em uma frase que montou/);
+  assert.match(d, /em meia frase, dentro da primeira frase da fala, que o mapa do caso está logo abaixo/);
 });
