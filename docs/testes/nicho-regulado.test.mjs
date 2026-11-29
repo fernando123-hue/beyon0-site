@@ -45,6 +45,28 @@ test('o Zero ouve as regras do conselho e NÃO pede o número do registro na con
   assert.match(avisoRegulado(nichoRegulado('sou médica')).regras_do_conselho, /PODEM aparecer/, 'o CFM deixa o valor da consulta');
 });
 
+/* (29/11) estética pode ser esteticista (sem conselho) ou profissional de saúde: o Zero não afirma que ELA tem conselho; e o aviso do código
+   manda o mesmo lugar que o turno do valor (dentro da frase do formato), não "junto do valor" numa frase solta */
+test('o aviso do conselho: estética fala do conselho de quem faz os procedimentos; o lugar do aviso é a frase do formato, uma vez', async () => {
+  const { respostaRegulado } = await import('../../api/_vendas/zero.mjs');
+  const est = nichoRegulado('tenho uma clínica de estética');
+  assert.equal(avisoRegulado(est).conselho, 'o conselho de quem faz os procedimentos');
+  assert.match(respostaRegulado(est), /o conselho de quem faz os procedimentos/);
+  assert.doesNotMatch(respostaRegulado(est), /o conselho da sua profissão/);
+  assert.match(avisoRegulado(est).orientacao, /não afirme que ela tem conselho/);
+  assert.match(respostaRegulado(nichoRegulado('sou dentista')), /o seu CRO/, 'com sigla, segue igual');
+  assert.equal(avisoRegulado(nichoRegulado('sou advogado')).conselho, 'OAB');
+  for (const texto of ['sou dentista', 'sou advogado', 'tenho uma clínica de estética']) {
+    const o = avisoRegulado(nichoRegulado(texto)).orientacao;
+    assert.match(o, /dentro da frase do formato/, texto);
+    assert.doesNotMatch(o, /junto do valor/, texto);
+    assert.match(o, /nada de "como pede a OAB"/, texto);
+    /* (IA real 29/11: na estética o aviso veio no turno antes do valor, com a lista do que cabe, 312 caracteres, e voltaria no valor) */
+    assert.match(o, /antes do turno do valor, não fale do conselho/i, texto);
+  }
+  assert.doesNotMatch(avisoRegulado(nichoRegulado('sou dentista')).orientacao, /não afirme que ela tem conselho/, 'só a estética');
+});
+
 test('o bloco do prompt da geração: as regras, as seções fora e a identificação (o registro dado ou o marcador, nunca um número inventado)', () => {
   assert.equal(blocoRegulado(null), '');
   const comRegistro = blocoRegulado({ chave: 'odontologia' }, 'CRO-RJ 12345');
