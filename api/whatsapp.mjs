@@ -36,19 +36,27 @@ const naoEncontrado = () => json({ erro: 'Não encontrado.' }, 404);
 const anotar = (log, segredo) => async m => { log('recebida', { tipo: m.tipo, tamanho: m.texto ? m.texto.length : 0, numero: resumoDoNumero(m.de, segredo), nova: m.nova }); };
 
 export const ligado = env => !!env && env.WHATSAPP_LIGADO === 'ligado';
+const segredoValido = s => typeof s === 'string' && s.length >= SEGREDO_MIN;
+
+/* para o roteador (cloudflare/rotas.mjs): oculta = responde igual a rota que não existe em QUALQUER método. Desligada, ou
+   ligada sem segredo (revisão técnica e de segurança, rodada 3: GET/OPTIONS davam 405 com allow nesse estado). O aviso
+   "sem segredo" sai aqui, uma vez por instância, porque o roteador não chega ao receber */
+export function oculta(env, log = logPadrao) {
+  if (!ligado(env)) return true;
+  if (segredoValido(env.KAPSO_WEBHOOK_SEGREDO)) return false;
+  if (!avisouSemSegredo) { avisouSemSegredo = true; log('desligado: sem segredo (KAPSO_WEBHOOK_SEGREDO com 32+ caracteres)'); }
+  return true;
+}
 
 export async function receber(request, env, ctx, deps = {}) {
   const log = deps.log || logPadrao;
   if (!ligado(env)) return naoEncontrado();
+  if (!segredoValido(env.KAPSO_WEBHOOK_SEGREDO)) { if (deps.log) log('desligado: sem segredo (KAPSO_WEBHOOK_SEGREDO com 32+ caracteres)'); return naoEncontrado(); }
   const segredo = env.KAPSO_WEBHOOK_SEGREDO;
-  if (typeof segredo !== 'string' || segredo.length < SEGREDO_MIN) {
-    if (!avisouSemSegredo || deps.log) { avisouSemSegredo = true; log('desligado: sem segredo (KAPSO_WEBHOOK_SEGREDO com 32+ caracteres)'); }
-    return naoEncontrado();
-  }
   if (request.method !== 'POST') return json({ erro: 'Método não permitido.' }, 405);
   if (freio(ipDe(request), deps.agora)) {
     const t = deps.agora ?? Date.now();
-    if (t - ultimoLogFreio >= LOG_FREIO_MS || deps.log) { ultimoLogFreio = t; log('freado: rajada acima de 600/min do mesmo IP'); }   /* (revisão técnica 2) uma linha por minuto, não uma por pedido */
+    if (t - ultimoLogFreio >= LOG_FREIO_MS) { ultimoLogFreio = t; log('freado: rajada acima de 600/min do mesmo IP'); }   /* (revisão técnica 2) uma linha por minuto, não uma por pedido */
     return json({ erro: 'Muitas requisições.' }, 429);
   }
   if (Number(request.headers.get('content-length') || 0) > LIMITE_BYTES) return json({ erro: 'Corpo grande demais.' }, 413);

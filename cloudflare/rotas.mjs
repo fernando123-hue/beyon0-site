@@ -37,7 +37,7 @@ export const ROTAS = Object.freeze({
   atendente:  { limite: BYTES_POR_UNIDADE * atendente.LIMITE_BYTES, GET: atendente.GET, POST: atendente.POST, OPTIONS: atendente.OPTIONS },
   /* o webhook da Kapso (WhatsApp da Beyon): desligado por padrão (WHATSAPP_LIGADO); ctx para responder 200 rápido e trabalhar no waitUntil.
      Desligada, oculta (revisão de segurança): todo método dá 404, igual a rota que não existe */
-  whatsapp:   { limite: BYTES_POR_UNIDADE * whatsapp.LIMITE_BYTES, ctx: true, oculta: env => !whatsapp.ligado(env), POST: (r, e, c) => whatsapp.receber(r, e, c) }
+  whatsapp:   { limite: BYTES_POR_UNIDADE * whatsapp.LIMITE_BYTES, ctx: true, oculta: env => whatsapp.oculta(env),POST: (r, e, c) => whatsapp.receber(r, e, c) }
 });
 const METODOS = ['GET', 'POST', 'OPTIONS'];
 /* o HSTS igual ao das páginas (_headers): o _headers não vale para a resposta do Worker */

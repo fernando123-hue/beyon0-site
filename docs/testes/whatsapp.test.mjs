@@ -325,22 +325,38 @@ test('o prazo padrão do repetido cobre a idade máxima mais a tolerância do fu
   assert.equal(r('b', 0), false);
   assert.equal(r('b', IDADE_MAX_MS + FUTURO_MAX_MS + 1000), false, 'depois dos 20 min esquece (e a régua de idade já recusa)');
 });
-test('freio: a rajada vira 429 e o log ganha UMA linha por minuto, não uma por pedido', async () => {
+test('freio: a rajada vira 429 e o log ganha EXATAMENTE uma linha por minuto, não uma por pedido', async () => {
   const linhas = [];
-  let n429 = 0;
-  for (let i = 0; i < 620; i++) {
-    const req = new Request('https://beyonzero.com.br/api/whatsapp', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.77' }, body: '{}' });
-    const r = await receber(req, ENV, undefined, { processar: async () => {}, log: () => {}, repetidos: criarRepetidos(), agora: 1e12 });
-    if (r.status === 429) n429++;
-  }
-  assert.ok(n429 >= 19, 'acima de 600/min do mesmo IP sai 429: ' + n429);
   const original = console.error;
   console.error = (...a) => linhas.push(a.join(' '));
-  try {
-    for (let i = 0; i < 30; i++) {
+  const rajada = async (agora, n) => {
+    let n429 = 0;
+    for (let i = 0; i < n; i++) {
       const req = new Request('https://beyonzero.com.br/api/whatsapp', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.77' }, body: '{}' });
-      await receber(req, ENV, undefined, { processar: async () => {}, repetidos: criarRepetidos(), agora: 1e12 + 1000 });
+      if ((await receber(req, ENV, undefined, { processar: async () => {}, repetidos: criarRepetidos(), agora })).status === 429) n429++;
     }
+    return n429;
+  };
+  try {
+    const n1 = await rajada(1e12, 620);
+    assert.equal(n1, 20, 'acima de 600/min do mesmo IP sai 429');
+    assert.equal(linhas.filter(l => /freado/.test(l)).length, 1, 'a 1ª rajada escreve uma linha');
+    await rajada(1e12 + 1000, 30);
+    assert.equal(linhas.filter(l => /freado/.test(l)).length, 1, 'dentro do mesmo minuto, nenhuma linha a mais');
+    const n3 = await rajada(1e12 + 2 * 61e3, 620);
+    assert.equal(n3, 20, 'janela nova do freio');
+    assert.equal(linhas.filter(l => /freado/.test(l)).length, 2, 'passado o minuto, mais uma linha');
   } finally { console.error = original; }
-  assert.ok(linhas.filter(l => /freado/.test(l)).length <= 1, linhas.join('\n'));
+});
+test('ligada SEM segredo, pelo roteador: oculta em qualquer método (sem 405 com allow) e um aviso por instância no log', async () => {
+  const rotear = criarRoteador(ROTAS);
+  for (const method of ['GET', 'POST', 'OPTIONS', 'PUT']) {
+    const r = await rotear(new Request('https://beyonzero.com.br/api/whatsapp', { method, body: ['POST', 'PUT'].includes(method) ? '{}' : undefined }), { WHATSAPP_LIGADO: 'ligado' }, ctxFalso());
+    assert.equal(r.status, 404, method);
+    assert.equal(r.headers.get('allow'), null, method);
+  }
+  const linhas = [];
+  const { oculta } = await import('../../api/whatsapp.mjs');
+  assert.equal(oculta({ WHATSAPP_LIGADO: 'ligado', KAPSO_WEBHOOK_SEGREDO: SEGREDO }, l => linhas.push(l)), false, 'ligada e com segredo: aparece');
+  assert.equal(oculta({}, l => linhas.push(l)), true);
 });
