@@ -120,11 +120,14 @@ const AUTOMOTIVO = /\b(?:automotiv\w*|carros?|veiculos?|lava ?jato|funilaria|mot
 /* "meu dentista", "minha advogada": é o profissional de outra pessoa, não o ramo dela */
 const DE_OUTRO = /\b(?:meu|minha|meus|minhas|seu|sua|nosso|nossa)\s+(?:advogad|medic|dentist|psicolog|nutricionist|fisioterapeut|terapeut|esteticist)\w*/g;
 
+/* (29/11) na estética atende esteticista (profissão sem conselho) ou profissional de saúde (biomédico, enfermeiro, médico, dentista):
+   o Zero não afirma que ELA tem conselho, fala do conselho de quem faz os procedimentos */
+const CONSELHO_ESTETICA = 'o conselho de quem faz os procedimentos';
 function descreverNicho(n) {
   const registro = n.registro;
   return Object.freeze({
     chave: n.chave, site: n.site, conselho: n.conselho,
-    conselhoTexto: n.conselho === 'conselho' ? 'o conselho da sua profissão' : 'o seu ' + n.conselho,
+    conselhoTexto: n.conselho === 'conselho' ? (n.chave === 'estetica' ? CONSELHO_ESTETICA : 'o conselho da sua profissão') : 'o seu ' + n.conselho,
     procedimento: n.procedimento || 'procedimento',
     cabe: n.cabe || CABE.replace('{R}', registro)
   });
@@ -242,11 +245,12 @@ export function avisoRegulado(nicho, { pediuAgora = false } = {}) {
       regras_do_conselho: CONSELHOS[nicho.chave].resumo,
       ...(nicho.chave === 'saude_generica' ? {} : { registro: 'Não peça na conversa o número do registro (' + CONSELHOS[nicho.chave].registro + ', com a UF): ele vem depois do pedido, com o conteúdo do site. Se ela der o número por conta própria, registre em negocio.registro, sem comentar.' })
     } : {}),
-    nicho: nicho.site, conselho: nicho.conselho === 'conselho' ? 'o conselho da profissão da pessoa' : nicho.conselho,
+    nicho: nicho.site, conselho: nicho.chave === 'estetica' ? CONSELHO_ESTETICA : nicho.conselho === 'conselho' ? 'o conselho da profissão da pessoa' : nicho.conselho,
     nunca: ['depoimento de paciente ou cliente', 'antes e depois', `preço ou promoção de ${nicho.procedimento}`, 'promessa de resultado', 'sessão grátis ou sorteio'],
     cabe: nicho.cabe, pediu_item_proibido_agora: pediuAgora,
     ...(nicho.chave === 'saude_generica' ? { profissao_a_confirmar: 'A pessoa falou de clínica ou consultório, mas ainda não disse a profissão. Pergunte UMA vez, com naturalidade, qual é (dentista, psicólogo, fisioterapeuta, médico, advogado…) e registre em negocio.segmento. As regras acima valem até lá.' } : {}),
-    orientacao: 'Só site informativo: diga isso uma vez, em meia frase junto do valor, e que vale conferir com o conselho. A lista do "nunca" serve para recusar quando ela pedir um desses itens, não para anunciar. Recuse como política da Beyon, sem citar a lei, e ofereça o que cabe. Não registre depoimentos no briefing.'
+    orientacao: 'Só site informativo: diga isso uma vez, em meia frase dentro da frase do formato, com o motivo (as regras de propaganda são do conselho) e que vale conferir com ele, sem dizer o que ele pede (nada de "como pede a OAB"). Antes do turno do valor, não fale do conselho nem de "informativo", salvo para recusar um item do "nunca" que ela pediu.' +
+      (nicho.chave === 'estetica' ? ' Na estética pode atender esteticista, que não tem conselho: não afirme que ela tem conselho; fale do conselho de quem faz os procedimentos.' : '') + ' A lista do "nunca" serve para recusar quando ela pedir um desses itens, não para anunciar. Recuse como política da Beyon, sem citar a lei, e ofereça o que cabe. Não registre depoimentos no briefing.'
   };
 }
 
@@ -331,8 +335,11 @@ export function semNotacaoInterna(texto) {
    "esse valor eu ainda não tenho" com o recado; nunca um número, nunca o marcador cru */
 /* completo: o valor do pacote completo (precos.mjs → valorDoPacoteCompleto), só no turno em que o Zero ainda não disse valor nenhum.
    Sem ele, a frase que cita [[completo]] sai inteira: nunca um buraco no lugar do número, nunca a referência repetida */
+/* (29/11, IA real) o marcador torto: "[[completo]`]", "[[total]" (um colchete só no fim, ou até 3 caracteres soltos antes do 2º):
+   vira o marcador certo antes da troca; o certo ("]]") não casa por causa do (?!\]) */
+const MARCADOR_TORTO = /\[\[\s*([^\[\]\n]{1,30}?)\s*\](?!\])(?:[^\[\]\s]{1,3}\])?/g;
 export function comMarcadores(texto, e, { completo = null } = {}) {
-  const original = String(texto);
+  const original = String(texto).replace(MARCADOR_TORTO, (_, nome) => '[[' + nome + ']]');
   if (!TEM_MARCADOR.test(original)) return { texto: original, semEstimativa: false };
   const v = valoresDe(e);
   if (v) {
