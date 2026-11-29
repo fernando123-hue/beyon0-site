@@ -14,8 +14,11 @@ mensagem por esse número.
 
 1. **Este: a porta de entrada.** `/api/whatsapp` recebe o aviso da Kapso, confere quem mandou, descarta repetido e responde 200
    rápido. Ainda não responde ninguém: só entende a mensagem e entrega a um `processar` que hoje só anota (sem conteúdo).
-2. O Zero responde pelo canal (valor por extenso, link do `/orcamento` com o caso começado, aviso de IA na 1ª resposta).
-3. Passagem para humano + tabela da conversa (migration) + prazo de guarda + descarte de repetido que sobrevive entre instâncias.
+2. O Zero responde pelo canal (valor por extenso, link do `/orcamento` com o caso começado, aviso de IA na 1ª resposta), JUNTO
+   com a tabela da conversa (migration: o Zero guarda a conversa na sessão do visitante, então o número precisa de uma sessão
+   ligada a ele), o descarte de repetido DURÁVEL por `message.id` (chave única no banco) e a mensagem guardada ANTES de
+   responder (o processar roda depois do 200: se falhar, a Kapso não tenta de novo). O PR 2 não liga sem isso (revisões do PR 1).
+3. Passagem para humano + prazo de guarda.
 
 O dono vê uma conversa de teste no número sandbox da Kapso e dá o "sim" antes de ligar em produção.
 
@@ -31,35 +34,47 @@ O dono vê uma conversa de teste no número sandbox da Kapso e dá o "sim" antes
 
 ## O que este PR faz (ordem das defesas)
 
-1. **Desligado:** sem `WHATSAPP_LIGADO=ligado` a rota responde 404 (igual a rota que não existe: não anuncia nada). Ligado sem
-   `KAPSO_WEBHOOK_SEGREDO` (32+ caracteres): 503 e log "desligado: sem segredo".
-2. Só `POST`. Corpo até 64 KB (o roteador do Worker já corta; a rota confere de novo).
+1. **Desligado:** sem `WHATSAPP_LIGADO=ligado` a rota responde 404 em GET, POST e OPTIONS (igual a rota que não existe:
+   sem 405 nem `allow`; revisão de segurança). Ligado sem `KAPSO_WEBHOOK_SEGREDO` (32+ caracteres): 404 também e um aviso
+   "desligado: sem segredo" no log, uma vez por instância (sem encher o log a cada chamada).
+2. Ligada, só `POST` (GET e OPTIONS = 405). Corpo até 64 KB (o roteador do Worker já corta; a rota confere de novo).
 3. **Assinatura antes de tudo:** `X-Webhook-Signature` com 64 caracteres hex e igual, em tempo constante, ao HMAC do corpo cru.
    Errada ou ausente: 401, só log (nada é lido do corpo antes disso).
-4. Freio por IP (rajada), depois da assinatura não: antes dela, para quem não tem o segredo não gastar HMAC sem fim.
+4. O freio por IP (600 por minuto, com linha no log quando dispara) roda ANTES da assinatura, para quem não tem o segredo não
+   gastar HMAC sem fim. A Kapso manda de poucos IPs: o teto é alto porque 429 conta para a pausa automática dela.
 5. Evento: só `whatsapp.message.received` é tratado. Outro evento assinado: 200 `{ok:true, ignorado:'evento'}` (para a Kapso não
    reenviar). Lote (`X-Webhook-Batch: true` ou `batch: true`): 200 ignorado e log alto "lote recusado: desligue o buffer"
    (o buffer fica desligado no painel; tratar lote fica para quando for preciso).
 6. Corpo: JSON válido e a mensagem no formato (ids com tamanho e caracteres conferidos; texto até 4.096 caracteres; tipo
    `text` ou outro tipo, que é aceito mas marcado `sem_texto`). Fora do formato: 200 ignorado (assinado = é a Kapso; erro de
-   formato não melhora com nova tentativa) e log com o motivo.
-7. **Repetido:** pela `X-Idempotency-Key` (até 200 caracteres); sem ela, pelo `message.id`. Memória da instância (até 5.000
-   chaves, 15 min). Repetido: 200 `{ok:true, repetido:true}`. O descarte que vale entre instâncias vem no PR 3, com a tabela.
+   formato não melhora com nova tentativa) e log com o motivo. Tolerâncias (revisão técnica, para um formato inesperado da
+   Kapso não descartar mensagem verdadeira calado): `from` com "+" (sai), `phone_number_id` com a régua dos ids (UUID vale),
+   `is_new_conversation` no topo ou dentro de `conversation`. Conferir com um aviso real do sandbox antes de ligar.
+   **Idade:** `message.timestamp` (segundos, dentro do corpo assinado) mais velho que 15 min ou mais de 5 min no futuro = 200
+   ignorado ("mensagem velha"). A Kapso não assina horário; sem isso, uma entrega capturada valeria para sempre. Sem o campo, a
+   idade não é conferida (a doc não garante o campo).
+7. **Repetido:** pelo `message.id`, que está no corpo ASSINADO (as duas revisões: a `X-Idempotency-Key` não é assinada, e
+   quem capturasse uma entrega a reenviaria com outra chave). Memória da instância (até 5.000 chaves, 15 min, o mesmo prazo da
+   idade). Repetido: 200 `{ok:true, repetido:true}`. O descarte que vale entre instâncias vem no PR 2, com a tabela. Os
+   cabeçalhos `X-Webhook-Event` e `X-Webhook-Batch` também não são assinados: o pior que trocá-los faz é a mensagem ser
+   ignorada; o evento vai ao log só se casar com `[a-z._]{1,60}` (senão, "outro").
 8. **200 rápido:** o `processar(mensagem)` roda em `ctx.waitUntil` (no servidor local e nos testes, aguardado). Erro dentro dele
    não muda a resposta: só log, sem conteúdo.
 
 ## O que o log pode ter
 
-Evento, motivo, tamanho do texto, tipo da mensagem e os 8 primeiros caracteres do SHA-256 do número (para cruzar sem guardar o
-número). NUNCA o número, o texto, o nome nem o corpo.
+Evento, motivo, tamanho do texto, tipo da mensagem e os 12 primeiros caracteres do HMAC do número com o segredo do servidor
+(para cruzar linhas sem guardar o número; o SHA-256 sem chave de um telefone se desfaz por força bruta, revisão de segurança). NUNCA o número, o texto, o nome nem o corpo.
 
 ## Fora deste PR
 
-Responder (PR 2), banco e prazo de guarda (PR 3), mídia, lote, templates fora das 24 h.
+Responder e banco (PR 2), passagem para humano e prazo de guarda (PR 3), mídia, lote, templates fora das 24 h. Antes de ligar:
+conferir que a regra de limite da zona na Cloudflare cobre `/api/whatsapp` (o freio da rota é por instância).
 
 ## Pronto quando
 
-Testes (vistos vermelhos antes) provam: desligado = 404; sem segredo = 503; assinatura errada, ausente, em maiúsculas trocada ou
+Testes (vistos vermelhos antes) provam: desligado = 404 em todo método; sem segredo = 404 com aviso no log; assinatura errada, ausente, em maiúsculas trocada ou
 de outro corpo = 401 sem chamar `processar`; assinatura certa + mensagem de texto = 200 e `processar` recebe
 `{id, de, texto, tipo, numeroId, conversaId}`; evento de status = 200 ignorado; lote = 200 ignorado; repetido = 200 sem segundo
-`processar`; erro no `processar` = 200 mesmo assim; log sem número e sem texto; e a rota pelo roteador do Worker (o `ctx` chega).
+`processar` (mesmo com outra `X-Idempotency-Key`); mensagem velha = 200 ignorado; erro no `processar` = 200 mesmo assim; log
+sem número e sem texto; e a rota pelo roteador do Worker (o `ctx` chega).

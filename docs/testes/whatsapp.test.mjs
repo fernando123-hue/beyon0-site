@@ -3,9 +3,9 @@
    Especificação: docs/specs/2026-11-29-whatsapp-webhook.md. npm run testar */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHmac, createHash } from 'node:crypto';
 import { receber, LIMITE_BYTES } from '../../api/whatsapp.mjs';
-import { assinaturaValida, lerMensagem, criarRepetidos } from '../../api/_whatsapp/entrada.mjs';
+import { assinaturaValida, lerMensagem, criarRepetidos, IDADE_MAX_MS } from '../../api/_whatsapp/entrada.mjs';
 import { criarRoteador, ROTAS } from '../../cloudflare/rotas.mjs';
 
 const SEGREDO = 's'.repeat(40);
@@ -13,7 +13,7 @@ const ENV = { WHATSAPP_LIGADO: 'ligado', KAPSO_WEBHOOK_SEGREDO: SEGREDO };
 const NUMERO = '16315551181';
 const TEXTO = 'Oi, quanto custa um site para a minha clínica?';
 const corpoDe = (extra = {}) => ({
-  message: { id: 'wamid.HBgLMTYzMTU1NTExODEVAgASGBQzQTk', from: NUMERO, type: 'text', text: { body: TEXTO }, timestamp: '1764450000' },
+  message: { id: 'wamid.HBgLMTYzMTU1NTExODEVAgASGBQzQTk', from: NUMERO, type: 'text', text: { body: TEXTO }, timestamp: String(Math.floor(Date.now() / 1000)) },
   conversation: { id: 'conv_123', phone_number: '+' + NUMERO, phone_number_id: '123456789012345' },
   is_new_conversation: true, phone_number_id: '123456789012345', ...extra
 });
@@ -46,15 +46,15 @@ test('desligado (sem WHATSAPP_LIGADO=ligado): 404 igual a rota que não existe, 
     assert.equal(c.vistas.length, 0);
   }
 });
-test('ligado sem segredo ou com segredo curto: 503 e log "sem segredo", nada roda', async () => {
+test('ligado sem segredo ou com segredo curto: 404 (não anuncia) e log "sem segredo", nada roda', async () => {
   for (const s of [undefined, '', 'curto'.repeat(6)]) {
     const c = await chamar(pedido(), { WHATSAPP_LIGADO: 'ligado', KAPSO_WEBHOOK_SEGREDO: s });
-    assert.equal(c.resp.status, 503);
+    assert.equal(c.resp.status, 404);
     assert.equal(c.vistas.length, 0);
     assert.ok(c.linhas.some(l => /sem segredo/.test(l)), c.linhas.join('\n'));
   }
 });
-test('só POST: GET é 405', async () => {
+test('ligada, só POST: GET é 405', async () => {
   const c = await chamar(pedido({ metodo: 'GET' }));
   assert.equal(c.resp.status, 405);
 });
@@ -182,18 +182,18 @@ test('corpo grande demais: 413 sem chamar o processar', async () => {
 });
 
 /* ---- repetido ---- */
-test('mesma X-Idempotency-Key (nova tentativa da Kapso): 200 repetido, o processar roda uma vez só', async () => {
+test('mesma mensagem de novo, MESMO com outra X-Idempotency-Key (o cabeçalho não é assinado): 200 repetido, o processar roda uma vez só', async () => {
   const repetidos = criarRepetidos();
   const p = comProcessar();
   const deps = { processar: p.processar, log: () => {}, repetidos };
-  const a = await receber(pedido({ idem: 'mesma' }), ENV, undefined, deps);
-  const b = await receber(pedido({ idem: 'mesma' }), ENV, undefined, deps);
+  const a = await receber(pedido({ idem: 'primeira' }), ENV, undefined, deps);
+  const b = await receber(pedido({ idem: 'trocada-por-quem-capturou' }), ENV, undefined, deps);
   assert.equal(a.status, 200);
   assert.equal(b.status, 200);
   assert.deepEqual(await b.json(), { ok: true, repetido: true });
   assert.equal(p.vistas.length, 1);
 });
-test('sem X-Idempotency-Key: o repetido vem pelo id da mensagem', async () => {
+test('sem X-Idempotency-Key: o repetido vem do mesmo jeito (pelo id da mensagem)', async () => {
   const repetidos = criarRepetidos();
   const p = comProcessar();
   const deps = { processar: p.processar, log: () => {}, repetidos };
@@ -222,13 +222,15 @@ test('criarRepetidos: esquece depois do prazo e tem teto de memória', () => {
 test('log: nunca o número, o texto nem o corpo; só o resumo (evento, tamanho, tipo, 8 caracteres do hash do número)', async () => {
   const todas = [];
   for (const req of [pedido(), pedido({ assinatura: '0'.repeat(64) }), pedido({ evento: 'whatsapp.message.read' }), pedido({ cabecalhos: { 'x-webhook-batch': 'true' } })]) {
-    const c = await chamar(req, ENV, { processar: async () => {} });
+    const c = await chamar(req, ENV, { processar: undefined });   /* o processar de verdade (anota): é ele que escreve o resumo */
     todas.push(...c.linhas);
   }
   const tudo = todas.join('\n');
   assert.ok(!tudo.includes(NUMERO), 'número no log');
   assert.ok(!tudo.includes(TEXTO), 'texto no log');
   assert.ok(!tudo.includes('wamid.'), 'id da mensagem no log');
+  assert.ok(!tudo.includes(createHash('sha256').update(NUMERO).digest('hex').slice(0, 8)), 'hash sem chave do número (desfaz por força bruta)');
+  assert.ok(todas.some(l => /"numero":"[0-9a-f]{12}"/.test(l)), 'o resumo do número com chave aparece para cruzar linhas');
 });
 
 /* ---- pelo roteador do Worker ---- */
@@ -243,4 +245,57 @@ test('a rota existe no Worker, recebe o ctx (waitUntil) e o corpo chega cru até
   assert.equal(r.headers.get('strict-transport-security'), 'max-age=31536000');
   const desligado = await rotear(pedido(), {}, ctxFalso());
   assert.equal(desligado.status, 404);
+});
+
+/* ---- achados das revisões (29/11) ---- */
+test('mensagem velha (horário da própria mensagem, no corpo assinado) ou do futuro: 200 ignorado; sem horário: aceita', async () => {
+  const agora = Date.now();
+  const comTs = ms => { const c = corpoDe(); c.message.timestamp = String(Math.floor(ms / 1000)); return c; };
+  const velha = await chamar(pedido({ corpo: comTs(agora - IDADE_MAX_MS - 60e3) }));
+  const futuro = await chamar(pedido({ corpo: comTs(agora + 10 * 60e3) }));
+  for (const [nome, c] of [['velha', velha], ['futuro', futuro]]) {
+    assert.equal(c.resp.status, 200, nome);
+    assert.deepEqual(c.corpo, { ok: true, ignorado: 'formato' }, nome);
+    assert.equal(c.vistas.length, 0, nome);
+  }
+  assert.ok(velha.linhas.some(l => /mensagem velha/.test(l)));
+  const semTs = corpoDe(); delete semTs.message.timestamp;
+  assert.equal((await chamar(pedido({ corpo: semTs }))).vistas.length, 1, 'sem horário a idade não é conferida');
+  const recente = await chamar(pedido({ corpo: comTs(agora - 60e3) }));
+  assert.equal(recente.vistas.length, 1, '1 min atrás vale (as novas tentativas vêm em até ~50 s)');
+});
+test('formatos tolerados (revisão técnica): número com "+", phone_number_id em UUID, is_new_conversation dentro da conversa', async () => {
+  const c = corpoDe();
+  c.message.from = '+' + NUMERO;
+  c.phone_number_id = '0b6a1f9e-5c2d-4e8f-9a7b-3c1d2e4f5a6b';
+  delete c.is_new_conversation; c.conversation.is_new_conversation = true;
+  const r = await chamar(pedido({ corpo: c }));
+  assert.equal(r.vistas.length, 1);
+  assert.equal(r.vistas[0].de, NUMERO, 'o "+" sai');
+  assert.equal(r.vistas[0].numeroId, '0b6a1f9e-5c2d-4e8f-9a7b-3c1d2e4f5a6b');
+  assert.equal(r.vistas[0].nova, true);
+});
+test('Content-Length mentindo para mais: 413 antes de ler o corpo', async () => {
+  let leu = false;
+  const falso = { method: 'POST', url: 'https://beyonzero.com.br/api/whatsapp', headers: new Headers({ 'content-length': '999999', 'x-forwarded-for': '203.0.113.250' }), arrayBuffer: async () => { leu = true; return new ArrayBuffer(0); } };
+  const r = await receber(falso, ENV, undefined, { processar: async () => {}, log: () => {}, repetidos: criarRepetidos() });
+  assert.equal(r.status, 413);
+  assert.equal(leu, false);
+});
+test('cabeçalho de evento estranho (não assinado) vai ao log só como "outro"', async () => {
+  const c = await chamar(pedido({ evento: 'x<script>' + 'a'.repeat(80) }));
+  assert.deepEqual(c.corpo, { ok: true, ignorado: 'evento' });
+  assert.ok(c.linhas.some(l => l.includes('"evento":"outro"')), c.linhas.join('\n'));
+  assert.ok(!c.linhas.some(l => l.includes('script')));
+});
+test('desligada, pelo roteador do Worker: GET, POST e OPTIONS dão 404 igual a rota que não existe (sem allow)', async () => {
+  const rotear = criarRoteador(ROTAS);
+  for (const method of ['GET', 'POST', 'OPTIONS']) {
+    const r = await rotear(new Request('https://beyonzero.com.br/api/whatsapp', { method, body: method === 'POST' ? '{}' : undefined }), {}, ctxFalso());
+    const inexistente = await rotear(new Request('https://beyonzero.com.br/api/naoexiste', { method, body: method === 'POST' ? '{}' : undefined }), {}, ctxFalso());
+    assert.equal(r.status, 404, method);
+    assert.equal(r.status, inexistente.status, method);
+    assert.equal(r.headers.get('allow'), null, method);
+    assert.deepEqual(await r.json(), await inexistente.json(), method);
+  }
 });

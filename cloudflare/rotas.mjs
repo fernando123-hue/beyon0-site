@@ -35,8 +35,9 @@ export const ROTAS = Object.freeze({
   painel:     { limite: BYTES_POR_UNIDADE * painel.CORPO_MAX, GET: painel.ler, POST: painel.mudar },
   /* o atendente do site do CLIENTE: OPTIONS só aqui (preflight do navegador); a própria rota confere a origem contra os domínios do cliente */
   atendente:  { limite: BYTES_POR_UNIDADE * atendente.LIMITE_BYTES, GET: atendente.GET, POST: atendente.POST, OPTIONS: atendente.OPTIONS },
-  /* o webhook da Kapso (WhatsApp da Beyon): desligado por padrão (WHATSAPP_LIGADO); ctx para responder 200 rápido e trabalhar no waitUntil */
-  whatsapp:   { limite: BYTES_POR_UNIDADE * whatsapp.LIMITE_BYTES, ctx: true, POST: (r, e, c) => whatsapp.receber(r, e, c) }
+  /* o webhook da Kapso (WhatsApp da Beyon): desligado por padrão (WHATSAPP_LIGADO); ctx para responder 200 rápido e trabalhar no waitUntil.
+     GET e OPTIONS vão à mesma função (revisão de segurança): desligada, todo método dá 404, igual a rota que não existe (sem 405 com allow) */
+  whatsapp:   { limite: BYTES_POR_UNIDADE * whatsapp.LIMITE_BYTES, ctx: true, GET: (r, e, c) => whatsapp.receber(r, e, c), POST: (r, e, c) => whatsapp.receber(r, e, c), OPTIONS: (r, e, c) => whatsapp.receber(r, e, c) }
 });
 const METODOS = ['GET', 'POST', 'OPTIONS'];
 /* o HSTS igual ao das páginas (_headers): o _headers não vale para a resposta do Worker */
