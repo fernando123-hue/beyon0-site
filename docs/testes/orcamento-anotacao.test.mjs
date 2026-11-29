@@ -502,3 +502,23 @@ test('reacaoDoEnvio (revisões): só a cota da conversa; voo esquecido na mensag
   assert.equal(b.api.reacaoDoEnvio(TEXTO), null, 'o aviso não está à vista: nenhuma chamada');
   assert.equal(b.chamadas.length, 0);
 });
+
+/* (reconferência técnica do Enter rápido) o envio de verdade: a pausa solta a reação, o Enter dispara bz:pensando (mensagem nova) e SÓ DEPOIS o
+   orcamento.js pede a reação do envio: tem de ser a que já está no ar, sem chamada nem cota a mais; usada, ela é consumida */
+test('reacaoDoEnvio depois do bz:pensando do envio: reaproveita a reação em voo (sem 2ª chamada) e a consome', async () => {
+  const a = ambiente();
+  a.w.BZOrcReacao = { precisaDoServidor: () => true };
+  a.abrir();
+  a.digitar(TEXTO); a.w.avancar(700);
+  assert.equal(a.chamadas.length, 1);
+  a.pensar(true);   /* o Enter: ocupado(true) → bz:pensando → mensagem nova */
+  const p = a.api.reacaoDoEnvio(TEXTO);
+  assert.ok(p, 'a reação em voo da frase enviada');
+  assert.equal(a.chamadas.length, 1, 'nenhuma 2ª chamada');
+  assert.equal(a.api._estado.porConversa, 1, 'nenhuma cota a mais');
+  a.chamadas[0].resolver({ reacao: { anotacao: 'x', ajuste: { acao: 'entra', peca: 'galeria' } } });
+  assert.deepEqual(await p, { acao: 'entra', peca: 'galeria' });
+  a.pensar(false);
+  a.api.reacaoDoEnvio(TEXTO);
+  assert.equal(a.chamadas.length, 2, 'consumida: a mesma frase de novo pede outra');
+});

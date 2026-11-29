@@ -161,7 +161,6 @@
 
     function novaMensagem() {
       st.mensagem++;
-      st.voo = null;   /* (revisões do Enter rápido) a reação da frase de antes não serve à mensagem nova */
       st.porMensagem = 0;
       st.ultimo = '';
       st.anotacao = '';
@@ -207,7 +206,7 @@
         /* (Fase 3, PR 3a) o esboço do mapa (js/orcamento-reacao.js) não soube: a mesma chamada pede a peça; nenhuma chamada a mais */
         var Esb = win.BZOrcReacao, mapa = !!(Esb && typeof Esb.precisaDoServidor === 'function' && Esb.precisaDoServidor(t) === true);
         var p = Promise.resolve(Api.reagir(t.slice(-FINAL), seq, mapa));
-        if (mapa) st.voo = { texto: t, promessa: p };   /* (Enter rápido, 29/11) o envio desta frase pode esperar por ela */
+        if (mapa) st.voo = { texto: t, promessa: p, mensagem: mensagem };   /* (Enter rápido, 29/11) o envio desta frase pode esperar por ela */
         p.then(function (r) { receber(r, seq, mensagem, mapa ? t : ''); }, function () { /* sem reação: a tela segue a de hoje */ });
       } catch (e) { falhar(e); }
     }
@@ -334,7 +333,10 @@
         var t = String(texto || '').trim();
         /* (revisão de segurança) desligada ou o aviso fora da vista: nada, nem a reação que já estava no ar */
         if (!t || st.falhou || !st.caixa || st.caixa.hidden || desligada() || st.modo === 'desligada') return null;
-        if (st.voo && st.voo.texto === t) return st.voo.promessa.then(ajusteDe, function () { return null; });
+        /* (reconferência técnica) o bz:pensando do envio já abriu a mensagem nova: vale a reação desta frase nascida na mensagem enviada (a
+           anterior) ou na atual; usada, sai (a mesma frase de novo, noutra mensagem, pede outra) */
+        var voo = st.voo;
+        if (voo && voo.texto === t && voo.mensagem >= st.mensagem - 1) { st.voo = null; return voo.promessa.then(ajusteDe, function () { return null; }); }
         var Api = win.BZOrcamento, Esb = win.BZOrcReacao;
         if (!Api || typeof Api.reagir !== 'function') return null;
         if (typeof Api.temSessao === 'function' && !Api.temSessao()) return null;
@@ -343,7 +345,7 @@
         if (t.length < MINIMO || st.porConversa >= POR_CONVERSA) return null;
         st.porConversa++;
         var p = Promise.resolve(Api.reagir(t.slice(-FINAL), ++st.seq, true));
-        st.voo = { texto: t, promessa: p };
+        st.voo = null;
         return p.then(ajusteDe, function () { return null; });
       } catch (e) { falhar(e); return null; }
     }
