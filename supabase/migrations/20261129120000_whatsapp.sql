@@ -14,7 +14,8 @@
 --   transação (rodada 2: count + insert sem trava deixava a concorrência furar o teto).
 -- • Estados (rodada 2): recebida → tratando (TOMADA por quem tem a vez, com a posse, antes de perguntar ao Zero: ninguém
 --   mais a lê nem desiste dela) → respondida/falhou. Quem não pegou a vez desiste só das que ainda estão `recebida`.
---   O estado final só sai de recebida/tratando (uma respondida nunca volta a falhou).
+--   O estado final só sai de recebida/tratando (uma respondida nunca volta a falhou). Rodada 3: devolver a vez fecha as
+--   próprias tomadas sem marca (falhou "sem marca"); a próxima vez devolve à fila a tomada de quem foi cortado no meio.
 -- Roda uma vez, numa transação, pelo SQL Editor (só cria objetos novos; rodar de novo falha no 1º create, sem efeito).
 -- ==========================================================================
 
@@ -41,7 +42,8 @@ create table privado.whatsapp_recebidas (
   recebida_em  timestamptz not null default now(),
   estado       text not null default 'recebida' check (estado in ('recebida', 'tratando', 'respondida', 'falhou', 'ignorada')),
   motivo       text check (motivo is null or motivo ~ '^[a-z0-9 _-]{1,40}$'),
-  conta_canal  boolean not null default true
+  conta_canal  boolean not null default true,
+  posse        uuid   -- de quem a tomou (estado tratando)
 );
 create index whatsapp_recebidas_quando on privado.whatsapp_recebidas (recebida_em);
 create index whatsapp_recebidas_fila on privado.whatsapp_recebidas (numero, recebida_em) where estado = 'recebida';
@@ -118,6 +120,9 @@ begin
    where numero = v_numero and (ocupado_ate is null or ocupado_ate < now())
    returning * into c;
   if not found then return jsonb_build_object('vez', false); end if;
+  -- a vez anterior acabou (devolvida ou vencida: a vez dura mais que o corte de 30 s). Tomada que ainda está `tratando` é
+  -- de quem foi cortado no meio: volta para a fila (rodada 3); quem devolve fecha as próprias antes (devolver_vez)
+  update privado.whatsapp_recebidas set estado = 'recebida', posse = null where numero = v_numero and estado = 'tratando';
   return jsonb_build_object('vez', true, 'posse', v_posse, 'visitante_id', c.visitante_id, 'conversa_id', c.conversa_id, 'refresh', c.refresh);
 end $$;
 
@@ -168,7 +173,7 @@ begin
     return jsonb_build_object('ok', false, 'ids', '[]'::jsonb);
   end if;
   with t as (
-    update privado.whatsapp_recebidas set estado = 'tratando'
+    update privado.whatsapp_recebidas set estado = 'tratando', posse = v_posse
      where numero = v_numero and estado = 'recebida' and message_id = any (v_ids)
      returning message_id
   ) select coalesce(jsonb_agg(message_id order by message_id), '[]'::jsonb) into v_tomadas from t;
@@ -198,6 +203,12 @@ begin
     ocupado_ate  = null, posse = null, ultima_em = now()
    where numero = v_numero and posse = v_posse;
   get diagnostics v_n = row_count;
+  -- as tomadas desta vez que ficaram sem marca final (a marca falhou no banco): não sabemos se a resposta saiu, então não
+  -- voltam à fila (resposta dobrada); fecham como falhou "sem marca" e o texto sai
+  if v_n = 1 then
+    update privado.whatsapp_recebidas set estado = 'falhou', motivo = 'sem marca', texto = null, posse = null
+     where numero = v_numero and estado = 'tratando' and posse = v_posse;
+  end if;
   return jsonb_build_object('ok', v_n = 1);
 end $$;
 

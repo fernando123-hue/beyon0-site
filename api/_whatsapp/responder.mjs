@@ -24,6 +24,7 @@ export const TETO_CANAL_PADRAO = 100;   /* respostas em 24 h: ~US$ 0,05 por turn
 export const TETO_NUMERO = 30;
 export const ORCAMENTO_MS = 25e3;
 const PASSO_VEZ_MS = 1500;
+const FOLGA_SESSAO_MS = 3000;     /* sessão que estourou: espera isto para gravar o refresh novo (cabe antes do corte de 30 s) */
 const VEZ_SEGUNDOS = 45;           /* maior que os 30 s do waitUntil: quem foi cortado no meio solta sozinho */
 const RODADA_MINIMA_MS = 12e3;     /* só começa um turno do Zero com isto de orçamento */
 const ENVIO_MS = 5e3;              /* o que fica guardado para a Kapso depois do Zero */
@@ -51,7 +52,7 @@ const comPrazo = (promessa, ms) => new Promise((ok, falha) => {
 const motivoDe = e => (e instanceof ErroKapso ? e.motivo : e && e.tempo ? 'zero tempo' : e && e.codigo ? 'banco' : 'erro');
 
 export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segredo, log, tetoCanal = TETO_CANAL_PADRAO, tetoNumero = TETO_NUMERO,
-  esperar = esperarPadrao, agora = () => Date.now(), orcamentoMs = ORCAMENTO_MS, rodadaMinimaMs = RODADA_MINIMA_MS, envioMs = ENVIO_MS, passoVezMs = PASSO_VEZ_MS }) {
+  esperar = esperarPadrao, agora = () => Date.now(), orcamentoMs = ORCAMENTO_MS, rodadaMinimaMs = RODADA_MINIMA_MS, envioMs = ENVIO_MS, passoVezMs = PASSO_VEZ_MS, folgaSessaoMs = FOLGA_SESSAO_MS }) {
   const seguro = (rotulo, p) => p.catch(e => { log(rotulo + ' falhou', { motivo: motivoDe(e) }); return null; });
   const marcar = (ids, estado, motivo, extra = {}) => (ids.length ? seguro('marcar', banco('whatsapp_marcar', { ids, estado, ...(motivo ? { motivo } : {}), ...extra })) : null);
   /* desistir: só das que ainda estão pendentes (a tomada segue com quem tem a vez); devolve quantas largou */
@@ -136,18 +137,24 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
   }
 
   /* com a vez: abre a sessão (dentro do orçamento) e faz até RODADAS_MAX turnos. Nunca lança */
-  async function rodadas(m, vez, prazo) {
+  async function rodadas(m, proprios, vez, prazo) {
     const ip = ipDoNumero(m.de, segredo);
     const s = {};
-    let limpar = false, respondeu = false, tentou = false, pendentes = [];
+    let limpar = false, respondeu = false, tentou = false, sobrou = false, pendentes = [];
     try {
       const p0 = await banco('whatsapp_pendentes', { numero: m.de, posse: vez.posse });
       pendentes = ((p0 && p0.itens) || []).map(x => x.message_id);
       if (!escolher((p0 && p0.itens) || []).length) return { respondeu, tentou, s, limpar };   /* outra vez já respondeu tudo */
       tentou = true;
       let aberta = false;
-      try { aberta = await comPrazo(abrirSessao(vez, criarVisitantes(ip), s), prazo - agora() - envioMs); }
-      catch (e) { log('sessão falhou', { motivo: motivoDe(e) }); }
+      const abrindo = abrirSessao(vez, criarVisitantes(ip), s);
+      try { aberta = await comPrazo(abrindo, prazo - agora() - envioMs); }
+      catch (e) {
+        log('sessão falhou', { motivo: motivoDe(e) });
+        /* estourou o prazo mas segue rodando: espera uma folga curta para gravar o que ela trouxer (o refresh gira a cada
+           uso: o novo perdido = conversa nova na próxima mensagem; revisão técnica, rodada 3) */
+        if (e && e.tempo) await comPrazo(abrindo, folgaSessaoMs).catch(() => {});
+      }
       if (!aberta) {
         if (!s.token) log('sem sessão');
         await desistir(pendentes, 'sem sessao');   /* a frase fixa pede para mandar de novo: a velha não vai junto da nova */
@@ -159,12 +166,14 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
         if (r.limpar) limpar = true;
         if (r.parar) break;
       }
+      /* o que é desta entrega e não coube (tempo, rodadas): frase fixa, não fica mudo até a recolha (rodada 3) */
+      if (respondeu && (await desistir(proprios, 'sem tempo'))) sobrou = true;
     } catch (e) {
       tentou = true;
       log('responder falhou', { motivo: motivoDe(e) });
       if (!respondeu) await desistir(pendentes, 'erro');
     }
-    return { respondeu, tentou, s, limpar };
+    return { respondeu, tentou, s, limpar, sobrou };
   }
 
   /* guarda uma mensagem; devolve a mensagem se ela segue para o Zero (com texto, nova e dentro dos tetos) */
@@ -205,13 +214,13 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
         continue;
       }
       let resultado = { respondeu: false, tentou: true, s: {}, limpar: false };
-      try { resultado = await rodadas(m, vez, prazo); }
+      try { resultado = await rodadas(m, ids, vez, prazo); }
       finally {
         const { s, limpar } = resultado;
         const sessao = limpar ? { limpar: true } : s.visitante_id && s.refresh ? { visitante_id: s.visitante_id, refresh: s.refresh, ...(s.conversa_id ? { conversa_id: s.conversa_id } : {}) } : {};
         await seguro('devolver a vez', banco('whatsapp_devolver_vez', { numero: m.de, posse: vez.posse, ...sessao }));
       }
-      if (resultado.tentou && !resultado.respondeu) await avisarProblema(m);   /* a pessoa nunca fica sem resposta (revisão técnica, M3) */
+      if ((resultado.tentou && !resultado.respondeu) || resultado.sobrou) await avisarProblema(m);   /* a pessoa nunca fica sem resposta (revisão técnica, M3) */
     }
   };
 }

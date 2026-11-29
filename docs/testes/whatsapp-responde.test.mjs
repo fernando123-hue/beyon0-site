@@ -163,9 +163,31 @@ test('quem desiste entre a leitura das pendentes e o tomar: a desistida (que já
 test('marcar falha no banco: as mensagens já respondidas NÃO voltam ao Zero na rodada seguinte (sem resposta dobrada)', async () => {
   const banco = async (nome, p) => { if (nome === 'whatsapp_marcar') throw Object.assign(new Error('x'), { codigo: 'XX000' }); return rpc(nome, p); };
   const { ctx, responder } = cenario({ banco });
-  await responder(mensagem(numero()));
+  const m = mensagem(numero());
+  await responder(m);
   assert.equal(ctx.chamadas.length, 1);
   assert.equal(ctx.enviados.length, 1);
+  assert.deepEqual(await estadoDe(m.id), { estado: 'falhou', motivo: 'sem marca', texto: null }, 'devolver a vez fecha a tomada sem marca: a próxima vez não a responde de novo');
+});
+test('a sessão que termina DEPOIS do tempo limite (Auth lento) ainda é gravada: o refresh novo não se perde (revisão técnica, rodada 3)', { timeout: 5000 }, async () => {
+  const n = numero();
+  await cenario().responder(mensagem(n));
+  const lento = r => new Promise(ok => setTimeout(() => ok({ token: 'tok-l', refresh: r + '+lento' }), 400));
+  const { ctx, responder } = cenario({ renovar: lento, opcoes: { orcamentoMs: 300, rodadaMinimaMs: 100, envioMs: 50, folgaSessaoMs: 1000 } });
+  await responder(mensagem(n));
+  assert.deepEqual(textos(ctx), [DEU_PROBLEMA]);
+  assert.equal((await contato(n)).refresh, 'ref-c1+lento');
+});
+test('o que não coube no tempo (rajada longa): a sobra da própria entrega ganha a frase fixa, não fica muda (revisão técnica, rodada 3)', async () => {
+  let t = 0;
+  const zero = async req => { const c = JSON.parse(await req.text()); t += 20000; return responde('ok ' + c.texto.length); };
+  const { ctx, responder } = cenario({ zero, opcoes: { agora: () => t } });
+  const n = numero();
+  const a = mensagem(n, { texto: 'a'.repeat(1200) }), b = mensagem(n, { texto: 'b'.repeat(1200) });
+  await responder([a, b]);
+  assert.deepEqual(textos(ctx), ['ok 1200', DEU_PROBLEMA]);
+  assert.equal((await estadoDe(a.id)).estado, 'respondida');
+  assert.deepEqual(await estadoDe(b.id), { estado: 'falhou', motivo: 'sem tempo', texto: null });
 });
 test('pendentes sem texto (áudio cuja marca falhou) não escondem as novas nem travam o número', async () => {
   const { ctx, responder } = cenario();
@@ -177,7 +199,7 @@ test('pendentes sem texto (áudio cuja marca falhou) não escondem as novas nem 
 test('abrir a sessão também cabe no orçamento: Auth preso = frase fixa a tempo, falhou "sem sessao", vez devolvida', { timeout: 5000 }, async () => {
   const n = numero();
   await cenario().responder(mensagem(n));
-  const { ctx, responder } = cenario({ renovar: () => new Promise(() => {}), opcoes: { orcamentoMs: 300, rodadaMinimaMs: 100, envioMs: 50 } });
+  const { ctx, responder } = cenario({ renovar: () => new Promise(() => {}), opcoes: { orcamentoMs: 300, rodadaMinimaMs: 100, envioMs: 50, folgaSessaoMs: 100 } });
   const m = mensagem(n);
   const t0 = Date.now();
   await responder(m);

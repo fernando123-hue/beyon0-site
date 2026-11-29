@@ -133,3 +133,23 @@ Riscos aceitos e registrados nesta rodada:
 - Vários números no mesmo lote dividem o orçamento (técnica, 6): o buffer da Kapso agrupa por conversa; quem fica sem a vez
   ganha a frase fixa.
 - 409 limpa a sessão e reinicia os limites da conversa (segurança, 5): o teto de 30/24 h por número limita o efeito.
+
+## Rodada 3 das revisões (técnica; banco e segurança, 29/11): o que mudou
+
+As duas APROVARAM COM RESSALVAS (nada alto; banco sem médio). Tratado:
+
+- **Sessão que estoura o prazo segue rodando:** o `renovar` que termina depois do tempo limite trazia o refresh novo que
+  ninguém gravava (o antigo já foi consumido: conversa nova na próxima mensagem). Agora, no estouro, espera uma folga de 3 s
+  (cabe antes do corte de 30 s) e grava o que ela trouxer (técnica, 1).
+- **Tomada de quem foi cortado:** a tomada guarda a posse. Devolver a vez fecha as PRÓPRIAS tomadas que ficaram sem marca final
+  como `falhou: sem marca` (não sabemos se a resposta saiu: voltar à fila arriscaria resposta dobrada). Se a vez VENCEU (quem
+  tomou foi cortado no meio, a vez de 45 s é maior que o corte de 30 s), a próxima vez do número devolve essas tomadas à fila e
+  elas são respondidas com a próxima mensagem (técnica, 2; banco, 1).
+- **Sobra da própria entrega:** o que não coube no tempo ou nas 3 rodadas ganha a frase fixa (`falhou: sem tempo`), em vez de
+  ficar mudo até a recolha (técnica, 3).
+
+Riscos aceitos: a pessoa cuja mensagem foi tomada por uma instância cortada só recebe a resposta quando escrever de novo
+(raro: o orçamento de 25 s fica abaixo do corte); `desistir` que falha no banco deixa a velha na fila (vai junto da próxima;
+técnica, 4); a trava do `receber` não tem teste de concorrência (PGlite é um processo só; a conferência é do revisor de banco:
+`xact_lock` solta no commit, certa para o pooler em modo transação); a contagem por número soma as barradas (quem inunda
+continua barrado enquanto insiste: intencional).

@@ -114,6 +114,21 @@ test('tomar: só quem tem a vez, só as recebidas do número; a tomada sai das p
   }
   await rpc('whatsapp_devolver_vez', { numero: n, posse: v.posse });
 });
+test('tomada órfã (quem tomou foi cortado e a vez venceu): a próxima vez a devolve à fila; devolver a vez fecha as próprias tomadas sem marca (rodada 3)', async () => {
+  const n = numero(), m = id(), sem = id();
+  await rpc('whatsapp_receber', { message_id: m, numero: n, texto: 'cortada' });
+  await rpc('whatsapp_receber', { message_id: sem, numero: n, texto: 'sem marca' });
+  const a = await rpc('whatsapp_pegar_vez', { numero: n });
+  await rpc('whatsapp_tomar', { numero: n, posse: a.posse, ids: [m] });
+  await db.query("update privado.whatsapp_contatos set ocupado_ate = now() - interval '1 second' where numero = $1", [n]);
+  const b = await rpc('whatsapp_pegar_vez', { numero: n });
+  assert.deepEqual((await rpc('whatsapp_pendentes', { numero: n, posse: b.posse })).itens.map(x => x.texto).sort(), ['cortada', 'sem marca']);
+  await rpc('whatsapp_tomar', { numero: n, posse: b.posse, ids: [m, sem] });
+  await rpc('whatsapp_marcar', { ids: [m], estado: 'respondida' });
+  await rpc('whatsapp_devolver_vez', { numero: n, posse: b.posse });
+  assert.deepEqual(await um('select estado, motivo, texto from privado.whatsapp_recebidas where message_id = $1', [sem]), { estado: 'falhou', motivo: 'sem marca', texto: null });
+  assert.equal((await um('select estado from privado.whatsapp_recebidas where message_id = $1', [m])).estado, 'respondida');
+});
 test('pendentes: as sem texto não entram (20 delas não escondem a nova)', async () => {
   const n = numero();
   for (let i = 0; i < 20; i++) await rpc('whatsapp_receber', { message_id: id(), numero: n });
