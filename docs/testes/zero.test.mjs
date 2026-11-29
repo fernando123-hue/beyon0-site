@@ -1404,6 +1404,27 @@ test('hospedagem e código: o Zero diz conta no nome do cliente e código do cli
 });
 
 
+/* (29/11, avaliação com IA real, roteiro tem-cases) depois do valor dito, o Zero disse "Os valores que escrevi antes eu não devia ter
+   digitado, e o do site completo você pode desconsiderar": o histórico mostra os R$ que o sistema pôs no lugar dos marcadores, e a regra
+   manda nunca escrever preço. O ESTADO avisa que esses valores são do sistema e estão certos */
+test('ESTADO: com valor já dito, avisa que os R$ das falas anteriores são do sistema e nunca se desdiz', () => {
+  const estado = o => JSON.parse(estadoParaModelo({ briefing: {}, estimativa: null, etapa: 'estimativa', regras: REGRAS, ...o }).split('\n')[1]);
+  const com = estado({ jaDitoNaConversa: ['valor_dito'] });
+  assert.match(com.valores_nas_suas_falas, /escritos pelo sistema no lugar dos marcadores/);
+  assert.match(com.valores_nas_suas_falas, /estão certos/);
+  assert.match(com.valores_nas_suas_falas, /nunca diga que não devia tê-los escrito/i);
+  assert.equal(estado({}).valores_nas_suas_falas, undefined, 'sem valor dito, nada a mais');
+});
+
+test('avaliador: barra o Zero se desdizer do valor que o sistema mostrou', async () => {
+  const { REGRAS_GERAIS } = await import('../avaliacao/consultor.mjs');
+  const falhas = r => REGRAS_GERAIS.filter(([, ok]) => !ok(r)).map(([n]) => n);
+  for (const r of ['Os valores que escrevi antes eu não devia ter digitado.', 'O do site completo você pode desconsiderar.', 'Desconsidere o valor que passei.', 'Me enganei no valor.'])
+    assert.ok(falhas(r).includes('não se desdiz do valor'), r);
+  for (const r of ['O valor continua o mesmo.', 'Pode desconsiderar a página de equipe, se preferir.'])
+    assert.ok(!falhas(r).includes('não se desdiz do valor'), r);
+});
+
 test('ESTADO: a instrução do pacote completo vai só no turno em que vale, sem número, e o prompt fixo não muda', () => {
   const estado = o => JSON.parse(estadoParaModelo({ briefing: {}, estimativa: null, etapa: 'descoberta', regras: REGRAS, ...o }).split('\n')[1]);
   const com = estado({});

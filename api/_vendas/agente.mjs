@@ -57,6 +57,9 @@ export { ferramentas };
    acha o do seu caso razoável. A instrução vai no ESTADO, e não no prompt fixo, só no turno em que vale: o valor liberado, nenhum valor dito
    ainda, a etapa com preço aberto e a tabela ATIVA fechando o pacote. O número é do motor, pelo [[completo]] (zero.mjs → comMarcadores) */
 const INSTRUCAO_PACOTE_COMPLETO = 'Se neste turno você disser um valor, depois da frase sobre o caso dela (nunca como abertura), diga, numa frase própria e curta logo antes da do valor dela, só como referência e sem listar o que ele tem, quanto fica o site mais completo que a gente faz, escrevendo [[completo]] (este marcador vale só aqui), com palavras suas, sem fórmula repetida; nunca diga que ele não é o caso dela. É referência, não oferta: não recomende o completo por isso. Se o que ela precisa já é isso ou mais, não cite.';
+/* (29/11, IA real) o histórico mostra os R$ que o sistema pôs no lugar dos marcadores; com a regra de nunca escrever preço, o modelo chegou a
+   dizer "os valores que escrevi antes eu não devia ter digitado, pode desconsiderar". Vai no ESTADO depois do valor dito */
+const VALORES_DO_SISTEMA = 'Os valores em R$ das suas falas anteriores foram escritos pelo sistema no lugar dos marcadores: estão certos. Nunca diga que não devia tê-los escrito, nem peça para desconsiderar algum deles.';
 export function referenciaDoCompleto({ regras, jaDitoNaConversa = [], etapa, pedidoStatus, liberado = true, estimativa = null }) {
   if (!liberado || jaDitoNaConversa.includes('valor_dito') || ETAPAS_SO_DUVIDAS.includes(etapa) || !precoAberto(etapa, pedidoStatus)) return null;
   const completo = valorDoPacoteCompleto(regras);
@@ -74,7 +77,8 @@ export function estadoParaModelo({ briefing, estimativa, etapa, regras, metodos,
     /* (mapa vivo, Fase 3, PR 3b) o que a tela mostrou em esboço antes desta resposta: só dica de texto, com o título da tabela (api/_vendas/rascunho.mjs) */
     /* (revisão técnica 1) só onde o desenhar_planta existe: fora do escopo/sinal e com o preço aberto; nas outras etapas, o ESTADO de hoje */
     ...(planta && rascunho && !ETAPAS_SO_DUVIDAS.includes(etapa) && precoAberto(etapa, pedidoStatus) ? { rascunho_na_tela: dicaDoRascunho(rascunho) } : {}),
-    ...(jaDitoNaConversa.length ? { ja_dito: jaDitoNaConversa } : {}),   /* (rótulos fixos que o CÓDIGO leu em toda a conversa guardada, não só nas 12 últimas: voltam só se a pessoa perguntar) */
+    ...(jaDitoNaConversa.length ? { ja_dito: jaDitoNaConversa } : {}),
+    ...(jaDitoNaConversa.includes('valor_dito') ? { valores_nas_suas_falas: VALORES_DO_SISTEMA } : {}),   /* (rótulos fixos que o CÓDIGO leu em toda a conversa guardada, não só nas 12 últimas: voltam só se a pessoa perguntar) */
     ...(regulado ? { saude_regulada: avisoRegulado(regulado, { pediuAgora: pediuItemProibido }) } : {}),
     ...(referenciaDoCompleto({ regras, jaDitoNaConversa, etapa, pedidoStatus, liberado, estimativa }) !== null ? { pacote_completo: INSTRUCAO_PACOTE_COMPLETO } : {}),
     /* (24/11) o que ela incluiu ou tirou pelos cartões da tela: o código mantém em toda estimativa (escolhas-extras.mjs); o modelo sabe e não briga com isso */
