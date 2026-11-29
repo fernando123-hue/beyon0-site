@@ -99,3 +99,37 @@ Esperar a vez por até 60 s não cabia. O desenho novo:
 - Riscos aceitos e registrados: o refresh fica em texto na tabela fechada (60 dias); confirmar com o projeto real que o Supabase
   aceita `Sb-Forwarded-For` com ULA (senão todos os números dividem 30 logins anônimos por hora); BSUID sem número não tem como
   ser respondido.
+
+## Rodada 2 das revisões (técnica, segurança e banco, 29/11): o que mudou
+
+As três APROVARAM COM RESSALVAS; a técnica pediu corrigir antes de ligar três médias. O desenho novo:
+
+- **Tomar antes de perguntar:** estado novo `tratando`. Quem tem a vez lê as pendentes, TOMA as que vai mandar
+  (`app.whatsapp_tomar`, com a posse; só as `recebida` do número) e só as tomadas vão ao Zero. Uma tomada não é lida de novo:
+  se a marca final falhar no banco, o Zero não responde a mesma mensagem duas vezes (técnica, 2).
+- **Sem a vez a tempo, desiste com a frase fixa:** quem não pegou a vez marca como `falhou: sem vez` só as SUAS que ainda estão
+  `recebida` (`so_pendente`) e manda a frase fixa. As que quem tem a vez já tomou seguem com ele, sem "problema" em cima da
+  resposta (técnica, 1; segurança, 4; banco, 7).
+- **A sessão também cabe no orçamento:** `abrirSessao` corre com o mesmo tempo limite do Zero; se não abre (Auth preso,
+  `criar` nada, `vendas_iniciar` quebra), as pendentes viram `falhou: sem sessao` e a pessoa recebe a frase fixa. A velha não
+  vai junto da nova quando ela mandar de novo (técnica, 4 e 7).
+- **Pendentes só com texto:** as sem texto (áudio cuja marca falhou) não entram na fila e não escondem as novas (técnica, 3).
+- **O estado final só sai de recebida/tratando:** uma respondida não volta a falhou (banco, 2).
+- **Tetos rígidos:** `whatsapp_receber` confere os tetos com uma trava de transação (`pg_advisory_xact_lock`): a concorrência
+  não fura mais o teto (segurança, 2; banco, 1). O volume do canal é baixo: serializar custa nada.
+- **O banco não guardou a mensagem:** frase fixa (a Kapso não manda de novo; técnica, 5).
+- **Alerta a 80% do teto do canal** no log (segurança, 1). A recolha de pendentes velhas passa a pegar também as tomadas de
+  quem foi cortado.
+- Robustez do banco: o prazo da vez sem depender de curto-circuito do `or`; a lista de ids validada numa função só
+  (`privado.whatsapp_ids`, elemento que não é texto = 22023).
+
+Riscos aceitos e registrados nesta rodada:
+- **Canal calado por poucos números** (segurança, 1): o teto do canal conta mensagens; 4 chips com 25 mensagens enchem os 100 do
+  dia. Exige chips de verdade, o teto por número limita cada um, o alerta de 80% avisa; reservar parte do canal para conversas
+  já abertas fica para depois de ver o uso real (o PR 3 leva o alerta ao dono).
+- Barradas gravam uma linha por mensagem até a retenção de 7 dias (banco, 3): o índice de `recebida_em` mantém o custo.
+- A migration não é reexecutável (banco, 6): roda uma vez numa transação pelo SQL Editor; rodar de novo falha no 1º `create`,
+  sem efeito.
+- Vários números no mesmo lote dividem o orçamento (técnica, 6): o buffer da Kapso agrupa por conversa; quem fica sem a vez
+  ganha a frase fixa.
+- 409 limpa a sessão e reinicia os limites da conversa (segurança, 5): o teto de 30/24 h por número limita o efeito.

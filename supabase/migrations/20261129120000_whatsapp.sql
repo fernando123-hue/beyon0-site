@@ -10,7 +10,12 @@
 --   pegou devolve). Estados válidos da sessão: nada, visitante+refresh (a conversa não abriu), ou os três.
 --   Retenção: 60 dias depois da última mensagem (o prazo das conversas de quem não fechou); a conversa do Zero segue a dela.
 -- • Tetos: por número (30 em 24 h) ANTES do teto do canal (o global conta só as que passaram pelo do número: um chip só
---   não cala os outros clientes; revisão de segurança, M1).
+--   não cala os outros clientes; revisão de segurança, M1). A conferência dos tetos é serializada por uma trava de
+--   transação (rodada 2: count + insert sem trava deixava a concorrência furar o teto).
+-- • Estados (rodada 2): recebida → tratando (TOMADA por quem tem a vez, com a posse, antes de perguntar ao Zero: ninguém
+--   mais a lê nem desiste dela) → respondida/falhou. Quem não pegou a vez desiste só das que ainda estão `recebida`.
+--   O estado final só sai de recebida/tratando (uma respondida nunca volta a falhou).
+-- Roda uma vez, numa transação, pelo SQL Editor (só cria objetos novos; rodar de novo falha no 1º create, sem efeito).
 -- ==========================================================================
 
 create table privado.whatsapp_contatos (
@@ -34,7 +39,7 @@ create table privado.whatsapp_recebidas (
   numero       text check (numero is null or numero ~ '^[0-9]{6,20}$'),
   texto        text check (texto is null or char_length(texto) between 1 and 4096),
   recebida_em  timestamptz not null default now(),
-  estado       text not null default 'recebida' check (estado in ('recebida', 'respondida', 'falhou', 'ignorada')),
+  estado       text not null default 'recebida' check (estado in ('recebida', 'tratando', 'respondida', 'falhou', 'ignorada')),
   motivo       text check (motivo is null or motivo ~ '^[a-z0-9 _-]{1,40}$'),
   conta_canal  boolean not null default true
 );
@@ -71,6 +76,8 @@ begin
      or (v_texto is not null and char_length(v_texto) > 4096) or v_teto_num !~ '^[0-9]{1,5}$' or v_teto_can !~ '^[0-9]{1,6}$' then
     raise exception 'mensagem inválida' using errcode = '22023';
   end if;
+  -- uma conferência de teto por vez (o volume é baixo: a fila serializada custa nada e o teto fica rígido)
+  perform pg_advisory_xact_lock(hashtext('app.whatsapp_receber'));
   select count(*) into v_do_numero from privado.whatsapp_recebidas
    where numero = v_numero and recebida_em > now() - interval '24 hours';
   select count(*) into v_do_canal from privado.whatsapp_recebidas
@@ -102,9 +109,10 @@ declare
   v_posse uuid := gen_random_uuid();
   c privado.whatsapp_contatos;
 begin
-  if v_numero is null or v_numero !~ '^[0-9]{6,20}$' or v_seg !~ '^[0-9]{1,3}$' or v_seg::integer not between 10 and 300 then
+  if v_numero is null or v_numero !~ '^[0-9]{6,20}$' or v_seg !~ '^[0-9]{1,3}$' then
     raise exception 'pedido inválido' using errcode = '22023';
   end if;
+  if v_seg::integer not between 10 and 300 then raise exception 'pedido inválido' using errcode = '22023'; end if;
   insert into privado.whatsapp_contatos (numero) values (v_numero) on conflict (numero) do nothing;
   update privado.whatsapp_contatos set ocupado_ate = now() + make_interval(secs => v_seg::integer), posse = v_posse
    where numero = v_numero and (ocupado_ate is null or ocupado_ate < now())
@@ -113,7 +121,8 @@ begin
   return jsonb_build_object('vez', true, 'posse', v_posse, 'visitante_id', c.visitante_id, 'conversa_id', c.conversa_id, 'refresh', c.refresh);
 end $$;
 
--- as pendentes do número (texto, em ordem), só para quem tem a vez
+-- as pendentes do número (com texto, em ordem), só para quem tem a vez. As sem texto não entram (um áudio cuja marca
+-- falhou não esconde as novas; a rotina as recolhe)
 create function app.whatsapp_pendentes(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_numero text := p ->> 'numero'; v_posse uuid := privado.whatsapp_uuid(p ->> 'posse');
@@ -125,7 +134,45 @@ begin
   return jsonb_build_object('ok', true, 'itens', coalesce((
     select jsonb_agg(jsonb_build_object('message_id', r.message_id, 'texto', r.texto) order by r.recebida_em, r.message_id)
       from (select message_id, texto, recebida_em from privado.whatsapp_recebidas
-             where numero = v_numero and estado = 'recebida' order by recebida_em, message_id limit 20) r), '[]'::jsonb));
+             where numero = v_numero and estado = 'recebida' and texto is not null order by recebida_em, message_id limit 20) r), '[]'::jsonb));
+end $$;
+
+-- os ids de uma lista jsonb (1 a 20, formato do message_id; nulo ou fora do formato = 22023)
+create function privado.whatsapp_ids(j jsonb) returns text[]
+language plpgsql immutable set search_path = '' as $$
+declare v_ids text[];
+begin
+  if jsonb_typeof(j) is distinct from 'array' or jsonb_array_length(j) not between 1 and 20 then
+    raise exception 'lista inválida' using errcode = '22023';
+  end if;
+  if exists (select 1 from jsonb_array_elements(j) x where jsonb_typeof(x) is distinct from 'string') then
+    raise exception 'lista inválida' using errcode = '22023';
+  end if;
+  select array_agg(x) into v_ids from jsonb_array_elements_text(j) x;
+  if exists (select 1 from unnest(v_ids) x where x !~ '^[A-Za-z0-9._:=+/-]{1,200}$') then
+    raise exception 'lista inválida' using errcode = '22023';
+  end if;
+  return v_ids;
+end $$;
+revoke all on function privado.whatsapp_ids(jsonb) from public, anon, authenticated, service_role;
+
+-- tomar: quem tem a vez marca como `tratando` as pendentes que vai mandar ao Zero (só as `recebida` do número).
+-- Devolve as que tomou de fato: só elas vão no turno
+create function app.whatsapp_tomar(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_numero text := p ->> 'numero'; v_posse uuid := privado.whatsapp_uuid(p ->> 'posse'); v_ids text[]; v_tomadas jsonb;
+begin
+  if v_numero is null or v_numero !~ '^[0-9]{6,20}$' or v_posse is null then raise exception 'pedido inválido' using errcode = '22023'; end if;
+  v_ids := privado.whatsapp_ids(p -> 'ids');
+  if not exists (select 1 from privado.whatsapp_contatos where numero = v_numero and posse = v_posse and ocupado_ate > now()) then
+    return jsonb_build_object('ok', false, 'ids', '[]'::jsonb);
+  end if;
+  with t as (
+    update privado.whatsapp_recebidas set estado = 'tratando'
+     where numero = v_numero and estado = 'recebida' and message_id = any (v_ids)
+     returning message_id
+  ) select coalesce(jsonb_agg(message_id order by message_id), '[]'::jsonb) into v_tomadas from t;
+  return jsonb_build_object('ok', true, 'ids', v_tomadas);
 end $$;
 
 -- devolver a vez: só com a posse. Grava a sessão (nada, visitante+refresh, ou os três) ou limpa; solta o número
@@ -154,32 +201,34 @@ begin
   return jsonb_build_object('ok', v_n = 1);
 end $$;
 
--- o estado final das mensagens (lista de ids; motivo curto, sem conteúdo); o texto sai
+-- o estado final das mensagens (lista de ids; motivo curto, sem conteúdo); o texto sai. Só sai de recebida/tratando
+-- (uma respondida não volta a falhou). so_pendente = só as `recebida` (quem desiste sem a vez não mexe na tomada)
 create function app.whatsapp_marcar(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_estado text := p ->> 'estado'; v_motivo text := nullif(p ->> 'motivo', '');
+  v_so_pendente boolean := coalesce(p ->> 'so_pendente', 'false') = 'true';
   v_ids text[]; v_n integer;
 begin
-  if v_estado is null or v_estado not in ('respondida', 'falhou', 'ignorada') or (v_motivo is not null and v_motivo !~ '^[a-z0-9 _-]{1,40}$')
-     or jsonb_typeof(p -> 'ids') is distinct from 'array' or jsonb_array_length(p -> 'ids') not between 1 and 20 then
+  if v_estado is null or v_estado not in ('respondida', 'falhou', 'ignorada') or (v_motivo is not null and v_motivo !~ '^[a-z0-9 _-]{1,40}$') then
     raise exception 'estado inválido' using errcode = '22023';
   end if;
-  select array_agg(x) into v_ids from jsonb_array_elements_text(p -> 'ids') x;
-  if exists (select 1 from unnest(v_ids) x where x !~ '^[A-Za-z0-9._:=+/-]{1,200}$') then raise exception 'estado inválido' using errcode = '22023'; end if;
-  update privado.whatsapp_recebidas set estado = v_estado, motivo = v_motivo, texto = null where message_id = any (v_ids);
+  v_ids := privado.whatsapp_ids(p -> 'ids');
+  update privado.whatsapp_recebidas set estado = v_estado, motivo = v_motivo, texto = null
+   where message_id = any (v_ids) and (estado = 'recebida' or (estado = 'tratando' and not v_so_pendente));
   get diagnostics v_n = row_count;
   return jsonb_build_object('ok', v_n > 0, 'marcadas', v_n);
 end $$;
 
--- a retenção e o recolhimento (rotina diária): pendente com mais de 1 h vira falhou "sem resposta" (o texto sai);
+-- a retenção e o recolhimento (rotina diária): pendente ou tomada (de quem foi cortado) com mais de 1 h vira falhou
+-- "sem resposta" (o texto sai; o caminho normal já não deixa texto parado: quem não pega a vez desiste na hora);
 -- recebidas 7 dias; contatos 60 dias depois da última mensagem (nunca um ocupado agora)
 create function app.rotinas_whatsapp(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_p integer; v_r integer; v_c integer;
 begin
   update privado.whatsapp_recebidas set estado = 'falhou', motivo = 'sem resposta', texto = null
-   where estado = 'recebida' and recebida_em < now() - interval '1 hour';
+   where estado in ('recebida', 'tratando') and recebida_em < now() - interval '1 hour';
   get diagnostics v_p = row_count;
   delete from privado.whatsapp_recebidas where recebida_em < now() - interval '7 days';
   get diagnostics v_r = row_count;
@@ -191,7 +240,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['whatsapp_receber', 'whatsapp_pegar_vez', 'whatsapp_pendentes', 'whatsapp_devolver_vez', 'whatsapp_marcar', 'rotinas_whatsapp'] loop
+  foreach f in array array['whatsapp_receber', 'whatsapp_pegar_vez', 'whatsapp_pendentes', 'whatsapp_tomar', 'whatsapp_devolver_vez', 'whatsapp_marcar', 'rotinas_whatsapp'] loop
     execute format('revoke all on function app.%I(jsonb) from public, anon, authenticated', f);
     execute format('grant execute on function app.%I(jsonb) to service_role', f);
   end loop;

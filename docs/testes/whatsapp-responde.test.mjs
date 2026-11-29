@@ -113,7 +113,7 @@ test('corrida do mesmo número: quem tem a vez responde também a que chegou no 
   assert.deepEqual([...enviados].sort(), ['ok primeira', 'ok segunda']);
   assert.ok(!enviados.includes(DEU_PROBLEMA));
 });
-test('sem a vez dentro do orçamento: a mensagem fica PENDENTE (com o texto), sem perguntar nem mandar "problema"; a próxima do número responde as duas juntas', async () => {
+test('sem a vez dentro do orçamento: desiste com a frase fixa (a pessoa nunca fica muda), falhou "sem vez" sem o texto; a próxima não repete a velha (revisão técnica, rodada 2)', async () => {
   let t = 0;
   const { ctx, responder } = cenario({ opcoes: { agora: () => t, esperar: async () => { t += 1500; } } });
   const n = numero();
@@ -121,14 +121,87 @@ test('sem a vez dentro do orçamento: a mensagem fica PENDENTE (com o texto), se
   const m1 = mensagem(n, { texto: 'primeira' });
   await responder(m1);
   assert.equal(ctx.chamadas.length, 0);
-  assert.equal(ctx.enviados.length, 0);
-  assert.deepEqual(await estadoDe(m1.id), { estado: 'recebida', motivo: null, texto: 'primeira' });
+  assert.deepEqual(textos(ctx), [DEU_PROBLEMA]);
+  assert.deepEqual(await estadoDe(m1.id), { estado: 'falhou', motivo: 'sem vez', texto: null });
   await rpc('whatsapp_devolver_vez', { numero: n, posse: v.posse });
   t = 0;
   const m2 = mensagem(n, { texto: 'segunda' });
   await responder(m2);
-  assert.deepEqual(ctx.chamadas.map(c => c.texto), ['primeira\nsegunda']);
-  assert.equal((await estadoDe(m1.id)).estado, 'respondida');
+  assert.deepEqual(ctx.chamadas.map(c => c.texto), ['segunda']);
+});
+test('sem a vez, mas quem tem a vez já TOMOU a mensagem (está respondendo): desiste calado, sem "problema" em cima da resposta', { timeout: 5000 }, async () => {
+  let t = 0;
+  const n = numero();
+  const v = await rpc('whatsapp_pegar_vez', { numero: n });
+  let tomou = false;
+  const esperar = async () => {
+    t += 1500;
+    if (tomou) return;
+    tomou = true;
+    const p = await rpc('whatsapp_pendentes', { numero: n, posse: v.posse });
+    await rpc('whatsapp_tomar', { numero: n, posse: v.posse, ids: p.itens.map(x => x.message_id) });
+  };
+  const { ctx, responder } = cenario({ opcoes: { agora: () => t, esperar } });
+  const m = mensagem(n, { texto: 'chegou no meio' });
+  await responder(m);
+  assert.equal(ctx.enviados.length, 0);
+  assert.equal((await estadoDe(m.id)).estado, 'tratando', 'segue com quem tem a vez');
+});
+test('quem desiste entre a leitura das pendentes e o tomar: a desistida (que já ganhou a frase fixa) NÃO vai ao Zero', async () => {
+  const n = numero();
+  const velha = mensagem(n, { texto: 'desistida' }), nova = mensagem(n, { texto: 'segue' });
+  await rpc('whatsapp_receber', { message_id: velha.id, numero: n, texto: velha.texto });
+  const banco = async (nome, p) => {
+    if (nome === 'whatsapp_tomar') await rpc('whatsapp_marcar', { ids: [velha.id], estado: 'falhou', motivo: 'sem vez', so_pendente: true });
+    return rpc(nome, p);
+  };
+  const { ctx, responder } = cenario({ banco });
+  await responder(nova);
+  assert.deepEqual(ctx.chamadas.map(c => c.texto), ['segue']);
+  assert.equal((await estadoDe(velha.id)).motivo, 'sem vez');
+});
+test('marcar falha no banco: as mensagens já respondidas NÃO voltam ao Zero na rodada seguinte (sem resposta dobrada)', async () => {
+  const banco = async (nome, p) => { if (nome === 'whatsapp_marcar') throw Object.assign(new Error('x'), { codigo: 'XX000' }); return rpc(nome, p); };
+  const { ctx, responder } = cenario({ banco });
+  await responder(mensagem(numero()));
+  assert.equal(ctx.chamadas.length, 1);
+  assert.equal(ctx.enviados.length, 1);
+});
+test('pendentes sem texto (áudio cuja marca falhou) não escondem as novas nem travam o número', async () => {
+  const { ctx, responder } = cenario();
+  const n = numero();
+  for (let i = 0; i < 20; i++) await rpc('whatsapp_receber', { message_id: 'wamid.semtexto' + n + '.' + i, numero: n });
+  await responder(mensagem(n, { texto: 'oi' }));
+  assert.deepEqual(ctx.chamadas.map(c => c.texto), ['oi']);
+});
+test('abrir a sessão também cabe no orçamento: Auth preso = frase fixa a tempo, falhou "sem sessao", vez devolvida', { timeout: 5000 }, async () => {
+  const n = numero();
+  await cenario().responder(mensagem(n));
+  const { ctx, responder } = cenario({ renovar: () => new Promise(() => {}), opcoes: { orcamentoMs: 300, rodadaMinimaMs: 100, envioMs: 50 } });
+  const m = mensagem(n);
+  const t0 = Date.now();
+  await responder(m);
+  assert.ok(Date.now() - t0 < 2000, 'não espera para sempre');
+  assert.deepEqual(textos(ctx), [DEU_PROBLEMA]);
+  assert.deepEqual(await estadoDe(m.id), { estado: 'falhou', motivo: 'sem sessao', texto: null });
+  assert.equal((await contato(n)).ocupado_ate, null);
+});
+test('o banco falha ao guardar a mensagem: a pessoa recebe a frase fixa (a Kapso não manda de novo)', async () => {
+  const banco = async (nome, p) => { if (nome === 'whatsapp_receber') throw Object.assign(new Error('x'), { codigo: 'XX000' }); return rpc(nome, p); };
+  const { ctx, responder } = cenario({ banco });
+  await responder(mensagem(numero()));
+  assert.equal(ctx.chamadas.length, 0);
+  assert.deepEqual(textos(ctx), [DEU_PROBLEMA]);
+});
+test('o canal passa de 80% do teto: alerta no log (para o dono ver antes de calar)', async () => {
+  const { ctx, responder } = cenario({ opcoes: { tetoCanal: 1000 } });
+  await responder(mensagem(numero()));
+  assert.ok(!ctx.linhas.some(l => /alerta: canal/.test(l)), 'longe do teto: sem alerta');
+  const { n: ja } = await um("select count(*)::int n from privado.whatsapp_recebidas where conta_canal and recebida_em > now() - interval '24 hours'");
+  const b = cenario({ opcoes: { tetoCanal: ja + 2 } });
+  await b.responder(mensagem(numero()));
+  assert.equal(b.ctx.enviados.length, 1, 'ainda responde (abaixo do teto)');
+  assert.ok(b.ctx.linhas.some(l => /alerta: canal/.test(l)));
 });
 test('refresh recusado (sessão perdida): visitante e conversa NOVOS, com log, e a resposta sai', async () => {
   const n = numero();
@@ -195,7 +268,7 @@ test('falha antes do Zero (renovar lança, criar devolve nada): a pessoa recebe 
   const m = mensagem(numero());
   await b.responder(m);
   assert.deepEqual(textos(b.ctx), [DEU_PROBLEMA]);
-  assert.equal((await estadoDe(m.id)).estado, 'recebida', 'fica pendente: a próxima mensagem tenta de novo junto');
+  assert.deepEqual(await estadoDe(m.id), { estado: 'falhou', motivo: 'sem sessao', texto: null }, 'a frase pediu para mandar de novo: a velha não vai junto da nova');
 });
 test('vendas_iniciar falha depois de criar o visitante: o visitante fica guardado e a próxima mensagem o reaproveita (sem órfão)', async () => {
   const n = numero();
@@ -213,7 +286,7 @@ test('vendas_iniciar falha depois de criar o visitante: o visitante fica guardad
   assert.deepEqual(b.ctx.renovados, ['ref-c1']);
   assert.ok((await contato(n)).conversa_id, 'a conversa abriu agora');
   assert.equal(b.ctx.chamadas.length, 1);
-  assert.equal(b.ctx.chamadas[0].texto, 'Quanto custa um site para a minha clínica?\nQuanto custa um site para a minha clínica?', 'a pendente da 1ª vai junto');
+  assert.equal(b.ctx.chamadas[0].texto, 'Quanto custa um site para a minha clínica?', 'a 1ª ganhou a frase fixa e saiu da fila: não vai junto');
 });
 test('mensagem que não é texto (áudio): resposta fixa pedindo texto, sem IA nem sessão; reação e não suportada: silêncio', async () => {
   const { ctx, responder } = cenario();

@@ -5,11 +5,13 @@
    TEMPO (revisões, rodada 1): o waitUntil da Cloudflare corta em 30 s depois do 200. Tudo aqui cabe num orçamento de 25 s:
      1. guarda as mensagens (message_id único = repetido entre instâncias; tetos por número e do canal; o texto fica até ser
         respondido);
-     2. pega a VEZ do número em passos curtos (token de posse); sem ela dentro do orçamento, a mensagem fica PENDENTE e quem
-        tem a vez (ou a próxima mensagem do número) a responde junto;
-     3. quem tem a vez junta TODAS as pendentes do número num turno só do Zero (rajada "oi" + "quero um site" = 1 resposta),
-        enquanto couber no orçamento;
-     4. sessão: renova o refresh guardado, ou cria visitante (guardado já) e conversa;
+     2. pega a VEZ do número em passos curtos (token de posse). Sem ela dentro do orçamento, DESISTE das suas que ainda
+        estão pendentes (frase fixa: a pessoa nunca fica muda); as que quem tem a vez já TOMOU seguem com ele (rodada 2);
+     3. quem tem a vez junta as pendentes do número num turno só do Zero (rajada "oi" + "quero um site" = 1 resposta) e as
+        TOMA antes de perguntar (ninguém mais as lê: uma marca que falha não faz o Zero responder de novo), enquanto couber
+        no orçamento;
+     4. sessão: renova o refresh guardado, ou cria visitante (guardado já) e conversa, também dentro do orçamento; se não
+        abre, desiste das pendentes com a frase fixa;
      5. o Zero com um IP próprio do número (ULA do HMAC: os freios por IP não viram um balde só) e com tempo limite;
      6. responde pela Kapso, marca as mensagens e devolve a vez gravando a sessão nova (sempre, mesmo na falha).
    Nunca lança: o webhook já respondeu 200. O log não leva número, texto, token nem refresh.
@@ -26,6 +28,7 @@ const VEZ_SEGUNDOS = 45;           /* maior que os 30 s do waitUntil: quem foi c
 const RODADA_MINIMA_MS = 12e3;     /* só começa um turno do Zero com isto de orçamento */
 const ENVIO_MS = 5e3;              /* o que fica guardado para a Kapso depois do Zero */
 const RODADAS_MAX = 3;
+const ALERTA_CANAL = 0.8;          /* fração do teto do canal que vira alerta no log (rodada 2: o dono vê antes de calar) */
 const TEXTO_TURNO_MAX = 1900;      /* o Zero aceita até 2.000 caracteres por mensagem (limparMensagem) */
 const TIPOS_CALADOS = new Set(['reaction', 'unsupported', 'system', 'ephemeral', 'request_welcome']);
 const ZERO_COM_FRASE = new Set([409, 429, 503]);   /* frases de limite/etapa que fazem sentido no chat; o resto, a frase fixa */
@@ -50,7 +53,9 @@ const motivoDe = e => (e instanceof ErroKapso ? e.motivo : e && e.tempo ? 'zero 
 export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segredo, log, tetoCanal = TETO_CANAL_PADRAO, tetoNumero = TETO_NUMERO,
   esperar = esperarPadrao, agora = () => Date.now(), orcamentoMs = ORCAMENTO_MS, rodadaMinimaMs = RODADA_MINIMA_MS, envioMs = ENVIO_MS, passoVezMs = PASSO_VEZ_MS }) {
   const seguro = (rotulo, p) => p.catch(e => { log(rotulo + ' falhou', { motivo: motivoDe(e) }); return null; });
-  const marcar = (ids, estado, motivo) => (ids.length ? seguro('marcar', banco('whatsapp_marcar', { ids, estado, ...(motivo ? { motivo } : {}) })) : null);
+  const marcar = (ids, estado, motivo, extra = {}) => (ids.length ? seguro('marcar', banco('whatsapp_marcar', { ids, estado, ...(motivo ? { motivo } : {}), ...extra })) : null);
+  /* desistir: só das que ainda estão pendentes (a tomada segue com quem tem a vez); devolve quantas largou */
+  const desistir = async (ids, motivo) => { const r = await marcar(ids.slice(0, 20), 'falhou', motivo, { so_pendente: true }); return (r && r.marcadas) || 0; };
   const enviar = (m, texto) => kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto });
   const avisarProblema = m => seguro('envio', enviar(m, DEU_PROBLEMA));
 
@@ -97,45 +102,84 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     return { texto: DEU_PROBLEMA, motivo: 'zero ' + r.status, falhou: true, limpar };
   }
 
-  /* junta as pendentes com texto até caber num turno (as que sobram ficam para a próxima rodada) */
-  function juntar(itens) {
-    const ids = [], partes = [];
+  /* escolhe as pendentes que cabem num turno (as que sobram ficam para a próxima rodada) */
+  function escolher(itens) {
+    const escolhidas = [];
     let total = 0;
     for (const it of itens) {
-      if (typeof it.texto !== 'string') continue;
-      if (partes.length && total + it.texto.length + 1 > TEXTO_TURNO_MAX) break;
-      ids.push(it.message_id); partes.push(it.texto.slice(0, TEXTO_TURNO_MAX)); total += it.texto.length + 1;
+      if (typeof it.texto !== 'string' || !it.texto) continue;
+      if (escolhidas.length && total + it.texto.length + 1 > TEXTO_TURNO_MAX) break;
+      escolhidas.push(it); total += it.texto.length + 1;
     }
-    return { ids, texto: partes.join('\n') };
+    return escolhidas;
   }
 
+  /* um turno: TOMA as escolhidas (só as tomadas vão ao Zero), pergunta, envia e marca. Devolve { parar, limpar, respondeu } */
+  async function turno(m, vez, s, ip, prazo) {
+    const p = await banco('whatsapp_pendentes', { numero: m.de, posse: vez.posse });
+    const escolhidas = escolher((p && p.itens) || []);
+    if (!escolhidas.length) return { parar: true };
+    const t = await seguro('tomar', banco('whatsapp_tomar', { numero: m.de, posse: vez.posse, ids: escolhidas.map(x => x.message_id) }));
+    const tomadas = new Set((t && t.ids) || []);
+    const itens = escolhidas.filter(x => tomadas.has(x.message_id));
+    if (!itens.length) return { parar: true };
+    const ids = itens.map(x => x.message_id);
+    const texto = itens.map(x => x.texto.slice(0, TEXTO_TURNO_MAX)).join('\n');
+    let z;
+    try { z = await perguntarAoZero(s, texto, ip, prazo - agora() - envioMs); }
+    catch (e) { z = { texto: DEU_PROBLEMA, motivo: motivoDe(e), falhou: true, limpar: false }; }
+    try { await enviar(m, z.texto); }
+    catch (e) { log('envio falhou', { motivo: motivoDe(e) }); await marcar(ids, 'falhou', motivoDe(e)); return { parar: true }; }
+    await marcar(ids, z.falhou ? 'falhou' : 'respondida', z.motivo);
+    log('respondida', { nova: !!s.nova, juntas: ids.length, motivo: z.motivo });
+    return { parar: z.limpar, limpar: z.limpar, respondeu: true };
+  }
+
+  /* com a vez: abre a sessão (dentro do orçamento) e faz até RODADAS_MAX turnos. Nunca lança */
   async function rodadas(m, vez, prazo) {
     const ip = ipDoNumero(m.de, segredo);
     const s = {};
-    let limpar = false, respondeu = false, tentou = false;
+    let limpar = false, respondeu = false, tentou = false, pendentes = [];
     try {
       const p0 = await banco('whatsapp_pendentes', { numero: m.de, posse: vez.posse });
-      if (!p0 || !juntar(p0.itens || []).ids.length) return { respondeu, tentou, s, limpar };   /* outra vez já respondeu tudo */
+      pendentes = ((p0 && p0.itens) || []).map(x => x.message_id);
+      if (!escolher((p0 && p0.itens) || []).length) return { respondeu, tentou, s, limpar };   /* outra vez já respondeu tudo */
       tentou = true;
-      if (!(await abrirSessao(vez, criarVisitantes(ip), s))) { log('sem sessão'); return { respondeu, tentou, s, limpar }; }
+      let aberta = false;
+      try { aberta = await comPrazo(abrirSessao(vez, criarVisitantes(ip), s), prazo - agora() - envioMs); }
+      catch (e) { log('sessão falhou', { motivo: motivoDe(e) }); }
+      if (!aberta) {
+        if (!s.token) log('sem sessão');
+        await desistir(pendentes, 'sem sessao');   /* a frase fixa pede para mandar de novo: a velha não vai junto da nova */
+        return { respondeu, tentou, s, limpar };
+      }
       for (let i = 0; i < RODADAS_MAX && agora() + rodadaMinimaMs <= prazo; i++) {
-        const p = await banco('whatsapp_pendentes', { numero: m.de, posse: vez.posse });
-        const { ids, texto } = juntar((p && p.itens) || []);
-        if (!ids.length) break;
-        let z;
-        try { z = await perguntarAoZero(s, texto, ip, prazo - agora() - envioMs); }
-        catch (e) { z = { texto: DEU_PROBLEMA, motivo: motivoDe(e), falhou: true, limpar: false }; }
-        try { await enviar(m, z.texto); respondeu = true; }
-        catch (e) { log('envio falhou', { motivo: motivoDe(e) }); await marcar(ids, 'falhou', motivoDe(e)); break; }
-        await marcar(ids, z.falhou ? 'falhou' : 'respondida', z.motivo);
-        log('respondida', { nova: !!s.nova, juntas: ids.length, motivo: z.motivo });
-        if (z.limpar) { limpar = true; break; }
+        const r = await turno(m, vez, s, ip, prazo);
+        if (r.respondeu) respondeu = true;
+        if (r.limpar) limpar = true;
+        if (r.parar) break;
       }
     } catch (e) {
       tentou = true;
       log('responder falhou', { motivo: motivoDe(e) });
+      if (!respondeu) await desistir(pendentes, 'erro');
     }
     return { respondeu, tentou, s, limpar };
+  }
+
+  /* guarda uma mensagem; devolve a mensagem se ela segue para o Zero (com texto, nova e dentro dos tetos) */
+  async function guardar(m) {
+    const r = await seguro('receber', banco('whatsapp_receber', { message_id: m.id, numero: m.de, ...(m.texto ? { texto: m.texto } : {}), teto_numero: tetoNumero, teto_canal: tetoCanal }));
+    if (!r) { await avisarProblema(m); return null; }   /* o banco não guardou: a Kapso não manda de novo (rodada 2) */
+    if (!r.nova) { log('repetida (banco)'); return null; }
+    if (r.barrada) { log('barrada: teto do ' + (r.barrada === 'numero' ? 'número' : 'canal')); return null; }
+    if (typeof r.ultimas_24h_canal === 'number' && r.ultimas_24h_canal >= ALERTA_CANAL * tetoCanal) log('alerta: canal perto do teto do dia');
+    if (m.semTexto) {
+      try { await enviar(m, SO_TEXTO); await marcar([m.id], 'respondida'); }
+      catch (e) { log('envio falhou', { motivo: motivoDe(e) }); await marcar([m.id], 'falhou', motivoDe(e)); }
+      return null;
+    }
+    return m;
   }
 
   /* mensagens: uma, ou o lote da Kapso (buffer ligado: a rajada chega junta) */
@@ -144,21 +188,22 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     const lista = (Array.isArray(entrada) ? entrada : [entrada]).filter(m => m && !TIPOS_CALADOS.has(m.tipo));
     const comNumero = lista.filter(m => m.de);
     if (comNumero.length < lista.length) log('ignorada: sem número para responder');
-    const porNumero = new Map();
+    const porNumero = new Map();   /* número → { m: a última (o turno lê TODAS as pendentes no banco), ids: as deste lote } */
     for (const m of comNumero) {
-      const r = await seguro('receber', banco('whatsapp_receber', { message_id: m.id, numero: m.de, ...(m.texto ? { texto: m.texto } : {}), teto_numero: tetoNumero, teto_canal: tetoCanal }));
-      if (!r || !r.nova) { if (r) log('repetida (banco)'); continue; }
-      if (r.barrada) { log('barrada: teto do ' + (r.barrada === 'numero' ? 'número' : 'canal')); continue; }
-      if (m.semTexto) {
-        try { await enviar(m, SO_TEXTO); await marcar([m.id], 'respondida'); }
-        catch (e) { log('envio falhou', { motivo: motivoDe(e) }); await marcar([m.id], 'falhou', motivoDe(e)); }
+      const g = await guardar(m);
+      if (!g) continue;
+      const antes = porNumero.get(m.de);
+      porNumero.set(m.de, { m, ids: [...(antes ? antes.ids : []), m.id] });
+    }
+    for (const { m, ids } of porNumero.values()) {
+      const vez = await seguro('vez', pegarVez(m.de, prazo));
+      if (!vez) {
+        /* sem a vez a tempo: desiste das suas que ainda estão pendentes, com a frase fixa (as já tomadas seguem com quem
+           tem a vez; revisão técnica, rodada 2) */
+        if (await desistir(ids, 'sem vez')) await avisarProblema(m);
+        else log('sem a vez: quem tem a vez está respondendo');
         continue;
       }
-      porNumero.set(m.de, m);   /* a última de cada número: o turno dele lê TODAS as pendentes no banco */
-    }
-    for (const m of porNumero.values()) {
-      const vez = await seguro('vez', pegarVez(m.de, prazo));
-      if (!vez) { log('pendente: a vez do número está em curso'); continue; }
       let resultado = { respondeu: false, tentou: true, s: {}, limpar: false };
       try { resultado = await rodadas(m, vez, prazo); }
       finally {
