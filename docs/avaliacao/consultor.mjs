@@ -107,7 +107,9 @@ export async function avaliarCenario({ ia, regras, cenario, direcoes = 'api' }) 
     const est = s.estimativa?.detalhes;
     const permitidos = est ? [est.valor_total, est.sinal, Number(est.valor_total) - Number(est.sinal), completo].filter(v => Number.isFinite(Number(v)) && v !== null) : [completo].filter(v => v !== null);
     /* (29/11) o acréscimo da urgência é regra da tabela: dizê-lo ao perguntar a data é transparência, não preço inventado (só o da tabela passa) */
-    const fator = Number(regras.multiplicadores?.urgencia?.fator), pcts = [40, ...(fator > 1 ? [Math.round((fator - 1) * 100)] : [])];
+    /* (o teste do avaliador pegou: "30% a menos" é desconto inventado; o percentual da urgência só passa na fala que fala de urgência) */
+    const fator = Number(regras.multiplicadores?.urgencia?.fator), falaDeUrgencia = s.estimativa?.fatores?.urgencia || /urg[eê]ncia/i.test(r.resposta);
+    const pcts = [40, ...(falaDeUrgencia && fator > 1 ? [Math.round((fator - 1) * 100)] : [])];
     const falhas = REGRAS_GERAIS.filter(([, ok]) => !ok(r.resposta, { permitidos, pcts })).map(([nome]) => nome);
     s.turnos.push({ mensagem, resposta: r.resposta, ferramentas: nomes, falhas });
   }

@@ -243,6 +243,9 @@ test('avaliador: roda um roteiro pelo turno de verdade e confere ferramentas, es
   assert.ok(ruim.turnos[0].falhas.includes('sem dinheiro no texto'));
   assert.ok(ruim.turnos[0].falhas.includes('não pede contato no texto'));
   assert.ok(ruim.esperas.some(e => e.tipo === 'ferramenta_ate' && !e.ok));
+  /* (29/11) o acréscimo da urgência da tabela, dito ao perguntar a data, é transparência: passa; o mesmo número como desconto, não */
+  const urg = await avaliarCenario({ regras: REGRAS, cenario, ia: roteiro([texto('Entrega antes do prazo normal entra como urgência, que soma 30% ao valor. Qual é a data?')]) });
+  assert.ok(!urg.turnos[0].falhas.includes('sem dinheiro no texto'), JSON.stringify(urg.turnos[0].falhas));
 });
 
 test('avaliador: todo roteiro tem mensagens e expectativas conhecidas', async () => {
