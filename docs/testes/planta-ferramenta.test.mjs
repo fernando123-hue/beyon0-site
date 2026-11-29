@@ -102,7 +102,8 @@ test('proximoPasso: com planta, estimativa, sem plano gravado e preço aberto, c
   assert.equal(proximoPasso({ ...BASE, planta: true }), PREFIXO_PLANTA + hoje);
   assert.ok(PREFIXO_PLANTA.startsWith('Antes de tudo neste turno, chame desenhar_planta (uma vez)'));
   assert.ok(PREFIXO_PLANTA.endsWith('Depois: '));
-  assert.match(PREFIXO_PLANTA, /em uma frase/);
+  /* (29/11, vídeo do Mapa vivo com a IA real: o aviso do mapa em frase própria fez a fala do valor sair com 6 frases) meia frase, contando nas da fala */
+  assert.match(PREFIXO_PLANTA, /em meia frase, dentro da primeira frase da fala/);
   assert.match(PREFIXO_PLANTA, /o mapa do caso dela está logo abaixo, sem falar em primeira pessoa/, '(PR 4) o texto aprovado do mapa ("o mapa do seu caso"), sem a 1ª pessoa (lapidação 25/11)');
   for (const etapa of ['descoberta', 'contato']) assert.equal(proximoPasso({ ...BASE, etapa, planta: true }), PREFIXO_PLANTA + proximoPasso({ ...BASE, etapa }), etapa);
 });

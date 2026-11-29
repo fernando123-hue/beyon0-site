@@ -139,6 +139,12 @@ test('revisão de segurança 3 e técnica 7: a dica não deixa dizer que já est
   assert.match(d, /fora do que a Beyon/i);
 });
 
+/* (29/11, vídeo do Mapa vivo com a IA real: ela pediu as fotos, a reação pôs a galeria em esboço, o Zero disse que cabia e NÃO redesenhou;
+   o mapa oficial ficou sem a galeria) aceitar o pedido é desenhar na mesma resposta */
+test('a dica: aceitar o pedido é chamar desenhar_planta nesta mesma resposta, para o oficial ficar igual ao esboço', () => {
+  for (const acao of ['entra', 'sai']) assert.match(dicaDoRascunho({ acao, peca: 'galeria' }), /se aceitar, chame desenhar_planta nesta mesma resposta/);
+});
+
 test('reconferência: a lista de papéis que o "sai" tira é a MESMA no aparelho e no servidor (cópia de propósito, para não pesar a tela)', async () => {
   const fs = await import('node:fs');
   const ler = (rel) => fs.readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');

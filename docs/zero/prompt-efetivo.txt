@@ -147,7 +147,7 @@ Por etapa: até o envio dos detalhes do pedido o modelo tem as cinco ferramentas
 
 ======== 3b. COM A PLANTA LIGADA (BZ_PLANTA=ligada; desligada por padrão: sem a flag tudo acima vale como está) ========
 Nas mesmas etapas de preço aberto (sem pedido confirmado) entra uma SEXTA ferramenta, no fim da lista, e o prompt de sistema NÃO muda. No turno seguinte ao da primeira estimativa, enquanto não há planta gravada, o campo proximo_passo do ESTADO começa por esta frase, e o texto de hoje vem inteiro depois dela:
-"Antes de tudo neste turno, chame desenhar_planta (uma vez) e diga em uma frase curta que o mapa do caso dela está logo abaixo, sem falar em primeira pessoa. Depois: "
+"Antes de tudo neste turno, chame desenhar_planta (uma vez) e diga em meia frase, dentro da primeira frase da fala, que o mapa do caso dela está logo abaixo, sem falar em primeira pessoa. Depois: "
 O que o modelo lê do briefing não traz o mapa nem as frases dele: só uma versão compacta (a estrutura, as origens, cada nó com id, papel e título, cada seta com de, para e rótulo, e o título do objetivo) no bloco do briefing, depois que há um mapa.
 
 desenhar_planta
