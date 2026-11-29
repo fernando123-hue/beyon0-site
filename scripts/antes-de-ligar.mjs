@@ -19,7 +19,7 @@ export const MIGRATIONS = [
   '20261028120000_aviso_no_ar_so_no_ar.sql', '20261029120000_recados.sql', '20261030120000_confirmacao_automatica.sql', '20261030130000_atendente.sql',
   '20261110120000_jev_sombra.sql', '20261111120000_recado_whatsapp.sql', '20261113120000_aceite_versao.sql', '20261115120000_vigia.sql',
   '20261115130000_confirmacao_entrada.sql', '20261119120000_seguranca_pagamentos.sql', '20261120120000_desistencia_cliente.sql',
-  '20261126120000_link_no_email.sql', '20261127120000_disjuntor_sem_reacao.sql'
+  '20261126120000_link_no_email.sql', '20261127120000_disjuntor_sem_reacao.sql', '20261129120000_whatsapp.sql'
 ];
 /* o endereço do envio assinado, token inteiro; o grupo 1 é o projeto */
 const SUPABASE_EXATO = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/storage\/v1\/object\/upload\/sign\/$/;
