@@ -13,6 +13,7 @@ import * as evento from '../api/evento.mjs';
 import * as leads from '../api/leads.mjs';
 import * as painel from '../api/painel.mjs';
 import * as atendente from '../api/atendente.mjs';
+import * as whatsapp from '../api/whatsapp.mjs';
 import { LIMITE_BYTES as LIMITE_EVENTO } from '../api/_valida.mjs';
 import { naCloudflare } from '../api/_ambiente.mjs';
 import { normalizarIp } from '../api/_vendas/ip.mjs';
@@ -33,7 +34,9 @@ export const ROTAS = Object.freeze({
   leads:      { limite: BYTES_POR_UNIDADE * leads.LIMITE_BYTES, GET: leads.listar, POST: leads.criar },
   painel:     { limite: BYTES_POR_UNIDADE * painel.CORPO_MAX, GET: painel.ler, POST: painel.mudar },
   /* o atendente do site do CLIENTE: OPTIONS só aqui (preflight do navegador); a própria rota confere a origem contra os domínios do cliente */
-  atendente:  { limite: BYTES_POR_UNIDADE * atendente.LIMITE_BYTES, GET: atendente.GET, POST: atendente.POST, OPTIONS: atendente.OPTIONS }
+  atendente:  { limite: BYTES_POR_UNIDADE * atendente.LIMITE_BYTES, GET: atendente.GET, POST: atendente.POST, OPTIONS: atendente.OPTIONS },
+  /* o webhook da Kapso (WhatsApp da Beyon): desligado por padrão (WHATSAPP_LIGADO); ctx para responder 200 rápido e trabalhar no waitUntil */
+  whatsapp:   { limite: BYTES_POR_UNIDADE * whatsapp.LIMITE_BYTES, ctx: true, POST: (r, e, c) => whatsapp.receber(r, e, c) }
 });
 const METODOS = ['GET', 'POST', 'OPTIONS'];
 /* o HSTS igual ao das páginas (_headers): o _headers não vale para a resposta do Worker */
