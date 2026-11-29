@@ -50,15 +50,18 @@ O dono vê uma conversa de teste no número sandbox da Kapso e dá o "sim" antes
    formato não melhora com nova tentativa) e log com o motivo. Tolerâncias (revisão técnica, para um formato inesperado da
    Kapso não descartar mensagem verdadeira calado): `from` com "+" (sai), `phone_number_id` com a régua dos ids (UUID vale),
    `is_new_conversation` no topo ou dentro de `conversation`. Conferir com um aviso real do sandbox antes de ligar.
-   **Idade:** `message.timestamp` (segundos, dentro do corpo assinado) mais velho que 15 min ou mais de 5 min no futuro = 200
-   ignorado ("mensagem velha"). A Kapso não assina horário; sem isso, uma entrega capturada valeria para sempre. Sem o campo, a
-   idade não é conferida (a doc não garante o campo).
+   **Idade:** `message.timestamp` (dentro do corpo assinado; segundos, ms de 13 dígitos ou ISO 8601) mais velho que 15 min ou
+   mais de 5 min no futuro = 200 ignorado ("mensagem velha"). A Kapso não assina horário; sem isso, uma entrega capturada
+   valeria para sempre. Sem o campo, a idade não é conferida (a doc não garante o campo); com o campo num formato que não dá
+   para ler, a mensagem segue e o log avisa "horário não conferível" (rodada 2: formato novo não desliga a defesa calado).
+   Custo aceito: uma entrega atrasada mais de 15 min (Kapso voltando de pausa) se perde, com "mensagem velha" no log.
 7. **Repetido:** pelo `message.id`, que está no corpo ASSINADO (as duas revisões: a `X-Idempotency-Key` não é assinada, e
-   quem capturasse uma entrega a reenviaria com outra chave). Memória da instância (até 5.000 chaves, 15 min, o mesmo prazo da
-   idade). Repetido: 200 `{ok:true, repetido:true}`. O descarte que vale entre instâncias vem no PR 2, com a tabela. Os
+   quem capturasse uma entrega a reenviaria com outra chave). Memória da instância (até 5.000 chaves, 20 min = a idade máxima
+   mais a tolerância do futuro). Repetido: 200 `{ok:true, repetido:true}`. O descarte que vale entre instâncias vem no PR 2, com a tabela. Os
    cabeçalhos `X-Webhook-Event` e `X-Webhook-Batch` também não são assinados: o pior que trocá-los faz é a mensagem ser
    ignorada; o evento vai ao log só se casar com `[a-z._]{1,60}` (senão, "outro").
-8. **200 rápido:** o `processar(mensagem)` roda em `ctx.waitUntil` (no servidor local e nos testes, aguardado). Erro dentro dele
+8. **200 rápido:** o `processar(mensagem)` (`{id, de, texto, tipo, numeroId, conversaId, nova}`, mais `semTexto: true` quando
+   não é texto) roda em `ctx.waitUntil` (no servidor local e nos testes, aguardado). Erro dentro dele
    não muda a resposta: só log, sem conteúdo.
 
 ## O que o log pode ter
@@ -69,12 +72,16 @@ Evento, motivo, tamanho do texto, tipo da mensagem e os 12 primeiros caracteres 
 ## Fora deste PR
 
 Responder e banco (PR 2), passagem para humano e prazo de guarda (PR 3), mídia, lote, templates fora das 24 h. Antes de ligar:
-conferir que a regra de limite da zona na Cloudflare cobre `/api/whatsapp` (o freio da rota é por instância).
+conferir que a regra de limite da zona na Cloudflare cobre `/api/whatsapp` (o freio da rota é por instância), e depois de
+ligar, procurar no log do Worker "desligado: sem segredo" (ligada sem o segredo a rota fica 404 calada para fora; a Kapso
+tenta de novo e pausa o webhook). Para o PR 2 (revisão de segurança, rodada 2): `numeroId` e `conversaId` aceitam `.`, `/`,
+`+`, `=` e `:` (régua dos ids): montar a URL da API da Kapso SEMPRE com `encodeURIComponent` (ou régua própria
+`[A-Za-z0-9_-]`), e tratar `text.body` como entrada não confiável (injeção de prompt, regra 6 do Zero).
 
 ## Pronto quando
 
 Testes (vistos vermelhos antes) provam: desligado = 404 em todo método; sem segredo = 404 com aviso no log; assinatura errada, ausente, em maiúsculas trocada ou
 de outro corpo = 401 sem chamar `processar`; assinatura certa + mensagem de texto = 200 e `processar` recebe
-`{id, de, texto, tipo, numeroId, conversaId}`; evento de status = 200 ignorado; lote = 200 ignorado; repetido = 200 sem segundo
+`{id, de, texto, tipo, numeroId, conversaId, nova}`; evento de status = 200 ignorado; lote = 200 ignorado; repetido = 200 sem segundo
 `processar` (mesmo com outra `X-Idempotency-Key`); mensagem velha = 200 ignorado; erro no `processar` = 200 mesmo assim; log
 sem número e sem texto; e a rota pelo roteador do Worker (o `ctx` chega).

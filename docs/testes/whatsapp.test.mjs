@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, createHash } from 'node:crypto';
 import { receber, LIMITE_BYTES } from '../../api/whatsapp.mjs';
-import { assinaturaValida, lerMensagem, criarRepetidos, IDADE_MAX_MS } from '../../api/_whatsapp/entrada.mjs';
+import { assinaturaValida, lerMensagem, criarRepetidos, IDADE_MAX_MS, FUTURO_MAX_MS } from '../../api/_whatsapp/entrada.mjs';
 import { criarRoteador, ROTAS } from '../../cloudflare/rotas.mjs';
 
 const SEGREDO = 's'.repeat(40);
@@ -290,7 +290,7 @@ test('cabeçalho de evento estranho (não assinado) vai ao log só como "outro"'
 });
 test('desligada, pelo roteador do Worker: GET, POST e OPTIONS dão 404 igual a rota que não existe (sem allow)', async () => {
   const rotear = criarRoteador(ROTAS);
-  for (const method of ['GET', 'POST', 'OPTIONS']) {
+  for (const method of ['GET', 'POST', 'OPTIONS', 'PUT', 'DELETE', 'HEAD']) {   /* (segurança, rodada 2) PUT/DELETE/HEAD davam 405 com allow */
     const r = await rotear(new Request('https://beyonzero.com.br/api/whatsapp', { method, body: method === 'POST' ? '{}' : undefined }), {}, ctxFalso());
     const inexistente = await rotear(new Request('https://beyonzero.com.br/api/naoexiste', { method, body: method === 'POST' ? '{}' : undefined }), {}, ctxFalso());
     assert.equal(r.status, 404, method);
@@ -298,4 +298,49 @@ test('desligada, pelo roteador do Worker: GET, POST e OPTIONS dão 404 igual a r
     assert.equal(r.headers.get('allow'), null, method);
     assert.deepEqual(await r.json(), await inexistente.json(), method);
   }
+});
+
+/* ---- achados das revisões, rodada 2 (29/11) ---- */
+test('idade em outros formatos do horário: ms (13 dígitos) e ISO valem; formato que não dá para ler aceita, mas avisa no log', async () => {
+  const agora = Date.now();
+  const comTs = ts => { const c = corpoDe(); c.message.timestamp = ts; return c; };
+  const velhoMs = await chamar(pedido({ corpo: comTs(String(agora - IDADE_MAX_MS - 60e3)) }));
+  const velhoIso = await chamar(pedido({ corpo: comTs(new Date(agora - IDADE_MAX_MS - 60e3).toISOString()) }));
+  const velhoNumero = await chamar(pedido({ corpo: comTs(Math.floor((agora - IDADE_MAX_MS - 60e3) / 1000)) }));
+  for (const [nome, c] of [['ms', velhoMs], ['iso', velhoIso], ['número', velhoNumero]]) {
+    assert.deepEqual(c.corpo, { ok: true, ignorado: 'formato' }, nome);
+    assert.equal(c.vistas.length, 0, nome);
+  }
+  const recenteIso = await chamar(pedido({ corpo: comTs(new Date(agora - 30e3).toISOString()) }));
+  assert.equal(recenteIso.vistas.length, 1, 'ISO recente vale');
+  const estranho = await chamar(pedido({ corpo: comTs('ontem às 10h') }));
+  assert.equal(estranho.vistas.length, 1, 'formato desconhecido: a mensagem não se perde');
+  assert.ok(estranho.linhas.some(l => /horário não conferível/.test(l)), 'mas o log avisa que a idade não valeu');
+  assert.ok(!estranho.linhas.some(l => l.includes('ontem')), 'sem o conteúdo do campo no log');
+});
+test('o prazo padrão do repetido cobre a idade máxima mais a tolerância do futuro (revisão técnica, rodada 2)', () => {
+  const r = criarRepetidos();
+  assert.equal(r('a', 0), false);
+  assert.equal(r('a', IDADE_MAX_MS + FUTURO_MAX_MS - 1000), true, 'aos 19 min ainda é repetido');
+  assert.equal(r('b', 0), false);
+  assert.equal(r('b', IDADE_MAX_MS + FUTURO_MAX_MS + 1000), false, 'depois dos 20 min esquece (e a régua de idade já recusa)');
+});
+test('freio: a rajada vira 429 e o log ganha UMA linha por minuto, não uma por pedido', async () => {
+  const linhas = [];
+  let n429 = 0;
+  for (let i = 0; i < 620; i++) {
+    const req = new Request('https://beyonzero.com.br/api/whatsapp', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.77' }, body: '{}' });
+    const r = await receber(req, ENV, undefined, { processar: async () => {}, log: () => {}, repetidos: criarRepetidos(), agora: 1e12 });
+    if (r.status === 429) n429++;
+  }
+  assert.ok(n429 >= 19, 'acima de 600/min do mesmo IP sai 429: ' + n429);
+  const original = console.error;
+  console.error = (...a) => linhas.push(a.join(' '));
+  try {
+    for (let i = 0; i < 30; i++) {
+      const req = new Request('https://beyonzero.com.br/api/whatsapp', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.77' }, body: '{}' });
+      await receber(req, ENV, undefined, { processar: async () => {}, repetidos: criarRepetidos(), agora: 1e12 + 1000 });
+    }
+  } finally { console.error = original; }
+  assert.ok(linhas.filter(l => /freado/.test(l)).length <= 1, linhas.join('\n'));
 });

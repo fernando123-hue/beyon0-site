@@ -12,11 +12,13 @@ const ID = /^[A-Za-z0-9._:=+\/-]{1,200}$/;
 const NUMERO = /^\+?([0-9]{6,20})$/;
 const TIPO = /^[a-z_]{1,30}$/;
 const SEGUNDOS = /^[0-9]{9,11}$/;
+const MILISSEGUNDOS = /^[0-9]{13}$/;
+const ISO = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,9})?)?(Z|[+-][0-9]{2}:?[0-9]{2})$/;
 export const TEXTO_MAX = 4096;
 /* (revisão de segurança) a Kapso não assina horário: uma entrega capturada valeria para sempre. Mensagem com o horário
    da própria mensagem (message.timestamp, dentro do corpo assinado) mais velho que isto é descartada */
 export const IDADE_MAX_MS = 15 * 60e3;
-const FUTURO_MAX_MS = 5 * 60e3;
+export const FUTURO_MAX_MS = 5 * 60e3;
 
 export function assinaturaValida(corpoCru, assinatura, segredo) {
   if (typeof assinatura !== 'string' || !HEX_64.test(assinatura) || typeof segredo !== 'string' || !segredo) return false;
@@ -29,15 +31,26 @@ const proprio = (o, k) => (objeto(o) && Object.hasOwn(o, k) ? o[k] : undefined);
 const texto = (v, re) => (typeof v === 'string' && re.test(v) ? v : null);
 const ausente = v => v === undefined || v === null;
 
-/* o horário da mensagem: só o formato de segundos da Meta conta; sem ele (a doc não garante o campo) a idade não é conferida */
-function idadeRuim(m, agora) {
-  const ts = proprio(m, 'timestamp');
-  const s = typeof ts === 'number' ? String(ts) : ts;
-  if (typeof s !== 'string' || !SEGUNDOS.test(s)) return null;
-  const ms = Number(s) * 1000;
-  if (agora - ms > IDADE_MAX_MS) return 'mensagem velha';
-  if (ms - agora > FUTURO_MAX_MS) return 'mensagem do futuro';
+/* o horário da mensagem em ms: segundos da Meta (9-11 dígitos), ms (13 dígitos) ou ISO 8601; null quando não dá para ler */
+function horarioEmMs(ts) {
+  const s = typeof ts === 'number' && Number.isFinite(ts) ? String(Math.trunc(ts)) : ts;
+  if (typeof s !== 'string') return null;
+  if (SEGUNDOS.test(s)) return Number(s) * 1000;
+  if (MILISSEGUNDOS.test(s)) return Number(s);
+  if (ISO.test(s)) { const ms = Date.parse(s); return Number.isFinite(ms) ? ms : null; }
   return null;
+}
+
+/* { motivo } = descartar; { aviso } = aceita, mas a idade não foi conferida (revisão de segurança, rodada 2: formato novo do
+   horário não pode desligar a defesa calado: vai ao log). Sem o campo (a doc não garante) não há aviso */
+function conferirIdade(m, agora) {
+  const ts = proprio(m, 'timestamp');
+  if (ausente(ts)) return {};
+  const ms = horarioEmMs(ts);
+  if (ms === null) return { aviso: 'horário não conferível' };
+  if (agora - ms > IDADE_MAX_MS) return { motivo: 'mensagem velha' };
+  if (ms - agora > FUTURO_MAX_MS) return { motivo: 'mensagem do futuro' };
+  return {};
 }
 
 /* devolve { ok: true, mensagem } ou { ok: false, motivo } (o motivo vai ao log: nunca leva conteúdo) */
@@ -54,8 +67,8 @@ export function lerMensagem(corpo, agora = Date.now()) {
   const conversa = proprio(corpo, 'conversation');
   const numeroId = texto(proprio(corpo, 'phone_number_id'), ID) || texto(proprio(conversa, 'phone_number_id'), ID);
   if (!numeroId) return { ok: false, motivo: 'phone_number_id fora do formato' };
-  const velha = idadeRuim(m, agora);
-  if (velha) return { ok: false, motivo: velha };
+  const idade = conferirIdade(m, agora);
+  if (idade.motivo) return { ok: false, motivo: idade.motivo };
   let corpoTexto = null;
   if (tipo === 'text') {
     const t = proprio(proprio(m, 'text'), 'body');
@@ -65,13 +78,15 @@ export function lerMensagem(corpo, agora = Date.now()) {
   }
   const nova = proprio(corpo, 'is_new_conversation') === true || proprio(conversa, 'is_new_conversation') === true;
   const mensagem = { id, de: deCasado ? deCasado[1] : null, texto: corpoTexto, tipo, numeroId, conversaId: texto(proprio(conversa, 'id'), ID), nova };
-  return { ok: true, mensagem: corpoTexto === null ? { ...mensagem, semTexto: true } : mensagem };
+  return { ok: true, mensagem: corpoTexto === null ? { ...mensagem, semTexto: true } : mensagem, ...(idade.aviso ? { aviso: idade.aviso } : {}) };
 }
 
 /* repetidos na memória da instância (as novas tentativas da Kapso vêm em 10 s e 40 s). Não vale entre instâncias: o
    descarte durável vem com a tabela da conversa (PR 2), antes de o Zero responder. Devolve true quando a chave já foi
    vista dentro do prazo. */
-export function criarRepetidos({ max = 5000, ttlMs = IDADE_MAX_MS } = {}) {
+/* (revisão técnica, rodada 2) o prazo cobre a idade máxima MAIS a tolerância do futuro: com só 15 min, um reenvio entre 15 e
+   20 min de uma mensagem "do futuro" passaria pela régua de idade com a chave já esquecida */
+export function criarRepetidos({ max = 5000, ttlMs = IDADE_MAX_MS + FUTURO_MAX_MS } = {}) {
   const vistos = new Map();
   const visto = (chave, agora = Date.now()) => {
     const antes = vistos.get(chave);

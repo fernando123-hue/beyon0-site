@@ -36,8 +36,8 @@ export const ROTAS = Object.freeze({
   /* o atendente do site do CLIENTE: OPTIONS só aqui (preflight do navegador); a própria rota confere a origem contra os domínios do cliente */
   atendente:  { limite: BYTES_POR_UNIDADE * atendente.LIMITE_BYTES, GET: atendente.GET, POST: atendente.POST, OPTIONS: atendente.OPTIONS },
   /* o webhook da Kapso (WhatsApp da Beyon): desligado por padrão (WHATSAPP_LIGADO); ctx para responder 200 rápido e trabalhar no waitUntil.
-     GET e OPTIONS vão à mesma função (revisão de segurança): desligada, todo método dá 404, igual a rota que não existe (sem 405 com allow) */
-  whatsapp:   { limite: BYTES_POR_UNIDADE * whatsapp.LIMITE_BYTES, ctx: true, GET: (r, e, c) => whatsapp.receber(r, e, c), POST: (r, e, c) => whatsapp.receber(r, e, c), OPTIONS: (r, e, c) => whatsapp.receber(r, e, c) }
+     Desligada, oculta (revisão de segurança): todo método dá 404, igual a rota que não existe */
+  whatsapp:   { limite: BYTES_POR_UNIDADE * whatsapp.LIMITE_BYTES, ctx: true, oculta: env => !whatsapp.ligado(env), POST: (r, e, c) => whatsapp.receber(r, e, c) }
 });
 const METODOS = ['GET', 'POST', 'OPTIONS'];
 /* o HSTS igual ao das páginas (_headers): o _headers não vale para a resposta do Worker */
@@ -91,7 +91,8 @@ export function criarRoteador(rotas = ROTAS) {
     const url = new URL(request.url);
     const m = /^\/api\/([a-z]+)\/?$/.exec(url.pathname);
     const rota = m && Object.hasOwn(rotas, m[1]) ? rotas[m[1]] : null;
-    if (!rota) return json({ erro: 'Não encontrado.' }, 404);
+    /* oculta(env): a rota desligada responde igual a uma que não existe, em QUALQUER método (sem 405 com allow que a anuncie) */
+    if (!rota || (typeof rota.oculta === 'function' && rota.oculta(env))) return json({ erro: 'Não encontrado.' }, 404);
     const fn = METODOS.includes(request.method) && Object.hasOwn(rota, request.method) ? rota[request.method] : null;
     if (!fn) return json({ erro: 'Método não permitido.' }, 405, { allow: METODOS.filter(x => Object.hasOwn(rota, x)).join(', ') });
     try {   /* (a leitura do corpo também: se o cliente cortar no meio, sai o 500 com request_id, não a falha crua do runtime) */

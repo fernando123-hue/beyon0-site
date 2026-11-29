@@ -3,7 +3,7 @@
    PR 1: a porta de entrada. Entende a mensagem e entrega a um processar, que
    por enquanto só anota (o Zero responde no PR 2). Desligado por padrão.
    Ordem das defesas (docs/specs/2026-11-29-whatsapp-webhook.md):
-     1. desligado = 404 em todo método (igual a rota que não existe); ligado
+     1. desligado = 404 em todo método (o roteador a oculta: igual a rota que não existe); ligado
         sem segredo (32+) = 404 também, com um aviso no log por instância;
      2. só POST; freio por IP antes da assinatura; corpo limitado;
      3. assinatura X-Webhook-Signature sobre o corpo CRU, tempo constante (401);
@@ -26,6 +26,8 @@ const EVENTO_FORMATO = /^[a-z._]{1,60}$/;
 const freio = criarFreio({ max: 600, janelaMs: 60e3 });
 const repetidosDaInstancia = criarRepetidos();
 let avisouSemSegredo = false;
+const LOG_FREIO_MS = 60e3;
+let ultimoLogFreio = -Infinity;
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 const logPadrao = (...a) => console.error('[whatsapp]', ...a);
 const naoEncontrado = () => json({ erro: 'Não encontrado.' }, 404);
@@ -44,7 +46,11 @@ export async function receber(request, env, ctx, deps = {}) {
     return naoEncontrado();
   }
   if (request.method !== 'POST') return json({ erro: 'Método não permitido.' }, 405);
-  if (freio(ipDe(request), deps.agora)) { log('freado: rajada acima de 600/min do mesmo IP'); return json({ erro: 'Muitas requisições.' }, 429); }
+  if (freio(ipDe(request), deps.agora)) {
+    const t = deps.agora ?? Date.now();
+    if (t - ultimoLogFreio >= LOG_FREIO_MS || deps.log) { ultimoLogFreio = t; log('freado: rajada acima de 600/min do mesmo IP'); }   /* (revisão técnica 2) uma linha por minuto, não uma por pedido */
+    return json({ erro: 'Muitas requisições.' }, 429);
+  }
   if (Number(request.headers.get('content-length') || 0) > LIMITE_BYTES) return json({ erro: 'Corpo grande demais.' }, 413);
   const cru = Buffer.from(await request.arrayBuffer());
   if (cru.byteLength > LIMITE_BYTES) return json({ erro: 'Corpo grande demais.' }, 413);
@@ -63,6 +69,7 @@ export async function receber(request, env, ctx, deps = {}) {
   const agora = deps.agora ?? Date.now();
   const lido = lerMensagem(corpo, agora);
   if (!lido.ok) { log('ignorado: formato', { motivo: lido.motivo }); return json({ ok: true, ignorado: 'formato' }); }
+  if (lido.aviso) log('aviso: ' + lido.aviso + ' (a defesa da idade não valeu nesta mensagem)');
 
   const repetidos = deps.repetidos || repetidosDaInstancia;
   if (repetidos('m:' + lido.mensagem.id, agora)) return json({ ok: true, repetido: true });
@@ -77,4 +84,3 @@ export async function receber(request, env, ctx, deps = {}) {
 }
 
 export const POST = (request, ctx) => receber(request, process.env, ctx);
-export const GET = request => receber(request, process.env);
