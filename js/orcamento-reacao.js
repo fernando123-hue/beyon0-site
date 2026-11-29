@@ -23,7 +23,7 @@
   var LEITOR = 'js/mapa-vivo-ler.js';
   /* o ajuste no aparelho, nesta ordem (o mapa-ajuste lê o BZOracao ao carregar); o BZMapaForma já veio com o mapa (js/orcamento-planta.js, v3) */
   var AJUSTE = [{ src: 'js/oracao.js', global: 'BZOracao' }, { src: 'js/mapa-ajuste.js', global: 'BZMapaAjuste' }];
-  var ESPERA = 250, NOVA_MS = 1200;
+  var ESPERA = 250, NOVA_MS = 1200, ESPERA_ENVIO_MS = 1500;   /* (Enter rápido) o teto da espera pela reação no envio */
   var NS = 'http://www.w3.org/2000/svg';
   var ehObjeto = function (o) { return !!o && typeof o === 'object' && !Array.isArray(o); };
   /* a flag: com ela ligada o estado sempre traz planta_editavel (api/_vendas/fluxo.mjs); desligada, a chave nem existe */
@@ -298,8 +298,21 @@
         return r && r.ok ? { acao: ajuste.acao, peca: ajuste.peca } : null;
       } catch (e) { falharAjuste(e); return null; }
     }
+    /* (Enter rápido, 29/11) o envio sem esboço firme espera a reação DESTA frase (js/orcamento-anotacao.js) até ESPERA_ENVIO_MS; chegou a tempo e
+       a tabela aplica, vira o rascunho da mensagem; tarde, erro ou sem anotação, a mensagem sai sem rascunho (como hoje). Nunca rejeita */
+    function rascunhoDoEnvio(texto) {
+      try {
+        var A = win.BZOrcAnotacao, p = A && typeof A.reacaoDoEnvio === 'function' ? A.reacaoDoEnvio(texto) : null;
+        if (!p || typeof p.then !== 'function') return Promise.resolve(null);
+        return new Promise(function (ok) {
+          var feito = false, id = win.setTimeout(function () { if (!feito) { feito = true; ok(null); } }, ESPERA_ENVIO_MS);
+          var fim = function (v) { if (feito) return; feito = true; win.clearTimeout(id); ok(v); };
+          p.then(function (aj) { fim(rascunhoDoAjuste(aj)); }, function () { fim(null); });
+        });
+      } catch (e) { falharAjuste(e); return Promise.resolve(null); }
+    }
 
-    return { atualizar: atualizar, precisaDoServidor: precisaDoServidor, ajusteDoServidor: ajusteDoServidor, rascunhoFirme: rascunhoFirme, rascunhoDoAjuste: rascunhoDoAjuste, _estado: st, _reagir: reagir };
+    return { atualizar: atualizar, precisaDoServidor: precisaDoServidor, ajusteDoServidor: ajusteDoServidor, rascunhoFirme: rascunhoFirme, rascunhoDoAjuste: rascunhoDoAjuste, rascunhoDoEnvio: rascunhoDoEnvio, _estado: st, _reagir: reagir };
   }
 
   return { criar: criar, ESPERA: ESPERA, LEITOR: LEITOR, ligada: ligada };

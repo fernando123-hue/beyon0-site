@@ -414,6 +414,9 @@
     return !!E && E.mensagens.filter(function (m) { return m.papel !== 'agente'; }).slice(velha.antes).some(function (m) { return falaConfere(m.conteudo, velha.texto); });
   }
   /* (mapa vivo, Fase 3, PR 3b) o esboço que a tela firmou no Enter vai como dica (js/orcamento-reacao.js; ouvido antes deste envio) */
+  function rascunhoDoEnvio(texto) {
+    try { var R = window.BZOrcReacao; return R && typeof R.rascunhoDoEnvio === 'function' ? R.rascunhoDoEnvio(texto) : Promise.resolve(null); } catch (e) { return Promise.resolve(null); }
+  }
   function rascunhoFirme(texto) {
     try { var R = window.BZOrcReacao; return R && typeof R.rascunhoFirme === 'function' ? R.rascunhoFirme(texto) : null; } catch (e) { return null; }
   }
@@ -441,7 +444,10 @@
     ocupado(true);
     anunciar('Analisando…');
     var r;
-    try { r = await API.mensagem(texto, Toques.pendentes(), rascunhoFirme(texto)); }
+    /* (Mapa vivo, Enter rápido, 29/11) sem esboço firme, a reação desta frase ainda pode chegar: espera até 1,5 s (js/orcamento-reacao.js) */
+    var rasc = rascunhoFirme(texto);
+    if (!rasc) rasc = await rascunhoDoEnvio(texto);
+    try { r = await API.mensagem(texto, Toques.pendentes(), rasc); }
     catch (e) { return await falhaNoEnvio(e, texto, minha, antes); }
     ocupado(false);
     Toques.entregues();   /* (os toques foram junto: as perguntas fixas que faltavam saem de cena) */

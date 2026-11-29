@@ -556,7 +556,9 @@ test('PR 3b: rascunhoFirme só depois do Enter com esboço (o local ou o do serv
 
 test('PR 3b: a mensagem leva o rascunho firme (orcamento.js pergunta ao esboço; a API só o põe no corpo quando é objeto)', () => {
   const orc = lerFonte('js/orcamento.js'), api = lerFonte('js/orcamento-api.js');
-  assert.match(orc, /API\.mensagem\(texto, Toques\.pendentes\(\), rascunhoFirme\(texto\)\)/);
+  /* (Enter rápido, 29/11) o firme continua primeiro; sem ele, o da reação do envio (teste no fim do arquivo) */
+  assert.match(orc, /var rasc = rascunhoFirme\(texto\);/);
+  assert.match(orc, /API\.mensagem\(texto, Toques\.pendentes\(\), rasc\)/);
   assert.match(api, /mensagem: async function \(texto, respostas, rascunho\)/);
   assert.match(api, /rascunho && typeof rascunho === 'object'/);
 });
@@ -589,4 +591,33 @@ test('Enter rápido: rascunhoDoAjuste só aceita o par que a tabela aplica ao of
   const sem = ambienteMapa();
   sem.api.atualizar(LIGADA);
   assert.equal(sem.api.rascunhoDoAjuste(GALERIA), null, 'sem mapa oficial');
+});
+
+/* (29/11, Enter rápido) a espera do envio: a reação da frase (BZOrcAnotacao.reacaoDoEnvio) vira rascunho se chega em até 1,5 s; depois disso,
+   erro, peça fora da tabela ou sem anotação, a mensagem sai sem rascunho. O js/orcamento.js só usa isto quando o esboço não estava firme */
+test('Enter rápido: rascunhoDoEnvio espera a reação da frase até 1,5 s; tarde, com erro ou sem anotação, null', async () => {
+  const a = ambienteMapa();
+  a.api.atualizar(comPlanta());
+  let resolver;
+  a.w.BZOrcAnotacao = { reacaoDoEnvio: (t) => (t === SEM_ROTA ? new Promise((ok) => { resolver = ok; }) : null) };
+  const p = a.api.rascunhoDoEnvio(SEM_ROTA);
+  a.w.avancar(800);
+  resolver(GALERIA);
+  assert.deepEqual(await p, { acao: 'entra', peca: 'galeria' }, 'chegou a tempo');
+  const tarde = a.api.rascunhoDoEnvio(SEM_ROTA);
+  a.w.avancar(1500);
+  assert.equal(await tarde, null, 'passou de 1,5 s: sai sem rascunho');
+  resolver(GALERIA);
+  assert.equal(await a.api.rascunhoDoEnvio('frase sem reação nenhuma aqui'), null, 'sem reação da frase');
+  a.w.BZOrcAnotacao = { reacaoDoEnvio: () => Promise.reject(new Error('rede')) };
+  assert.equal(await a.api.rascunhoDoEnvio(SEM_ROTA), null, 'erro: sem rascunho');
+  a.w.BZOrcAnotacao = { reacaoDoEnvio: () => Promise.resolve({ acao: 'entra', peca: 'loja' }) };
+  assert.equal(await a.api.rascunhoDoEnvio(SEM_ROTA), null, 'peça fora da tabela');
+  delete a.w.BZOrcAnotacao;
+  assert.equal(await a.api.rascunhoDoEnvio(SEM_ROTA), null, 'sem anotação na página');
+});
+test('Enter rápido: o js/orcamento.js manda o rascunho firme ou, sem ele, o da reação do envio', () => {
+  const fonte = lerFonte('js/orcamento.js');
+  assert.match(fonte, /var rasc = rascunhoFirme\(texto\);\s*if \(!rasc\) rasc = await rascunhoDoEnvio\(texto\);/);
+  assert.match(fonte, /API\.mensagem\(texto, Toques\.pendentes\(\), rasc\)/);
 });
