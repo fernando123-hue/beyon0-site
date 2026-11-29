@@ -346,7 +346,8 @@ export function comMarcadores(texto, e, { completo = null } = {}) {
     const temCompleto = Number.isFinite(completo) && completo > 0;
     const base = MARCADOR_COMPLETO.test(original) ? arrumarCompleto(original, temCompleto) : original;
     const valores = { ...v, completo: temCompleto ? completo : null };
-    return { texto: base.replace(MARCADOR, (_, a, b) => { const campo = CAMPO[String(a || b).toLowerCase()]; return campo && valores[campo] !== null ? dinheiro(valores[campo]) : ''; }).replace(/ {2,}/g, ' '), semEstimativa: false };
+    /* (29/11, IA real) a fala com o valor sai num bloco só: a linha em branco (parágrafo) vira espaço, como o turno do valor manda */
+    return { texto: base.replace(MARCADOR, (_, a, b) => { const campo = CAMPO[String(a || b).toLowerCase()]; return campo && valores[campo] !== null ? dinheiro(valores[campo]) : ''; }).replace(/[ \t]*\n[ \t]*\n\s*/g, ' ').replace(/ {2,}/g, ' '), semEstimativa: false };
   }
   let jaAvisou = false;
   const saida = [];

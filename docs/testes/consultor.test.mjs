@@ -628,7 +628,8 @@ test('turno do valor: 4 frases curtas num bloco só, a referência do completo e
 test('avaliador: barra dizer o que o conselho pede e a fala em dois blocos, sem barrar o aviso com o motivo', async () => {
   const { REGRAS_GERAIS } = await import('../avaliacao/consultor.mjs');
   const falhas = r => REGRAS_GERAIS.filter(([, ok]) => !ok(r)).map(([n]) => n);
-  for (const r of ['Ele é informativo, como pede a OAB.', 'O site é informativo, como exige o CRO.', 'A OAB não deixa pôr preço.', 'O conselho proíbe depoimento.', 'É o que o CREFITO determina.'])
+  for (const r of ['Ele é informativo, como pede a OAB.', 'O site é informativo, como exige o CRO.', 'A OAB não deixa pôr preço.', 'O conselho proíbe depoimento.', 'É o que o CREFITO determina.',
+    'Ele é informativo, como pedem as regras de propaganda da área.'])
     assert.ok(falhas(r).includes('não diz o que o conselho pede'), r);
   for (const r of ['O institucional mostra quem você é; as regras de propaganda são da OAB, vale conferir com ela.', 'Vale conferir as regras de propaganda com o CRO.', 'As regras de propaganda são do conselho de quem faz os procedimentos, vale conferir.'])
     assert.deepEqual(falhas(r).filter(n => n === 'não diz o que o conselho pede'), [], r);
