@@ -260,6 +260,11 @@ export function avisoRegulado(nicho, { pediuAgora = false } = {}) {
    tempo quadrático (8 mil espaços, ~5 s por regex) */
 const MARCADOR = /\[\[[ \t]{0,3}([^\[\]\n]{1,30}?)[ \t]{0,3}\]\]|\[[ \t]{0,3}(total|sinal|restante)[ \t]{0,3}\]/gi;
 const TEM_MARCADOR = /\[\[[ \t]{0,3}[^\[\]\n]{1,30}?[ \t]{0,3}\]\]|\[[ \t]{0,3}(?:total|sinal|restante)[ \t]{0,3}\]/i;
+/* (revisão de segurança do ramo) o limite acima não pode deixar marcador cru: o espaço (com quebra de linha) colado no "[[" e no "]]" sai
+   antes, em tempo linear (cada \s+ começa num colchete ou logo depois de um caractere que não é espaço, e o recuo fica no próprio trecho) */
+export const marcadorNormal = t => String(t ?? '')
+  .replace(/\[\[\s+(?=[^\s\]])/g, '[[').replace(/(?<=\[\[[^\[\]\n]{0,30}[^\s\[\]])\s+\]/g, ']')
+  .replace(/\[\s+(?=(?:total|sinal|restante)\s{0,3}\])/gi, '[').replace(/(?<=\[(?:total|sinal|restante))\s+\]/gi, ']');
 const CAMPO = { total: 'total', valor: 'total', 'valor total': 'total', preco: 'total', 'preço': 'total', sinal: 'sinal', entrada: 'sinal', restante: 'restante', resto: 'restante',
   completo: 'completo', 'pacote completo': 'completo' };
 const MARCADOR_COMPLETO = /\[\[[ \t]{0,3}(?:pacote\s+)?completo[ \t]{0,3}\]\]/i;
@@ -309,7 +314,7 @@ function valoresDe(e) {
   return { total, sinal, restante: Math.round((total - sinal) * 100) / 100 };
 }
 /* a resposta traz marcador, mas não há estimativa válida: o agente dá ao modelo mais uma volta para chamar estimar */
-export const marcadorSemValor = (texto, e) => TEM_MARCADOR.test(String(texto ?? '')) && !valoresDe(e);
+export const marcadorSemValor = (texto, e) => TEM_MARCADOR.test(marcadorNormal(texto)) && !valoresDe(e);
 
 /* ---------- 4. a anotação interna que vaza ---------- */
 /* o modelo às vezes escreve a chamada de ferramenta ou o botão como texto ("[estimar: ...]", "[Botão DEIXAR UM RECADO apareceu...]"):
@@ -352,7 +357,7 @@ function semColcheteSolto(t) {
   return fora.size ? t.split('').filter((_, i) => !fora.has(i)).join('') : t;   /* (split por unidade UTF-16: os mesmos índices do laço) */
 }
 export function comMarcadores(texto, e, { completo = null } = {}) {
-  const original = String(texto).replace(MARCADOR_TORTO, (_, nome) => '[[' + nome + ']]');
+  const original = marcadorNormal(texto).replace(MARCADOR_TORTO, (_, nome) => '[[' + nome + ']]');
   if (!TEM_MARCADOR.test(original)) return { texto: original, semEstimativa: false };
   const v = valoresDe(e);
   if (v) {

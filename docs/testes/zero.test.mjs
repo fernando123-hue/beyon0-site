@@ -15,7 +15,7 @@ import { PAPEIS, TETOS, custoUsd, RESERVA_USD } from '../../api/_ia/config.mjs';
 import { MAX_VERSOES } from '../../api/_vendas/planta.mjs';
 import {
   RECADO_FIXO, ETIQUETA, ABERTURA_PADRAO, ABERTURAS, semPromessaDeRecado, nichoRegulado, pedeItemProibido,
-  garantirRegulado, comMarcadores, briefingSemProibidos, respostaRegulado, semNotacaoInterna, pedeValor, garantirValor, cortarEmFrase, semPromessaDeDesconto
+  garantirRegulado, comMarcadores, marcadorSemValor, briefingSemProibidos, respostaRegulado, semNotacaoInterna, pedeValor, garantirValor, cortarEmFrase, semPromessaDeDesconto
 } from '../../api/_vendas/zero.mjs';
 import { semPromessaDeSuporte, semMensalidadeDoAtendente, SUPORTE_FIXO, ATENDENTE_FIXO, PONTUACAO, CONTRASTE, limpa } from '../../api/_vendas/travas-promessa.mjs';
 import { SUPORTE_PEGAR, SUPORTE_PASSAR, MENSALIDADE_PEGAR, MENSALIDADE_PASSAR, FUROS_CONHECIDOS } from './travas-promessa-casos.mjs';
@@ -1171,6 +1171,13 @@ test('marcadores: "[[" com milhares de espaços (ou de "[") não demora, e o mar
   assert.ok(performance.now() - ini < 1500, 'responde rápido: ' + (performance.now() - ini).toFixed(1) + ' ms');
   assert.equal(comMarcadores('Fica [[ total ]] e [[  sinal  ]].', e).texto, 'Fica R$ 2.900 e R$ 1.160.');
   assert.equal(comMarcadores('Fica [ total ].', e).texto, 'Fica R$ 2.900.');
+  /* o limite de espaços não pode deixar marcador cru: muitos espaços ou quebra de linha dentro dele seguem trocados */
+  assert.equal(comMarcadores('Fica [[\ntotal\n]] e [[        sinal        ]].', e).texto, 'Fica R$ 2.900 e R$ 1.160.');
+  assert.equal(comMarcadores('O completo sai [[\t\t\t\t\tcompleto ]].', e, { completo: 17950 }).texto, 'O completo sai R$ 17.950.');
+  for (const t of ['Fica [[\ntotal]].', 'Fica [[total\n]].', 'Fica [[\r\ntotal]].', 'Fica [[ \n total]].', 'Fica [ \n total ].', 'Fica [[total\n].', 'Fica [[    total]].'])
+    assert.equal(comMarcadores(t, e).texto, 'Fica R$ 2.900.', JSON.stringify(t));
+  assert.equal(marcadorSemValor('Fica [[\ntotal]].', null), true, 'sem estimativa, o marcador com quebra ainda pede o estimar');
+  assert.equal(comMarcadores('Texto [ comum ] e fim ]', e).texto, 'Texto [ comum ] e fim ]', 'sem marcador, nada muda');
 });
 
 test('travas de resultado e garantia: entrada estranha não quebra nem demora (ReDoS: 50 mil caracteres patológicos)', () => {
