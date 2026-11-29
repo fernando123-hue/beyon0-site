@@ -288,7 +288,18 @@
       return aj.firme && aj.firmeAjuste && typeof texto === 'string' && texto.trim() === aj.firmeTexto ? { acao: aj.firmeAjuste.acao, peca: aj.firmeAjuste.peca } : null;
     }
 
-    return { atualizar: atualizar, precisaDoServidor: precisaDoServidor, ajusteDoServidor: ajusteDoServidor, rascunhoFirme: rascunhoFirme, _estado: st, _reagir: reagir };
+    /* (Enter rápido, 29/11) a reação que chegou para o ENVIO (js/orcamento-anotacao.js, reacaoDoEnvio) vira o rascunho da mensagem só se a
+       tabela aplica a peça ao mapa oficial (o mesmo aplicarAjuste do esboço); cópia { acao, peca } ou null. Não desenha: depois do envio o mapa
+       oficial vem da resposta */
+    function rascunhoDoAjuste(ajuste) {
+      try {
+        if (!prontoParaAjuste() || !ehObjeto(ajuste) || typeof ajuste.acao !== 'string' || typeof ajuste.peca !== 'string') return null;
+        var r = win.BZMapaAjuste.aplicarAjuste(aj.oficial, { acao: ajuste.acao, peca: ajuste.peca });
+        return r && r.ok ? { acao: ajuste.acao, peca: ajuste.peca } : null;
+      } catch (e) { falharAjuste(e); return null; }
+    }
+
+    return { atualizar: atualizar, precisaDoServidor: precisaDoServidor, ajusteDoServidor: ajusteDoServidor, rascunhoFirme: rascunhoFirme, rascunhoDoAjuste: rascunhoDoAjuste, _estado: st, _reagir: reagir };
   }
 
   return { criar: criar, ESPERA: ESPERA, LEITOR: LEITOR, ligada: ligada };

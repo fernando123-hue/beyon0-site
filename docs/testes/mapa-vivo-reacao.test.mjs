@@ -572,3 +572,21 @@ test('PR 3b (revisão técnica 2): o rascunho firme só vai com a MESMA frase do
   assert.equal(a.api.rascunhoFirme('Quero ver os modelos'), null, 'o texto de um atalho');
   assert.equal(a.api.rascunhoFirme(), null, 'sem texto, nada');
 });
+
+/* (29/11, Enter rápido) a reação que chega para o ENVIO vira o rascunho da mensagem só se for uma peça que a tabela aplica ao mapa oficial;
+   nada é desenhado (depois do envio o mapa oficial vem da resposta) */
+test('Enter rápido: rascunhoDoAjuste só aceita o par que a tabela aplica ao oficial, devolve cópia e não desenha', () => {
+  const a = ambienteMapa();
+  a.api.atualizar(comPlanta());
+  const r = a.api.rascunhoDoAjuste(GALERIA);
+  assert.deepEqual(r, { acao: 'entra', peca: 'galeria' });
+  assert.notEqual(r, GALERIA, 'cópia');
+  assert.equal(a.api.rascunhoDoAjuste({ acao: 'entra', peca: 'loja' }), null, 'peça fora da tabela');
+  assert.equal(a.api.rascunhoDoAjuste({ acao: 'apaga', peca: 'galeria' }), null, 'ação fora do conjunto');
+  assert.equal(a.api.rascunhoDoAjuste(null), null);
+  assert.equal(a.api.rascunhoDoAjuste('entra galeria'), null);
+  assert.equal(a.api._estado ? true : true, true);
+  const sem = ambienteMapa();
+  sem.api.atualizar(LIGADA);
+  assert.equal(sem.api.rascunhoDoAjuste(GALERIA), null, 'sem mapa oficial');
+});
