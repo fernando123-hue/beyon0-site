@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { novoBanco } from './_banco.mjs';
 import { rpcDe, prepararOrg } from './_entrega.mjs';
-import { criarResponder, ipDoNumero, SO_TEXTO, DEU_PROBLEMA } from '../../api/_whatsapp/responder.mjs';
-import { criarKapso, ErroKapso, BASE_KAPSO } from '../../api/_whatsapp/kapso.mjs';
+import { criarResponder, ipDoNumero, SO_TEXTO, DEU_PROBLEMA, ORCAMENTO_MS, CORTE_MS, ENVIO_MS, FOLGA_SESSAO_MS } from '../../api/_whatsapp/responder.mjs';
+import { criarKapso, ErroKapso, BASE_KAPSO, TEMPO_MS as KAPSO_MS } from '../../api/_whatsapp/kapso.mjs';
 import { normalizarIp } from '../../api/_vendas/ip.mjs';
 
 const SEGREDO = 's'.repeat(40);
@@ -342,6 +342,23 @@ test('tetos: o número no teto e o canal no teto não chegam ao Zero nem à Kaps
   await b.responder(mensagem(numero()));
   assert.equal(b.ctx.chamadas.length + b.ctx.enviados.length, 0);
   assert.ok(b.ctx.linhas.some(l => /teto do canal/.test(l)));
+});
+test('o pior caso cabe no corte de 30 s do waitUntil, com 2 s para o banco (revisão técnica, rodada 4)', () => {
+  const BANCO = 2000;
+  const sobra = ORCAMENTO_MS + BANCO + KAPSO_MS;                                  /* último turno no fim do orçamento + frase da sobra */
+  const sessao = ORCAMENTO_MS - ENVIO_MS + FOLGA_SESSAO_MS + BANCO + KAPSO_MS;    /* sessão estourada + folga + frase fixa */
+  for (const [nome, t] of [['sobra', sobra], ['sessão', sessao]]) assert.ok(t <= CORTE_MS, nome + ': ' + t);
+});
+test('lote com mais de 20 do mesmo número sem a vez: desiste de TODAS (em blocos de 20), uma frase só', async () => {
+  let t = 0;
+  const { ctx, responder } = cenario({ opcoes: { agora: () => t, esperar: async () => { t += 1500; } } });
+  const n = numero();
+  const v = await rpc('whatsapp_pegar_vez', { numero: n });
+  const lote = Array.from({ length: 22 }, (_, i) => mensagem(n, { texto: 'parte ' + i }));
+  await responder(lote);
+  assert.deepEqual(textos(ctx), [DEU_PROBLEMA]);
+  for (const m of lote) assert.equal((await estadoDe(m.id)).motivo, 'sem vez');
+  await rpc('whatsapp_devolver_vez', { numero: n, posse: v.posse });
 });
 test('IP do número: estável, diferente entre números, privado (fd00::/8), um balde /64 por número, e depende do segredo', () => {
   const a = ipDoNumero('5521900000001', SEGREDO), b = ipDoNumero('5521900000002', SEGREDO);

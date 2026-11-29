@@ -153,3 +153,11 @@ Riscos aceitos: a pessoa cuja mensagem foi tomada por uma instância cortada só
 técnica, 4); a trava do `receber` não tem teste de concorrência (PGlite é um processo só; a conferência é do revisor de banco:
 `xact_lock` solta no commit, certa para o pooler em modo transação); a contagem por número soma as barradas (quem inunda
 continua barrado enquanto insiste: intencional).
+
+## Rodada 4 da revisão técnica (29/11): o orçamento cai para 23 s
+
+APROVA COM RESSALVAS. A média: com 25 s, o último turno no fim do orçamento + a frase da sobra com a Kapso lenta (5 s) passava
+dos 30 s do corte, e a frase se perdia. O orçamento é agora **23 s** (as menções a "25 s" acima valem como 23 s). Um teste soma o
+pior caso com 2 s para o banco: sobra (23 + 2 + 5 = 30) e sessão estourada (23 − 5 + 3 + 2 + 5 = 28) cabem no corte. Desistir
+vai em blocos de 20 (um lote com mais de 20 do mesmo número desiste de todas). Registrado: o envio é "pelo menos uma vez": a
+instância cortada depois do envio e antes da marca faz a próxima vez responder de novo (janela de milissegundos).

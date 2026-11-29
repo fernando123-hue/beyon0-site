@@ -2,7 +2,7 @@
    O ZERO RESPONDE PELO WHATSAPP (PR 2a, docs/specs/2026-11-29-whatsapp-zero-responde.md).
    O servidor faz o papel do navegador: o número é um visitante anônimo do Zero com uma conversa do site, e a mensagem passa
    pelo MESMO atender de api/vendas.mjs (acao=mensagem): valem todas as travas do Zero.
-   TEMPO (revisões, rodada 1): o waitUntil da Cloudflare corta em 30 s depois do 200. Tudo aqui cabe num orçamento de 25 s:
+   TEMPO (revisões, rodada 1): o waitUntil da Cloudflare corta em 30 s depois do 200. Tudo aqui cabe num orçamento de 23 s (rodada 4: 25 s + a frase da sobra com a Kapso lenta passava dos 30 s):
      1. guarda as mensagens (message_id único = repetido entre instâncias; tetos por número e do canal; o texto fica até ser
         respondido);
      2. pega a VEZ do número em passos curtos (token de posse). Sem ela dentro do orçamento, DESISTE das suas que ainda
@@ -22,12 +22,13 @@ import { ErroKapso } from './kapso.mjs';
 
 export const TETO_CANAL_PADRAO = 100;   /* respostas em 24 h: ~US$ 0,05 por turno → custo limitado, sem comer os US$ 25/dia do site */
 export const TETO_NUMERO = 30;
-export const ORCAMENTO_MS = 25e3;
+export const ORCAMENTO_MS = 23e3;
+export const CORTE_MS = 30e3;      /* o waitUntil da Cloudflare: o pior caso tem de caber aqui (teste) */
 const PASSO_VEZ_MS = 1500;
-const FOLGA_SESSAO_MS = 3000;     /* sessão que estourou: espera isto para gravar o refresh novo (cabe antes do corte de 30 s) */
+export const FOLGA_SESSAO_MS = 3000;     /* sessão que estourou: espera isto para gravar o refresh novo (cabe antes do corte de 30 s) */
 const VEZ_SEGUNDOS = 45;           /* maior que os 30 s do waitUntil: quem foi cortado no meio solta sozinho */
 const RODADA_MINIMA_MS = 12e3;     /* só começa um turno do Zero com isto de orçamento */
-const ENVIO_MS = 5e3;              /* o que fica guardado para a Kapso depois do Zero */
+export const ENVIO_MS = 5e3;              /* o que fica guardado para a Kapso depois do Zero */
 const RODADAS_MAX = 3;
 const ALERTA_CANAL = 0.8;          /* fração do teto do canal que vira alerta no log (rodada 2: o dono vê antes de calar) */
 const TEXTO_TURNO_MAX = 1900;      /* o Zero aceita até 2.000 caracteres por mensagem (limparMensagem) */
@@ -56,7 +57,11 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
   const seguro = (rotulo, p) => p.catch(e => { log(rotulo + ' falhou', { motivo: motivoDe(e) }); return null; });
   const marcar = (ids, estado, motivo, extra = {}) => (ids.length ? seguro('marcar', banco('whatsapp_marcar', { ids, estado, ...(motivo ? { motivo } : {}), ...extra })) : null);
   /* desistir: só das que ainda estão pendentes (a tomada segue com quem tem a vez); devolve quantas largou */
-  const desistir = async (ids, motivo) => { const r = await marcar(ids.slice(0, 20), 'falhou', motivo, { so_pendente: true }); return (r && r.marcadas) || 0; };
+  const desistir = async (ids, motivo) => {
+    let n = 0;
+    for (let i = 0; i < ids.length; i += 20) { const r = await marcar(ids.slice(i, i + 20), 'falhou', motivo, { so_pendente: true }); n += (r && r.marcadas) || 0; }
+    return n;
+  };
   const enviar = (m, texto) => kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto });
   const avisarProblema = m => seguro('envio', enviar(m, DEU_PROBLEMA));
 
