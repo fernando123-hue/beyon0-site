@@ -7,6 +7,7 @@
         60 dias, o contato dele em 12 meses, e o texto da conversa de quem pagou em 30 dias (menos contestação)
      2. retenção das métricas (~13 meses; antes era feita ao ABRIR o painel)
      1b. o recado (o único lugar de feedback do site): apagado 60 dias depois de criado, lido ou não (app.rotinas_recados)
+     1c. o WhatsApp da Beyon (PR 2a): mensagens recebidas em 7 dias, contatos 60 dias depois da última mensagem (app.rotinas_whatsapp)
      2b. o pedido de modelos (PR 2a): vence o pedido herdado que ficou "aguardando" (desde 30/10 todo pedido nasce confirmado; sem efeito novo) e apaga o hash do telefone e as redes no prazo
      2c. (PR 3b-2) a limpeza e a reconciliação do armazém do material (reserva vencida, objeto sem linha, importado há 7 dias)
      2d. (PR 3b-3) os alarmes de prazo da entrega (prazo vencido, 30 dias sem material, 3 dias do restante) e a retenção da lista de ajustes: 1 subpedido.
@@ -66,6 +67,9 @@ export async function executar(request, env, deps = {}) {
   let atendente = null;   /* o atendente do site do cliente: conversas 60 dias (app.rotinas_atendente): 1 subpedido */
   try { atendente = await banco('rotinas_atendente', {}); }
   catch (e) { falhou('atendente', e); }
+  let whatsapp = null;   /* (PR 2a do WhatsApp) mensagens recebidas 7 dias, contatos 60 dias depois da última (app.rotinas_whatsapp): 1 subpedido */
+  try { whatsapp = await banco('rotinas_whatsapp', {}); }
+  catch (e) { falhou('whatsapp', e); }
   let pedidos = null;
   try { pedidos = await banco('vendas_expirar_pedidos', {}); }
   catch (e) { falhou('pedidos', e); }
@@ -108,7 +112,7 @@ export async function executar(request, env, deps = {}) {
   }
 
   /* sem canal de aviso no celular (o app próprio ainda não existe): o resumo do dia fica no log e no banco, nada é enviado */
-  log({ nivel: falhas.length ? 'erro' : 'info', evento: 'diária', retencao, recados, atendente, pedidos, abandonadas, alertas: saude.alertas.map(a => a.tipo), material, entregas, falhas, parcial, subpedidos: gasto.gastos() });
+  log({ nivel: falhas.length ? 'erro' : 'info', evento: 'diária', retencao, recados, atendente, whatsapp, pedidos, abandonadas, alertas: saude.alertas.map(a => a.tipo), material, entregas, falhas, parcial, subpedidos: gasto.gastos() });
   if (parcial) log({ nivel: 'aviso', evento: 'rotina parcial', subpedidos: gasto.gastos() });
-  return json({ ok: !falhas.length, parcial, retencao, recados, atendente, pedidos, material, saude });
+  return json({ ok: !falhas.length, parcial, retencao, recados, atendente, whatsapp, pedidos, material, saude });
 }

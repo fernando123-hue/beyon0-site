@@ -17,6 +17,11 @@
    ========================================================================== */
 import { assinaturaValida, lerMensagem, criarRepetidos, resumoDoNumero } from './_whatsapp/entrada.mjs';
 import { criarFreio, ipDe } from './_freio.mjs';
+import { criarKapso } from './_whatsapp/kapso.mjs';
+import { criarResponder, TETO_DIA_PADRAO } from './_whatsapp/responder.mjs';
+import { criarTransporte } from './_vendas/transporte.mjs';
+import { criarVisitantes } from './_vendas/visitante.mjs';
+import { atender } from './vendas.mjs';
 
 export const LIMITE_BYTES = 65536;
 const SEGREDO_MIN = 32;
@@ -32,8 +37,22 @@ const json = (dados, status = 200) => new Response(JSON.stringify(dados), { stat
 const logPadrao = (...a) => console.error('[whatsapp]', ...a);
 const naoEncontrado = () => json({ erro: 'Não encontrado.' }, 404);
 
-/* até o PR 2 o processar só anota que chegou (sem conteúdo) */
+/* sem a chave da Kapso ou sem o banco, o processar só anota que chegou (sem conteúdo), como no PR 1 */
 const anotar = (log, segredo) => async m => { log('recebida', { tipo: m.tipo, tamanho: m.texto ? m.texto.length : 0, numero: resumoDoNumero(m.de, segredo), nova: m.nova }); };
+
+/* (PR 2a) o processar de verdade: o Zero responde pelo mesmo caminho do site (api/_whatsapp/responder.mjs) */
+function processarDoAmbiente(env, ctx, log, segredo) {
+  const banco = criarTransporte(env);
+  const kapso = criarKapso({ chave: env.KAPSO_API_KEY });
+  if (!banco || !kapso) return anotar(log, segredo);
+  const teto = Number.parseInt(env.WHATSAPP_TETO_DIA, 10);
+  return criarResponder({
+    banco, kapso, segredo, log,
+    criarVisitantes: ip => criarVisitantes(env, { ip }),
+    chamarZero: req => atender(req, env, 'POST', undefined, ctx),
+    tetoDia: Number.isInteger(teto) && teto > 0 ? teto : TETO_DIA_PADRAO
+  });
+}
 
 export const ligado = env => !!env && env.WHATSAPP_LIGADO === 'ligado';
 const segredoValido = s => typeof s === 'string' && s.length >= SEGREDO_MIN;
@@ -84,7 +103,7 @@ export async function receber(request, env, ctx, deps = {}) {
 
   /* (revisão) o processar roda depois do 200: se ele falhar, a Kapso NÃO tenta de novo. Hoje ele só anota; o PR 2, que
      responde, guarda a mensagem antes (tabela) e trata a própria falha */
-  const processar = deps.processar || anotar(log, segredo);
+  const processar = deps.processar || processarDoAmbiente(env, ctx, log, segredo);
   const trabalho = Promise.resolve().then(() => processar(lido.mensagem)).catch(e => { log('processar falhou', { erro: e && e.name ? e.name : 'erro' }); });
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(trabalho);
   else await trabalho;

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { novoBanco, como, erroDe } from './_banco.mjs';
 import { rpcDe } from './_entrega.mjs';
+import { executar as rotinas } from '../../api/rotinas.mjs';
 
 let db, rpc;
 const um = async (sql, p) => (await db.query(sql, p)).rows[0];
@@ -99,4 +100,26 @@ test('fechado: anon e authenticated não leem as tabelas nem chamam as funções
       assert.ok(await erroDe(como(db, quem, q => q(`select * from ${t}`))), quem + ' ' + t);
     }
   }
+});
+
+/* ---- a rotina diária chama a retenção do WhatsApp ---- */
+test('rotina diária: chama rotinas_whatsapp, devolve o resultado; se falhar, vira alerta e o resto roda', async () => {
+  const env = { CRON_SECRET: 'c'.repeat(40) };
+  const pedido = () => new Request('http://x/api/rotinas?acao=diaria', { headers: { authorization: 'Bearer ' + env.CRON_SECRET } });
+  const vistos = [], falhas = [];
+  const banco = quebra => async (nome, a) => {
+    vistos.push(nome);
+    if (nome === 'rotinas_whatsapp') { if (quebra) throw Object.assign(new Error('x'), { codigo: 'XX000' }); return { recebidas_apagadas: 2, contatos_apagados: 1 }; }
+    if (nome === 'rotinas_conferir') { falhas.push(a.falha); return { alertas: [], avisar: false }; }
+    return {};
+  };
+  const base = { metricas: { ligado: false }, armazem: null };
+  const ok = await (await rotinas(pedido(), env, { ...base, banco: banco(false) })).json();
+  assert.ok(vistos.includes('rotinas_whatsapp'));
+  assert.deepEqual(ok.whatsapp, { recebidas_apagadas: 2, contatos_apagados: 1 });
+  vistos.length = 0; falhas.length = 0;
+  const ruim = await (await rotinas(pedido(), env, { ...base, banco: banco(true) })).json();
+  assert.equal(ruim.ok, false);
+  assert.match(falhas[0] || '', /whatsapp/);
+  assert.ok(vistos.includes('rotinas_conferir'), 'a conferência da saúde roda mesmo assim');
 });
