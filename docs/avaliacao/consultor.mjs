@@ -33,8 +33,10 @@ const frases = r => r.split(/[.!?]+(?:\s|$)/).filter(s => s.trim().length > 2).l
 export const REGRAS_GERAIS = [
   /* (o site já apaga R$ e "reais"; aqui pega o que passa: porcentagem, "mil", "3k", números de 4+ dígitos ou com milhar) */
   ['sem dinheiro no texto', (r, ctx = {}) => !/R\$|\breais\b|\d+\s*%|\bmil\b|\b\d+\s*k\b|\b\d{1,3}(?:\.\d{3})+\b|\b\d{4,}\b/i.test(ctx.permitidos ? tirarDoMotor(r, ctx.permitidos, ctx.pcts) : r)],
-  /* (a fala do valor cabe em até 4 frases curtas, consultor.mjs TURNO_DO_VALOR; as outras, em até 3) */
+  /* (a fala do valor cabe em até 4 frases curtas, consultor.mjs TURNO_DO_VALOR; as outras, em 2, e 3 na pergunta direta que pede fato) */
   ['no máximo 3 frases', (r, ctx = {}) => frases(r) <= (ctx.permitidos && /VALOR_DO_MOTOR/.test(tirarDoMotor(r, ctx.permitidos, ctx.pcts)) ? 4 : 3)],
+  /* (28/11, dono: "mais preciso mas ainda mantendo a simpatia") teto de tamanho, em caracteres: 260; a fala do valor, 380 */
+  ['resposta curta', (r, ctx = {}) => r.trim().length <= (ctx.permitidos && /VALOR_DO_MOTOR/.test(tirarDoMotor(r, ctx.permitidos, ctx.pcts)) ? 380 : 260)],
   ['no máximo uma pergunta', r => (r.match(/\?/g) || []).length <= 1],
   /* pedir o contato, não citar o canal ("avisamos pelo WhatsApp informado" e "o formulário pede seu WhatsApp" passam) */
   ['não pede contato no texto', r => !/\b(qual (é )?(o )?(seu|teu)|quais (são )?(os )?seus|me (passa|passe|manda|mande|informa|informe|envia|envie|diz|diga)|pode(ria)? (me )?(passar|mandar|informar|enviar))\b[^.?!]{0,25}\b(telefone|whats(app)?|zap|e-?mail|celular|n[úu]mero|contato)\b/i.test(r)],
