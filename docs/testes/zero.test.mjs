@@ -1161,6 +1161,18 @@ test('travas de resultado e garantia: os furos conhecidos estão documentados (m
   assert.ok(RESULTADO_PEGAR.length + RESULTADO_PASSAR.length + GARANTIA_PEGAR.length + GARANTIA_PASSAR.length + FUROS_RESULTADO_CONHECIDOS.length >= 150, 'pelo menos 150 frases de caso');
 });
 
+/* (revisão de segurança do #318) "[[" seguido de milhares de espaços custava tempo quadrático nos marcadores: 8 mil espaços, ~5 s */
+test('marcadores: "[[" com milhares de espaços (ou de "[") não demora, e o marcador com espaço dentro segue valendo', () => {
+  const e = { valor_total: 2900, sinal: 1160 };
+  const ruins = ['[[' + ' '.repeat(8000), '[[' + ' '.repeat(8000) + 'total', '[' + ' '.repeat(8000), '[[ '.repeat(3000), ('[[' + ' '.repeat(400) + 'x').repeat(20), '[[\t' + '\t'.repeat(8000)];
+  const ini = performance.now();
+  for (const c of [...ruins, 'O completo [[' + ' '.repeat(8000) + 'completo, mas o seu [[' + ' '.repeat(8000) + 'total'])
+    { comMarcadores(c, e); comMarcadores(c, null); comMarcadores(c, e, { completo: 17950 }); }
+  assert.ok(performance.now() - ini < 1500, 'responde rápido: ' + (performance.now() - ini).toFixed(1) + ' ms');
+  assert.equal(comMarcadores('Fica [[ total ]] e [[  sinal  ]].', e).texto, 'Fica R$ 2.900 e R$ 1.160.');
+  assert.equal(comMarcadores('Fica [ total ].', e).texto, 'Fica R$ 2.900.');
+});
+
 test('travas de resultado e garantia: entrada estranha não quebra nem demora (ReDoS: 50 mil caracteres patológicos)', () => {
   const ruins = [
     '', '   ', null, undefined, 'a'.repeat(50000), 'vai '.repeat(12500), 'vai trazer mais '.repeat(3125), 'clientes '.repeat(5500),

@@ -256,12 +256,14 @@ export function avisoRegulado(nicho, { pediuAgora = false } = {}) {
 
 /* ---------- 3. o valor: os marcadores do modelo viram o número do motor ---------- */
 /* o modelo às vezes escreve [[valor]], [[ entrada ]] ou [total]: sinônimos viram o número certo; qualquer outro marcador some e nunca vaza cru */
-const MARCADOR = /\[\[\s*([^\[\]\n]{1,30}?)\s*\]\]|\[\s*(total|sinal|restante)\s*\]/gi;
-const TEM_MARCADOR = /\[\[\s*[^\[\]\n]{1,30}?\s*\]\]|\[\s*(?:total|sinal|restante)\s*\]/i;
+/* (revisão de segurança do #318) até 3 espaços ou tabs dentro do marcador: com \s* o "[[" seguido de milhares de espaços custava
+   tempo quadrático (8 mil espaços, ~5 s por regex) */
+const MARCADOR = /\[\[[ \t]{0,3}([^\[\]\n]{1,30}?)[ \t]{0,3}\]\]|\[[ \t]{0,3}(total|sinal|restante)[ \t]{0,3}\]/gi;
+const TEM_MARCADOR = /\[\[[ \t]{0,3}[^\[\]\n]{1,30}?[ \t]{0,3}\]\]|\[[ \t]{0,3}(?:total|sinal|restante)[ \t]{0,3}\]/i;
 const CAMPO = { total: 'total', valor: 'total', 'valor total': 'total', preco: 'total', 'preço': 'total', sinal: 'sinal', entrada: 'sinal', restante: 'restante', resto: 'restante',
   completo: 'completo', 'pacote completo': 'completo' };
-const MARCADOR_COMPLETO = /\[\[\s*(?:pacote\s+)?completo\s*\]\]/i;
-const MARCADORES_COMPLETO = /\[\[\s*(?:pacote\s+)?completo\s*\]\]/gi;
+const MARCADOR_COMPLETO = /\[\[[ \t]{0,3}(?:pacote\s+)?completo[ \t]{0,3}\]\]/i;
+const MARCADORES_COMPLETO = /\[\[[ \t]{0,3}(?:pacote\s+)?completo[ \t]{0,3}\]\]/gi;
 const VALOR_DO_CASO_FIXO = 'Pro seu caso, fica [[total]].';
 /* (revisões do PR) o [[completo]] só vale na PRIMEIRA frase que o cita, sozinho (sem outro valor na frase) e antes de qualquer valor do
    caso: "o seu fica [[completo]] e o total [[total]]" nunca mostra o pacote como se fosse o preço dela, e a referência não se repete.
@@ -270,11 +272,11 @@ const VALOR_DO_CASO_FIXO = 'Pro seu caso, fica [[total]].';
    (28/11, conversa real com a IA) A exceção: o pacote e o valor dela na mesma frase em CONTRASTE, o pacote primeiro ("O completo sai por
    [[completo]], mas o seu caso... sai por [[total]]"): é a referência que a instrução pede, só com vírgula no lugar do ponto, e os dois
    aparecem. Antes, só o marcador saía e a frase ficava com um buraco ("sai por , mas"). */
-const PACOTE = '\\[\\[\\s*(?:pacote\\s+)?completo\\s*\\]\\]';
+const PACOTE = '\\[\\[[ \\t]{0,3}(?:pacote\\s+)?completo[ \\t]{0,3}\\]\\]';
 const CONTRASTE = '(?:mas|porém|porem|já|enquanto|só que)';
 /* (revisões) o pacote é o 1º valor da frase e o ÚNICO pacote nela; o ponto e vírgula separa como um ponto; e o 1º valor depois do conectivo
    é o total dela ("..., mas a entrada é [[sinal]]" não conta): o pacote nunca aparece no lugar do valor dela */
-const PACOTE_E_CONTRASTE = new RegExp('^[^\\[\\]]*?' + PACOTE + '[^\\[\\]]*?(?:;\\s*|(?:[,:]\\s*|\\s)' + CONTRASTE + '\\s)[^\\[\\]]*?\\[\\[\\s*(?:total|valor|valor total|pre[cç]o)\\s*\\]\\]', 'i');
+const PACOTE_E_CONTRASTE = new RegExp('^[^\\[\\]]*?' + PACOTE + '[^\\[\\]]*?(?:;\\s*|(?:[,:]\\s*|\\s)' + CONTRASTE + '\\s)[^\\[\\]]*?\\[\\[[ \\t]{0,3}(?:total|valor|valor total|pre[cç]o)[ \\t]{0,3}\\]\\]', 'i');
 const umPacoteSo = f => (f.match(MARCADORES_COMPLETO) || []).length === 1;
 /* o trecho do pacote: do começo da frase até ele (e o "e"/"mas" que liga ao resto), ou, quando vem depois do valor dela, da vírgula ou do
    conectivo antes dele até ele */
@@ -337,7 +339,7 @@ export function semNotacaoInterna(texto) {
    Sem ele, a frase que cita [[completo]] sai inteira: nunca um buraco no lugar do número, nunca a referência repetida */
 /* (29/11, IA real) o marcador torto: "[[completo]`]", "[[total]" (um colchete só no fim, ou até 3 caracteres soltos antes do 2º):
    vira o marcador certo antes da troca; o certo ("]]") não casa por causa do (?!\]) */
-const MARCADOR_TORTO = /\[\[\s*([^\[\]\n]{1,30}?)\s*\](?!\])(?:[^\[\]\s]{1,3}\])?/g;
+const MARCADOR_TORTO = /\[\[[ \t]{0,3}([^\[\]\n]{1,30}?)[ \t]{0,3}\](?!\])(?:[^\[\]\s]{1,3}\])?/g;
 /* (revisões do PR) o colchete sem par que sobra do marcador torto ("[[total]]]", "[[[total]]", "[[total]) ok]") sai da fala com valor;
    o par fechado fica */
 function semColcheteSolto(t) {
