@@ -94,7 +94,7 @@ export function semPromessaDeRecado(texto) {
     if (!prometeRecado(f)) { saida.push(f); continue; }
     if (jaPos) continue;
     jaPos = true;
-    saida.push(RECADO_FIXO + (/\s$/.test(f) ? f.match(/\s+$/)[0] : ''));
+    saida.push(RECADO_FIXO + fimEmBranco(f));
   }
   return { texto: saida.join('').trim(), trocou: true };
 }
@@ -256,12 +256,28 @@ export function avisoRegulado(nicho, { pediuAgora = false } = {}) {
 
 /* ---------- 3. o valor: os marcadores do modelo viram o número do motor ---------- */
 /* o modelo às vezes escreve [[valor]], [[ entrada ]] ou [total]: sinônimos viram o número certo; qualquer outro marcador some e nunca vaza cru */
-const MARCADOR = /\[\[\s*([^\[\]\n]{1,30}?)\s*\]\]|\[\s*(total|sinal|restante)\s*\]/gi;
-const TEM_MARCADOR = /\[\[\s*[^\[\]\n]{1,30}?\s*\]\]|\[\s*(?:total|sinal|restante)\s*\]/i;
+/* (revisão de segurança do #318) até 3 espaços ou tabs dentro do marcador: com \s* o "[[" seguido de milhares de espaços custava
+   tempo quadrático (8 mil espaços, ~5 s por regex) */
+const MARCADOR = /\[\[[ \t]{0,3}([^\[\]\n]{1,30}?)[ \t]{0,3}\]\]|\[[ \t]{0,3}(total|sinal|restante)[ \t]{0,3}\]/gi;
+const TEM_MARCADOR = /\[\[[ \t]{0,3}[^\[\]\n]{1,30}?[ \t]{0,3}\]\]|\[[ \t]{0,3}(?:total|sinal|restante)[ \t]{0,3}\]/i;
+/* (revisão de segurança do ramo) o limite acima não pode deixar marcador cru: o espaço (com quebra de linha) colado no "[[" e no "]]" sai
+   antes, em tempo linear (cada \s+ começa num colchete ou logo depois de um caractere que não é espaço, e o recuo fica no próprio trecho) */
+/* (revisão técnica) o espaço do fim da frase, sem /\s+$/ (quadrático numa corrida longa de espaços) */
+const fimEmBranco = f => f.slice(f.trimEnd().length);
+export const marcadorNormal = t => String(t ?? '')
+  /* (re-revisão de segurança) corrida de espaço vira um espaço e de linha em branco vira uma: nenhuma regex daqui para a frente (o
+     PACOTE_E_CONTRASTE levava ~5 s com 40 mil espaços) vê corrida longa; a tela já juntava os espaços no fim */
+  .replace(/[ \t]{2,}/g, ' ').replace(/\n(?:[ \t]?\r?\n){2,}/g, '\n\n')
+  .replace(/\[\[\s+(?=[^\s\]])/g, '[[')
+  /* (revisão técnica) a quebra de linha NO MEIO do nome ("[[pacote\ncompleto]]", "[[valor\ntotal]]") vira espaço: o nome nunca tem \n */
+  .replace(/(?<=\[\[[^\[\]\r\n]{1,30})[ \t]*\r?\n\s*(?=[^\[\]\r\n]{1,30}\])/g, ' ')
+  .replace(/(?<=\[\[[^\[\]\n]{0,30}[^\s\[\]])\s+\]/g, ']')
+  /* o colchete simples: qualquer espaço dentro (cada "[" só varre o próprio trecho) */
+  .replace(/\[\s+(?=(?:total|sinal|restante)\s*\])/gi, '[').replace(/(?<=\[(?:total|sinal|restante))\s+\]/gi, ']');
 const CAMPO = { total: 'total', valor: 'total', 'valor total': 'total', preco: 'total', 'preço': 'total', sinal: 'sinal', entrada: 'sinal', restante: 'restante', resto: 'restante',
   completo: 'completo', 'pacote completo': 'completo' };
-const MARCADOR_COMPLETO = /\[\[\s*(?:pacote\s+)?completo\s*\]\]/i;
-const MARCADORES_COMPLETO = /\[\[\s*(?:pacote\s+)?completo\s*\]\]/gi;
+const MARCADOR_COMPLETO = /\[\[[ \t]{0,3}(?:pacote\s+)?completo[ \t]{0,3}\]\]/i;
+const MARCADORES_COMPLETO = /\[\[[ \t]{0,3}(?:pacote\s+)?completo[ \t]{0,3}\]\]/gi;
 const VALOR_DO_CASO_FIXO = 'Pro seu caso, fica [[total]].';
 /* (revisões do PR) o [[completo]] só vale na PRIMEIRA frase que o cita, sozinho (sem outro valor na frase) e antes de qualquer valor do
    caso: "o seu fica [[completo]] e o total [[total]]" nunca mostra o pacote como se fosse o preço dela, e a referência não se repete.
@@ -270,11 +286,11 @@ const VALOR_DO_CASO_FIXO = 'Pro seu caso, fica [[total]].';
    (28/11, conversa real com a IA) A exceção: o pacote e o valor dela na mesma frase em CONTRASTE, o pacote primeiro ("O completo sai por
    [[completo]], mas o seu caso... sai por [[total]]"): é a referência que a instrução pede, só com vírgula no lugar do ponto, e os dois
    aparecem. Antes, só o marcador saía e a frase ficava com um buraco ("sai por , mas"). */
-const PACOTE = '\\[\\[\\s*(?:pacote\\s+)?completo\\s*\\]\\]';
+const PACOTE = '\\[\\[[ \\t]{0,3}(?:pacote\\s+)?completo[ \\t]{0,3}\\]\\]';
 const CONTRASTE = '(?:mas|porém|porem|já|enquanto|só que)';
 /* (revisões) o pacote é o 1º valor da frase e o ÚNICO pacote nela; o ponto e vírgula separa como um ponto; e o 1º valor depois do conectivo
    é o total dela ("..., mas a entrada é [[sinal]]" não conta): o pacote nunca aparece no lugar do valor dela */
-const PACOTE_E_CONTRASTE = new RegExp('^[^\\[\\]]*?' + PACOTE + '[^\\[\\]]*?(?:;\\s*|(?:[,:]\\s*|\\s)' + CONTRASTE + '\\s)[^\\[\\]]*?\\[\\[\\s*(?:total|valor|valor total|pre[cç]o)\\s*\\]\\]', 'i');
+const PACOTE_E_CONTRASTE = new RegExp('^[^\\[\\]]*?' + PACOTE + '[^\\[\\]]*?(?:;\\s*|(?:[,:]\\s*|\\s)' + CONTRASTE + '\\s)[^\\[\\]]*?\\[\\[[ \\t]{0,3}(?:total|valor|valor total|pre[cç]o)[ \\t]{0,3}\\]\\]', 'i');
 const umPacoteSo = f => (f.match(MARCADORES_COMPLETO) || []).length === 1;
 /* o trecho do pacote: do começo da frase até ele (e o "e"/"mas" que liga ao resto), ou, quando vem depois do valor dela, da vírgula ou do
    conectivo antes dele até ele */
@@ -296,7 +312,7 @@ function arrumarCompleto(texto, vale) {
     const outroValor = TEM_MARCADOR.test(semCompleto);
     if (!MARCADOR_COMPLETO.test(f)) { saida.push(f); valorAntes ||= outroValor; continue; }
     if (vale && !usado && !valorAntes && umPacoteSo(f) && (!outroValor || PACOTE_E_CONTRASTE.test(f))) { usado = true; saida.push(f); valorAntes ||= outroValor; continue; }
-    if (outroValor) { saida.push(umPacoteSo(f) ? semTrechoDoPacote(f) : VALOR_DO_CASO_FIXO + (f.match(/\s+$/)?.[0] ?? '')); valorAntes = true; }   /* (o pacote repetido não tem trecho que se corte com sentido) */
+    if (outroValor) { saida.push(umPacoteSo(f) ? semTrechoDoPacote(f) : VALOR_DO_CASO_FIXO + fimEmBranco(f)); valorAntes = true; }   /* (o pacote repetido não tem trecho que se corte com sentido) */
   }
   return saida.join('').trim() || VALOR_DO_CASO_FIXO;
 }
@@ -307,7 +323,7 @@ function valoresDe(e) {
   return { total, sinal, restante: Math.round((total - sinal) * 100) / 100 };
 }
 /* a resposta traz marcador, mas não há estimativa válida: o agente dá ao modelo mais uma volta para chamar estimar */
-export const marcadorSemValor = (texto, e) => TEM_MARCADOR.test(String(texto ?? '')) && !valoresDe(e);
+export const marcadorSemValor = (texto, e) => TEM_MARCADOR.test(marcadorNormal(texto)) && !valoresDe(e);
 
 /* ---------- 4. a anotação interna que vaza ---------- */
 /* o modelo às vezes escreve a chamada de ferramenta ou o botão como texto ("[estimar: ...]", "[Botão DEIXAR UM RECADO apareceu...]"):
@@ -337,7 +353,7 @@ export function semNotacaoInterna(texto) {
    Sem ele, a frase que cita [[completo]] sai inteira: nunca um buraco no lugar do número, nunca a referência repetida */
 /* (29/11, IA real) o marcador torto: "[[completo]`]", "[[total]" (um colchete só no fim, ou até 3 caracteres soltos antes do 2º):
    vira o marcador certo antes da troca; o certo ("]]") não casa por causa do (?!\]) */
-const MARCADOR_TORTO = /\[\[\s*([^\[\]\n]{1,30}?)\s*\](?!\])(?:[^\[\]\s]{1,3}\])?/g;
+const MARCADOR_TORTO = /\[\[[ \t]{0,3}([^\[\]\n]{1,30}?)[ \t]{0,3}\](?!\])(?:[^\[\]\s]{1,3}\])?/g;
 /* (revisões do PR) o colchete sem par que sobra do marcador torto ("[[total]]]", "[[[total]]", "[[total]) ok]") sai da fala com valor;
    o par fechado fica */
 function semColcheteSolto(t) {
@@ -350,7 +366,7 @@ function semColcheteSolto(t) {
   return fora.size ? t.split('').filter((_, i) => !fora.has(i)).join('') : t;   /* (split por unidade UTF-16: os mesmos índices do laço) */
 }
 export function comMarcadores(texto, e, { completo = null } = {}) {
-  const original = String(texto).replace(MARCADOR_TORTO, (_, nome) => '[[' + nome + ']]');
+  const original = marcadorNormal(texto).replace(MARCADOR_TORTO, (_, nome) => '[[' + nome + ']]');
   if (!TEM_MARCADOR.test(original)) return { texto: original, semEstimativa: false };
   const v = valoresDe(e);
   if (v) {
@@ -358,8 +374,8 @@ export function comMarcadores(texto, e, { completo = null } = {}) {
     const base = MARCADOR_COMPLETO.test(original) ? arrumarCompleto(original, temCompleto) : original;
     const valores = { ...v, completo: temCompleto ? completo : null };
     /* (29/11, IA real) a fala com o valor sai num bloco só: a linha em branco (parágrafo) vira espaço, como o turno do valor manda */
-    const trocado = base.replace(MARCADOR, (_, a, b) => { const campo = CAMPO[String(a || b).toLowerCase()]; return campo && valores[campo] !== null ? dinheiro(valores[campo]) : ''; });
-    return { texto: semColcheteSolto(trocado).replace(/[ \t]*\n[ \t]*\n\s*/g, ' ').replace(/ {2,}/g, ' '), semEstimativa: false };
+    const trocado = base.replace(MARCADOR, (_, a, b) => { const campo = CAMPO[String(a || b).replace(/\s+/g, ' ').toLowerCase()]; return campo && valores[campo] !== null ? dinheiro(valores[campo]) : ''; });
+    return { texto: semColcheteSolto(trocado).replace(/(?<![ \t])[ \t]+(?=\r?\n)/g, '').replace(/\r?\n(?:[ \t]*\r?\n)+[ \t]*/g, ' ').replace(/ {2,}/g, ' '), semEstimativa: false };
   }
   let jaAvisou = false;
   const saida = [];
@@ -367,7 +383,7 @@ export function comMarcadores(texto, e, { completo = null } = {}) {
     if (!TEM_MARCADOR.test(f)) { saida.push(f); continue; }
     if (jaAvisou) continue;
     jaAvisou = true;
-    saida.push(`${SEM_VALOR} ${RECADO_FIXO}` + (f.match(/\s+$/)?.[0] ?? ''));
+    saida.push(`${SEM_VALOR} ${RECADO_FIXO}` + fimEmBranco(f));
   }
   return { texto: saida.join('').trim(), semEstimativa: true };
 }

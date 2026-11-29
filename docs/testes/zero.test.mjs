@@ -15,7 +15,7 @@ import { PAPEIS, TETOS, custoUsd, RESERVA_USD } from '../../api/_ia/config.mjs';
 import { MAX_VERSOES } from '../../api/_vendas/planta.mjs';
 import {
   RECADO_FIXO, ETIQUETA, ABERTURA_PADRAO, ABERTURAS, semPromessaDeRecado, nichoRegulado, pedeItemProibido,
-  garantirRegulado, comMarcadores, briefingSemProibidos, respostaRegulado, semNotacaoInterna, pedeValor, garantirValor, cortarEmFrase, semPromessaDeDesconto
+  garantirRegulado, comMarcadores, marcadorSemValor, briefingSemProibidos, respostaRegulado, semNotacaoInterna, pedeValor, garantirValor, cortarEmFrase, semPromessaDeDesconto
 } from '../../api/_vendas/zero.mjs';
 import { semPromessaDeSuporte, semMensalidadeDoAtendente, SUPORTE_FIXO, ATENDENTE_FIXO, PONTUACAO, CONTRASTE, limpa } from '../../api/_vendas/travas-promessa.mjs';
 import { SUPORTE_PEGAR, SUPORTE_PASSAR, MENSALIDADE_PEGAR, MENSALIDADE_PASSAR, FUROS_CONHECIDOS } from './travas-promessa-casos.mjs';
@@ -1159,6 +1159,48 @@ test('travas de resultado e garantia: os furos conhecidos estão documentados (m
   if (pegas.length) console.warn('[aviso] ' + pegas.length + ' de ' + (FUROS_RESULTADO_CONHECIDOS.length + FUROS_DA_RODADA_2.length) + ' furos conhecidos já são pegos; mova para PEGAR:\n  ' + pegas.join('\n  '));
   assert.ok(Array.isArray(FUROS_RESULTADO_CONHECIDOS) && FUROS_RESULTADO_CONHECIDOS.every(t => typeof t === 'string' && t.length > 3));
   assert.ok(RESULTADO_PEGAR.length + RESULTADO_PASSAR.length + GARANTIA_PEGAR.length + GARANTIA_PASSAR.length + FUROS_RESULTADO_CONHECIDOS.length >= 150, 'pelo menos 150 frases de caso');
+});
+
+/* (revisão de segurança do #318) "[[" seguido de milhares de espaços custava tempo quadrático nos marcadores: 8 mil espaços, ~5 s */
+test('marcadores: "[[" com milhares de espaços (ou de "[") não demora, e o marcador com espaço dentro segue valendo', () => {
+  const e = { valor_total: 2900, sinal: 1160 };
+  const ruins = ['[[' + ' '.repeat(8000), '[[' + ' '.repeat(8000) + 'total', '[' + ' '.repeat(8000), '[[ '.repeat(3000), ('[[' + ' '.repeat(400) + 'x').repeat(20), '[[\t' + '\t'.repeat(8000)];
+  const ini = performance.now();
+  for (const c of [...ruins, 'O completo [[' + ' '.repeat(8000) + 'completo, mas o seu [[' + ' '.repeat(8000) + 'total'])
+    { comMarcadores(c, e); comMarcadores(c, null); comMarcadores(c, e, { completo: 17950 }); }
+  assert.ok(performance.now() - ini < 1500, 'responde rápido: ' + (performance.now() - ini).toFixed(1) + ' ms');
+  assert.equal(comMarcadores('Fica [[ total ]] e [[  sinal  ]].', e).texto, 'Fica R$ 2.900 e R$ 1.160.');
+  assert.equal(comMarcadores('Fica [ total ].', e).texto, 'Fica R$ 2.900.');
+  /* o limite de espaços não pode deixar marcador cru: muitos espaços ou quebra de linha dentro dele seguem trocados */
+  assert.equal(comMarcadores('Fica [[\ntotal\n]] e [[        sinal        ]].', e).texto, 'Fica R$ 2.900 e R$ 1.160.');
+  assert.equal(comMarcadores('O completo sai [[\t\t\t\t\tcompleto ]].', e, { completo: 17950 }).texto, 'O completo sai R$ 17.950.');
+  for (const t of ['Fica [[\ntotal]].', 'Fica [[total\n]].', 'Fica [[\r\ntotal]].', 'Fica [[ \n total]].', 'Fica [ \n total ].', 'Fica [[total\n].', 'Fica [[    total]].'])
+    assert.equal(comMarcadores(t, e).texto, 'Fica R$ 2.900.', JSON.stringify(t));
+  assert.equal(marcadorSemValor('Fica [[\ntotal]].', null), true, 'sem estimativa, o marcador com quebra ainda pede o estimar');
+  assert.equal(comMarcadores('Texto [ comum ] e fim ]', e).texto, 'Texto [ comum ] e fim ]', 'sem marcador, nada muda');
+  /* (revisão técnica do ramo) o colchete simples com 4+ espaços, tab ou quebra; o nome com 2 espaços, tab ou quebra no meio */
+  for (const t of ['Fica [ total    ].', 'Fica [\ttotal\t\t\t\t].', 'Fica [ total\n\n\n\n].', 'Fica [[valor  total]].', 'Fica [[valor\ttotal]].', 'Fica [[valor\ntotal]].'])
+    assert.equal(comMarcadores(t, e).texto, 'Fica R$ 2.900.', JSON.stringify(t));
+  for (const t of ['O [[ pacote  completo ]] sai.', 'O [[pacote\ncompleto]] sai.'])
+    assert.equal(comMarcadores(t, e, { completo: 17950 }).texto, 'O R$ 17.950 sai.', JSON.stringify(t));
+});
+
+/* (revisão técnica do ramo) espaço no MEIO do texto, fora de marcador: a junção de parágrafos e o "\s+$" das frases eram quadráticos
+   (40 mil espaços: ~2,6 s cada) */
+test('marcadores: corrida de espaços no meio da fala não demora (com valor, sem estimativa e com o completo)', () => {
+  const e = { valor_total: 2900, sinal: 1160 };
+  const corrida = ' '.repeat(40000);
+  const ini = performance.now();
+  comMarcadores('a' + corrida + 'b [[total]]', e);
+  comMarcadores('a' + corrida + 'b [[total]]', null);
+  comMarcadores('O completo sai [[completo]]' + corrida + '. Fica [[total]].', e, { completo: 17950 });
+  comMarcadores('a' + corrida + '\n' + corrida + '\nb [[total]]', e);
+  /* (re-revisão de segurança) o PACOTE_E_CONTRASTE sem o completo: 40 mil espaços dos dois lados do "mas" levavam ~5 s */
+  comMarcadores('[[completo]]' + corrida + 'mas ' + corrida + '[[total]].', e);
+  comMarcadores('[[completo]];' + corrida + '[[total]].', e);
+  comMarcadores('[[total]] \n \n'.repeat(500), e);   /* (linear: o custo é o de trocar 500 marcadores) */
+  assert.ok(performance.now() - ini < 1000, 'responde rápido: ' + (performance.now() - ini).toFixed(1) + ' ms');
+  assert.equal(comMarcadores('Uma página.  \n \t \n  Fica [[total]].', e).texto, 'Uma página. Fica R$ 2.900.');
 });
 
 test('travas de resultado e garantia: entrada estranha não quebra nem demora (ReDoS: 50 mil caracteres patológicos)', () => {
