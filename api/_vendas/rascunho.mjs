@@ -24,7 +24,7 @@ export function dicaDoRascunho(r) {
   const titulo = AJUSTE.PECAS[r.peca].titulo;
   const pedido = r.acao === 'entra' ? 'incluir "' + titulo + '"' : 'tirar "' + titulo + '"';
   return 'Só uma dica: antes desta resposta, a tela já mostrou no mapa, em esboço, o pedido de ' + pedido + '. O plano oficial é o seu (desenhar_planta);'
-    + ' se fizer o ajuste, use a peça de sempre; se não fizer, diga em uma frase curta por quê. Não diga que já está no mapa oficial antes de desenhar;'
+    + ' se aceitar, chame desenhar_planta nesta mesma resposta, com a peça de sempre, para o mapa oficial ficar igual ao que ela viu; se não fizer, diga em uma frase curta por quê. Não diga que já está no mapa oficial antes de desenhar;'
     + ' se a peça estiver fora do que a Beyon vende, diga que não faz.';
 }
 

@@ -342,7 +342,7 @@ function passoDoFluxoNovo(b, { liberado, faltam, aviso }) {
 export const pedeLeitura = ({ leitura = false, etapa, pedidoStatus }) => !!(leitura && precoAberto(etapa, pedidoStatus));
 export const PREFIXO_LEITURA = 'Se a mensagem da pessoa trouxe informação nova sobre o caso dela, chame ler_caso (uma vez, na mesma volta do atualizar_briefing) e não comente a leitura no texto. Depois: ';
 /* (PR 4, texto aprovado pelo dono) o começo fica (o simulado procura por ele); o fim diz "o mapa do seu caso" */
-export const PREFIXO_PLANTA = 'Antes de tudo neste turno, chame desenhar_planta (uma vez) e diga em uma frase curta que o mapa do caso dela está logo abaixo, sem falar em primeira pessoa. Depois: ';
+export const PREFIXO_PLANTA = 'Antes de tudo neste turno, chame desenhar_planta (uma vez) e diga em meia frase, dentro da primeira frase da fala, que o mapa do caso dela está logo abaixo, sem falar em primeira pessoa. Depois: ';
 export const PASSOS_ABERTOS = 'Os passos do pedido já estão abertos logo abaixo da sua fala, com a pergunta deles: não chame pedir_contato de novo. Responda só o que ela perguntou, curto, e termine sem pergunta sua (duas perguntas abertas ao mesmo tempo confundem); se couber, diga em meia frase que é só seguir nos passos logo abaixo.';
 
 function proximoPassoBase({ etapa, briefing, estimativa, regras = null, metodos, liberado = true }) {
