@@ -298,7 +298,8 @@ test('galeria em faixa de cor: a legenda da foto tem fundo próprio, então a de
   const g = desenharCom(secao('galeria', 'faixa', [{ titulo: 'Cozinha', texto: 'Cozinha entregue em Contagem' }, { titulo: 'Closet', texto: '[Foto de um closet]' }]));
   assert.ok(comClasse(g, 'pv-v--faixa').length >= 1, 'a faixa vira classe da seção');
   assert.equal(comClasse(g, 'pv-foto__x')[0].textContent, 'Cozinha entregue em Contagem');
-  const regraCor = semComentarios.split('\n').find(l => /--pv-dest-texto\); \}$/.test(l) && /:not\(\.pv-itens--cartoes\) :is\(/.test(l));
+  /* (29/11) /\r?\n/: no Windows o checkout com core.autocrlf grava CRLF e o "\r" que sobrava no fim da linha quebrava o "$" da regra */
+  const regraCor = semComentarios.split(/\r?\n/).find(l => /--pv-dest-texto\); \}$/.test(l) && /:not\(\.pv-itens--cartoes\) :is\(/.test(l));
   assert.ok(regraCor && !/pv-foto__x|pv-foto__leg/.test(regraCor), 'a regra de cor da faixa não pega a descrição da legenda');
   assert.ok(/\.pv-foto__leg \.pv-reservado\s*\{[^}]*color-mix\(in srgb, var\(--pv-dest\)/.test(semComentarios), 'o espaço reservado dentro da legenda volta ao contorno normal');
 });
@@ -348,7 +349,7 @@ test('desktop: a galeria não deixa vão nem órfão (1/4/7 fotos abrem com faix
   assert.ok(/\.pv-v--centro \.pv-itens--depoimentos\s*\{[^}]*margin-inline:\s*auto/.test(largo));
   assert.ok(/\.pv-num:nth-child\(even\)\s*\{[^}]*border-left-color:\s*color-mix\(in srgb, var\(--pv-dest-texto\)/.test(largo));
   for (const s of ['.pv-foto__leg', '.pv-citacao', '.pv-item__t', '.pv-item__x']) {
-    const linha = semComentarios.split('\n').find(l => l.startsWith(s + ' {')) || '';
+    const linha = semComentarios.split(/\r?\n/).find(l => l.startsWith(s + ' {')) || '';
     assert.ok(/overflow-wrap:\s*anywhere/.test(linha), s + ' quebra palavra longa');
   }
 });
@@ -392,7 +393,7 @@ test('ícone: no cartão vem antes do título; nas linhas ocupa o lugar do índi
 
 test('CSS do ícone: traço na cor de leitura do destaque, sem preenchimento; em faixa e fecho (modo sem cartão) na cor do texto do destaque', () => {
   const css = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  const linha = css.split('\n').find(l => l.startsWith('.pv-icone {')) || '';
+  const linha = css.split(/\r?\n/).find(l => l.startsWith('.pv-icone {')) || '';
   assert.ok(/fill:\s*none/.test(linha) && /stroke:\s*var\(--pv-dest-leitura, var\(--pv-dest\)\)/.test(linha) && /stroke-linecap:\s*round/.test(linha), linha);
   assert.ok(!/filter|blur|shadow/.test(linha));
   assert.ok(/:is\(\.pv-v--faixa, \.pv-sec--fecho\) \.pv-itens:not\(\.pv-itens--cartoes\) \.pv-icone\s*\{[^}]*stroke:\s*var\(--pv-dest-texto\)/.test(css));
@@ -459,7 +460,7 @@ test('números: a lista leva a contagem (pv-n3 a pv-n8) para o CSS escolher as c
   for (const k of [3, 6, 8]) assert.ok(classes(k).includes('pv-n' + k), 'pv-n' + k);
   const css = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
   const largo = css.slice(css.indexOf('@container'));
-  const regra = n => largo.split('\n').find(l => l.includes('.pv-itens--numeros.pv-n' + n)) || '';
+  const regra = n => largo.split(/\r?\n/).find(l => l.includes('.pv-itens--numeros.pv-n' + n)) || '';
   for (const k of [5, 6]) assert.ok(/repeat\(3, 1fr\)/.test(regra(k)), k + ' números em 3 colunas');
   for (const k of [7, 8]) assert.ok(/repeat\(4, 1fr\)/.test(regra(k)), k + ' números em 4 colunas');
 });
