@@ -615,4 +615,26 @@ test('turno do valor: 4 frases curtas num bloco só, a referência do completo e
   assert.match(TURNO_DO_VALOR, /conselho[^.;]*meia frase/);
   assert.match(TURNO_DO_VALOR, /umas 65 palavras/);
   assert.match(TURNO_DO_VALOR, /nem listar o que fica de fora/);
+  /* (29/11, rodada 7 do #311: na advocacia saiu "Ele é informativo, como pede a OAB, então vale conferir as regras com o conselho." numa
+     frase própria no fim, 501 caracteres em dois blocos) */
+  assert.match(TURNO_DO_VALOR, /nada de "como pede a OAB"/);
+  assert.match(TURNO_DO_VALOR, /aviso vai uma vez só[^.]*nunca numa frase própria/);
+  /* (29/11, 2ª rodada com IA real: a regra 4 do prompt fixo ainda mandava "junto do valor" e o aviso seguia em frase própria depois do valor) */
+  const s = montarSistema(REGRAS);
+  assert.match(s, /Diga uma vez, em meia frase na frase do formato, que o site é informativo/);
+  assert.doesNotMatch(s, /junto do valor/);
+});
+
+test('avaliador: barra dizer o que o conselho pede e a fala em dois blocos, sem barrar o aviso com o motivo', async () => {
+  const { REGRAS_GERAIS } = await import('../avaliacao/consultor.mjs');
+  const falhas = r => REGRAS_GERAIS.filter(([, ok]) => !ok(r)).map(([n]) => n);
+  for (const r of ['Ele é informativo, como pede a OAB.', 'O site é informativo, como exige o CRO.', 'A OAB não deixa pôr preço.', 'O conselho proíbe depoimento.', 'É o que o CREFITO determina.',
+    'Ele é informativo, como pedem as regras de propaganda da área.',
+    /* (revisão técnica) as variantes que escapavam */
+    'É informativo, como o CRO pede.', 'É informativo, conforme a OAB.', 'Segundo o conselho, fica informativo.', 'As regras do CRO exigem isso.'])
+    assert.ok(falhas(r).includes('não diz o que o conselho pede'), r);
+  for (const r of ['O institucional mostra quem você é; as regras de propaganda são da OAB, vale conferir com ela.', 'Vale conferir as regras de propaganda com o CRO.', 'As regras de propaganda são do conselho de quem faz os procedimentos, vale conferir.'])
+    assert.deepEqual(falhas(r).filter(n => n === 'não diz o que o conselho pede'), [], r);
+  assert.ok(falhas('Primeira parte.\n\nSegunda parte?').includes('num bloco só'));
+  assert.ok(!falhas('Uma linha só, sem parágrafo?').includes('num bloco só'));
 });

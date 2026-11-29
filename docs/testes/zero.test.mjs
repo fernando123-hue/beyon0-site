@@ -327,6 +327,25 @@ test('marcadores: [[total]], [[sinal]] e [[restante]] viram o número exato da e
   assert.equal(comMarcadores('[[TOTAL]] e [[ total ]]', e).texto, 'R$ 2.900 e R$ 2.900');
 });
 
+/* (29/11, avaliação com IA real: "O site mais completo que a gente faz custa [[completo]`]." foi CRU para a tela: nenhuma trava via o
+   marcador torto) */
+test('marcadores tortos (um colchete só no fim, ou um caractere solto antes dele) viram o marcador certo e nunca vazam', () => {
+  const e = { valor_total: 2900, sinal: 1160 };
+  assert.equal(comMarcadores('O completo custa [[completo]`]. O seu fica [[total]].', e, { completo: 17950 }).texto, 'O completo custa R$ 17.950. O seu fica R$ 2.900.');
+  assert.equal(comMarcadores('Fica [[total]. Entrada de [[sinal]].', e).texto, 'Fica R$ 2.900. Entrada de R$ 1.160.');
+  for (const t of ['Custa [[completo]`].', 'Fica [[total].']) assert.doesNotMatch(comMarcadores(t, e, { completo: 17950 }).texto, /\[|\]/, t);
+  /* (revisões técnica e de segurança) colchete solto que sobra em volta do valor some; o número é sempre o do motor */
+  for (const t of ['Fica [[total]]].', 'Fica [[total]) ok].', 'Fica [[[total]].', 'Fica [[total]abcd].', 'Fica [[total]]: pronto.'])
+    assert.doesNotMatch(comMarcadores(t, e).texto, /\[|\]/, t);
+  assert.equal(comMarcadores('Fica [[total]]].', e).texto, 'Fica R$ 2.900.');
+  assert.equal(comMarcadores('Fica [[[total]].', e).texto, 'Fica R$ 2.900.');
+  /* (3ª rodada com IA real, 29/11: a fala do valor veio em 3 blocos duas vezes, contra o "num bloco só, sem parágrafo" do turno do valor) */
+  assert.equal(comMarcadores('Uma página resolve.\n\nO seu fica [[total]].\n \nQuer ver?', e).texto, 'Uma página resolve. O seu fica R$ 2.900. Quer ver?');
+  const sem = comMarcadores('Fica [[total]`]. Quer ver?', null);
+  assert.doesNotMatch(sem.texto, /\[|\]/);
+  assert.equal(sem.semEstimativa, true);
+});
+
 test('marcadores: sem estimativa válida, o marcador vira frase sem número e oferece o recado', () => {
   for (const e of [null, undefined, {}, { valor_total: 'x', sinal: 1 }, { valor_total: -1, sinal: 0 }]) {
     const r = comMarcadores('Uma página só fica [[total]], com sinal de [[sinal]]. Quer ver três modelos?', e);
