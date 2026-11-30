@@ -7,12 +7,13 @@
 export const BASE_KAPSO = 'https://api.kapso.ai/meta/whatsapp/v24.0';
 export const TEXTO_MAX_ENVIO = 4096;
 export const TEMPO_MS = 5e3;   /* cabe no orçamento de 23 s do responder (o waitUntil corta em 30 s) */
+const ID_ENVIADA = /^[A-Za-z0-9._:=+/-]{1,200}$/;
 
 export class ErroKapso extends Error {
   constructor(motivo) { super(motivo); this.name = 'ErroKapso'; this.motivo = motivo; }
 }
 
-/* devolve { ok: true } ou lança ErroKapso com um motivo curto (sem conteúdo: vai ao banco e ao log) */
+/* devolve { ok: true, id } ou lança ErroKapso com um motivo curto (sem conteúdo: vai ao banco e ao log) */
 export function criarKapso({ chave, buscar = fetch, base = BASE_KAPSO } = {}) {
   if (typeof chave !== 'string' || chave.length < 16) return null;
   return {
@@ -32,7 +33,10 @@ export function criarKapso({ chave, buscar = fetch, base = BASE_KAPSO } = {}) {
         throw new ErroKapso(e && e.name === 'TimeoutError' ? 'kapso tempo' : 'kapso rede');
       }
       if (!r.ok) throw new ErroKapso('kapso ' + r.status);
-      return { ok: true };
+      /* (Z1b) o id da mensagem enviada (resposta da Cloud API: messages[0].id), para a prova do aceite; sem ele, null */
+      let id = null;
+      try { const j = await r.json(); const x = j && Array.isArray(j.messages) && j.messages[0] && j.messages[0].id; if (typeof x === 'string' && ID_ENVIADA.test(x)) id = x; } catch { /* corpo ilegível: sem id */ }
+      return { ok: true, id };
     }
   };
 }

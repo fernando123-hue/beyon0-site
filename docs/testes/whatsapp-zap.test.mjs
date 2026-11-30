@@ -34,7 +34,7 @@ test('ferramentas no Zap: sem planta, leitura, pedir_contato e recado em toda et
     for (const n of DE_TELA) assert.ok(!zap.includes(n), String(etapa) + ' ' + n);
     assert.deepEqual(ferramentas(REGRAS, { etapa, planta: true, leitura: true, canal: 'site' }), ferramentas(REGRAS, { etapa, planta: true, leitura: true }));
   }
-  assert.deepEqual(ferramentas(REGRAS, { etapa: 'descoberta', canal: 'zap' }).map(f => f.name), ['atualizar_briefing', 'estimar', 'sugerir_solucao_ia']);
+  assert.deepEqual(ferramentas(REGRAS, { etapa: 'descoberta', canal: 'zap' }).map(f => f.name), ['atualizar_briefing', 'estimar', 'sugerir_solucao_ia', 'preparar_pedido']);   /* (Z1b) o pedido pelo Zap, no fim */
 });
 
 /* um provedor que anota o que o modelo recebeu e responde pelo simulado */

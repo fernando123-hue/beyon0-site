@@ -31,6 +31,7 @@ import { limparAtualizacao } from './briefing.mjs';
 import { Recusa } from './recusa.mjs';
 import { regrasAtivas, esquecerRegras } from './regras-ativas.mjs';
 import { criarAcoesDoPedido } from './fluxo-pedido.mjs';
+import { marcaDoPedidoZap } from './pedido-zap.mjs';
 import { criarAcoesDaRetomada } from './fluxo-retomada.mjs';
 import { criarAcoesDosAjustes } from './fluxo-ajustes.mjs';
 import { criarAcoesDosExtras } from './fluxo-extras.mjs';
@@ -419,6 +420,13 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     if (!soDuvidas && r.pedir_contato && r.briefing && r.briefing.pedido_aberto !== true && precoAberto(est.conversa.etapa, est.pedido?.status)) {
       r = { ...r, briefing: { ...r.briefing, pedido_aberto: true } };
     }
+    /* (Z1b) o pedido preparado pelo Zap: o código guarda os dados e a MARCA do que o aceite cobre (a estimativa gravada e o caso final do
+       turno); a resposta leva o anexo, que o responder manda numa mensagem própria. Só com o preço aberto e no Zap */
+    const preparou = !soDuvidas && canal === 'zap' && r.preparar_pedido && r.briefing && est.estimativa && precoAberto(est.conversa.etapa, est.pedido?.status);
+    if (preparou) {
+      const marca = marcaDoPedidoZap({ estimativa: est.estimativa, conversa: { briefing: r.briefing } });
+      r = { ...r, briefing: { ...r.briefing, pedido_zap: { ...r.preparar_pedido, em: new Date().toISOString(), marca } } };
+    }
     await banco('vendas_registrar_turno', { conversa_id: conversaId, visitante_id: vid, mensagem_visitante: redigir(msg), mensagem_agente: r.resposta,
       ...(soDuvidas ? {} : { briefing: r.briefing, confianca: r.confianca }), custo_usd: r.custo_usd })
       .catch(async e => { await somarCusto(conversaId, vid, r.custo_usd); throw e; });
@@ -451,7 +459,8 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
         valor_total: e.valor_total, sinal: e.sinal, prazo_dias: e.prazo_dias, fase: e.fase, detalhes: e });
       estimativa = cartao(e);
     }
-    const saida = { resposta: r.resposta, estimativa, pedir_contato: !soDuvidas && comPreco && r.pedir_contato, diagnostico: r.diagnostico, sugestoes_ia: r.sugestoes_ia, confianca: r.confianca };
+    const saida = { resposta: r.resposta, estimativa, pedir_contato: !soDuvidas && comPreco && r.pedir_contato, diagnostico: r.diagnostico, sugestoes_ia: r.sugestoes_ia, confianca: r.confianca,
+      ...(preparou ? { anexo: 'aceite', resumo_pedido: { negocio: r.preparar_pedido.negocio, vende: r.preparar_pedido.vende } } : {}) };
     observarNaSombra({ conversaId, vid, msg, r });
     return saida;
   }
