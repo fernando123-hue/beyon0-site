@@ -98,6 +98,8 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
     return { codigo: r.codigo, status: 'confirmado' };
   }
 
+  const HORA_ISO = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$/;
+  const FOLGA_RELOGIO_MS = 5000;
   const semPedidoZap = () => new Recusa(409, SEM_PEDIDO_ZAP, { zap: 'sem_pedido' });
 
   return {
@@ -118,8 +120,9 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
     async pedidoZap({ request, corpo }) {
       if (canal !== 'zap' || typeof estado !== 'function') throw new Recusa(404, 'Ação desconhecida.');
       const vid = await visitante(request);
-      const numero = corpo?.numero, aceitoId = corpo?.aceito_id;
-      if (!ehUuid(corpo?.conversa_id) || typeof numero !== 'string' || !/^[0-9]{6,20}$/.test(numero) || typeof aceitoId !== 'string' || !/^[A-Za-z0-9._:=+/-]{1,200}$/.test(aceitoId)) {
+      const numero = corpo?.numero, aceitoId = corpo?.aceito_id, aceitoEm = corpo?.aceito_em;
+      if (!ehUuid(corpo?.conversa_id) || typeof numero !== 'string' || !/^[0-9]{6,20}$/.test(numero) || typeof aceitoId !== 'string' || !/^[A-Za-z0-9._:=+/-]{1,200}$/.test(aceitoId)
+        || typeof aceitoEm !== 'string' || !HORA_ISO.test(aceitoEm)) {
         throw new Recusa(400, 'Pedido inválido.');
       }
       const conversaId = corpo.conversa_id;
@@ -129,7 +132,11 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
       if (!pz || typeof pz !== 'object' || pz.marca !== marcaDoPedidoZap(est)) throw semPedidoZap();
       const lido = await banco('whatsapp_aceite_ler', { numero, conversa_id: conversaId });
       const a = lido && lido.aceite;
-      if (!a || !(a.idade_s >= 0 && a.idade_s <= IDADE_ACEITE_S) || !(Date.parse(a.enviado_em) >= Date.parse(pz.em))) throw semPedidoZap();
+      /* (revisões) a entrega é depois do preparo e o "aceito" é depois da entrega (a hora da mensagem do Zap), com folga de relógio entre o
+         Worker, o banco e o WhatsApp; um "aceito" do futuro não vale */
+      const entregue = Date.parse(a && a.enviado_em), aceito = Date.parse(aceitoEm);
+      if (!a || !(a.idade_s >= 0 && a.idade_s <= IDADE_ACEITE_S) || !(entregue >= Date.parse(pz.em) - FOLGA_RELOGIO_MS)
+        || !(aceito >= entregue - FOLGA_RELOGIO_MS) || !(aceito <= Date.now() + 60e3)) throw semPedidoZap();
       /* o texto mudou entre a entrega e o "aceito" (deploy no meio): manda o vigente de novo, nunca grava o hash errado */
       if (a.versao !== versaoVigente('zap') || a.hash !== await hashDoAceite(a.versao)) throw new Recusa(409, REENVIAR_ACEITE, { zap: 'reenviar' });
       const r = await registrar(request, vid, {
@@ -137,10 +144,15 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
         telefone: telefoneDoZap(numero), aceite: true, aceite_versao: VERSAO_ACEITE_ZAP
       }, 'zap');
       /* a prova (ids das duas mensagens e horários, sem texto). O pedido já existe: uma falha aqui fica no log e não desfaz o pedido */
-      try {
-        await banco('whatsapp_aceite_usado', { numero, conversa_id: conversaId, aceito_id: aceitoId });
-      } catch (e) {
-        console.error(JSON.stringify({ origem: 'vendas', nivel: 'erro', request_id: requestId || null, evento: 'prova do aceite do Zap não gravada', codigo: (e && e.codigo) || 'interno' }));
+      /* (revisão de segurança, M1) uma nova tentativa; sem a prova, o log diz (o pedido já guarda a versão e o hash do texto) */
+      for (let tentativa = 1; tentativa <= 2; tentativa++) {
+        try {
+          const u = await banco('whatsapp_aceite_usado', { numero, conversa_id: conversaId, aceito_id: aceitoId, aceito_em: new Date(aceito).toISOString() });
+          if (u && u.ok === true) break;
+          if (tentativa === 2) console.error(JSON.stringify({ origem: 'vendas', nivel: 'erro', request_id: requestId || null, evento: 'prova do aceite do Zap não gravada', codigo: 'sem_entrega' }));
+        } catch (e) {
+          if (tentativa === 2) console.error(JSON.stringify({ origem: 'vendas', nivel: 'erro', request_id: requestId || null, evento: 'prova do aceite do Zap não gravada', codigo: (e && e.codigo) || 'interno' }));
+        }
       }
       return r;
     }

@@ -10,6 +10,7 @@ import { LIMITES_DE_TESTE } from './_pedido.mjs';
 import { hashDoAceite, TEXTO_ACEITE_ZAP, VERSAO_ACEITE_ZAP, aceiteVigente } from '../../api/_vendas/aceite.mjs';
 import { marcaDoPedidoZap, telefoneDoZap } from '../../api/_vendas/pedido-zap.mjs';
 import { paraOZap } from '../../api/_whatsapp/saida.mjs';
+import { semChavesDoCodigo } from '../../api/_vendas/briefing.mjs';
 
 const BASE = 'http://127.0.0.1:8899';
 let local, deps, seq = 0;
@@ -51,7 +52,7 @@ async function preparado({ entregar = true, versao = VERSAO_ACEITE_ZAP, preparad
   }
   return { c, conversa, numero, visitante_id };
 }
-const aceitar = (p, extra = {}) => p.c.chamar('pedido-zap', { conversa_id: p.conversa, numero: p.numero, aceito_id: 'wamid.aceito' + seq, ...extra }, { zap: true });
+const aceitar = (p, extra = {}) => p.c.chamar('pedido-zap', { conversa_id: p.conversa, numero: p.numero, aceito_id: 'wamid.aceito' + seq, aceito_em: new Date().toISOString(), ...extra }, { zap: true });
 
 test('aceite a2: o texto do Zap passa pela saída do Zap sem mudar nada (o que chega é o que tem o hash); a1 continua a do site', async () => {
   assert.equal(paraOZap(TEXTO_ACEITE_ZAP), TEXTO_ACEITE_ZAP);
@@ -81,7 +82,7 @@ test('pedido-zap: o "aceito" vira pedido com a2, o hash do texto do Zap, o telef
   assert.match(pd.telefone_hash, /^[0-9a-f]{64}$/);
   const ev = await um("select dados from app.eventos_funil where conversa_id = $1 and tipo = 'aceite_zap'", [p.conversa]);
   assert.ok(ev, 'a prova do aceite');
-  assert.deepEqual(Object.keys(ev.dados).sort(), ['aceite_enviado_em', 'aceite_mensagem', 'aceito_em', 'aceito_mensagem', 'hash', 'versao']);
+  assert.deepEqual(Object.keys(ev.dados).sort(), ['aceite_enviado_em', 'aceite_mensagem', 'aceito_em', 'aceito_mensagem', 'hash', 'pedido_em', 'versao']);
   assert.ok(!JSON.stringify(ev.dados).includes(p.numero), 'sem o número na prova');
   const de_novo = await aceitar(p);
   assert.equal(de_novo.status, 409);
@@ -141,4 +142,36 @@ test('depois do pedido feito pelo Zap a conversa continua: a mensagem seguinte �
   /* um objeto com canal "zap" que não é o OPCOES_ZAP não liga o canal: a mesma etapa recusa, como no site */
   const falso = await p.c.chamar('mensagem', { conversa_id: p.conversa, texto: 'oi' }, { opcoes: { canal: 'zap' } });
   assert.equal(falso.status, 409);
+});
+
+test('revisões: o "aceito" de antes da entrega ou do futuro não faz pedido; a prova guarda a hora da mensagem', async () => {
+  const antes = await preparado();
+  assert.equal((await aceitar(antes, { aceito_em: new Date(Date.now() - 3600e3).toISOString() })).corpo.zap, 'sem_pedido');
+  const futuro = await preparado();
+  assert.equal((await aceitar(futuro, { aceito_em: new Date(Date.now() + 3600e3).toISOString() })).corpo.zap, 'sem_pedido');
+  assert.equal((await aceitar(futuro, { aceito_em: 'ontem' })).status, 400);
+  const certo = await preparado();
+  const hora = new Date().toISOString();
+  assert.equal((await aceitar(certo, { aceito_em: hora })).status, 200);
+  const ev = await um("select dados from app.eventos_funil where conversa_id = $1 and tipo = 'aceite_zap'", [certo.conversa]);
+  assert.equal(new Date(ev.dados.aceito_em).toISOString(), hora);
+});
+
+test('revisões: pedido_zap é chave do código (não vai ao modelo nem ao gerador); depois do pedido o turno do Zap não reescreve o caso', async () => {
+  assert.deepEqual(semChavesDoCodigo({ negocio: { nome: 'X' }, pedido_zap: { negocio: 'X' } }), { negocio: { nome: 'X' } });
+  const p = await preparado();
+  assert.equal((await aceitar(p)).status, 200);
+  const antes = (await um('select briefing from app.conversas where id = $1', [p.conversa])).briefing;
+  const r = await p.c.chamar('mensagem', { conversa_id: p.conversa, texto: 'Na verdade é uma loja de roupas, muda isso' }, { zap: true });
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  const depois = (await um('select briefing from app.conversas where id = $1', [p.conversa])).briefing;
+  assert.deepEqual(depois, antes, 'o caso que foi para o gerador fica como estava');
+});
+
+test('revisões: a rotina diária apaga as marcas de entrega com mais de 7 dias', async () => {
+  const p = await preparado();
+  await local.db.query("update privado.whatsapp_aceites set enviado_em = now() - interval '8 days' where conversa_id = $1", [p.conversa]);
+  const r = await local.rpc('rotinas_whatsapp', {});
+  assert.ok(r.aceites_apagados >= 1, JSON.stringify(r));
+  assert.equal(await um('select 1 as x from privado.whatsapp_aceites where conversa_id = $1', [p.conversa]), undefined);
 });

@@ -103,7 +103,7 @@ test('a privacidade do 3b-2 mesclada (o teste dela existe e passa) e as 11 migra
   assert.ok(falta(verificar(mundo({ privacidade: false }))).some(t => /privacidade/.test(t)));
   assert.ok(falta(verificar(mundo({ falham: ['docs/testes/privacidade-material.test.mjs'] }))).some(t => /privacidade/.test(t)));
   assert.ok(falta(verificar(mundo({ migrations: MIGRATIONS.slice(0, 5) }))).some(t => /migrations/.test(t) && /pr3b3_esquema/.test(t) && /pr3b3_lista/.test(t)));
-  assert.equal(MIGRATIONS.length, 24);   /* (29/11) + 20261129120000_whatsapp */
+  assert.equal(MIGRATIONS.length, 25);   /* (30/11) + 20261130120000_whatsapp_aceite */
   assert.deepEqual([...MIGRATIONS].sort(), [...MIGRATIONS], 'a ordem de aplicação é a do nome');
 });
 

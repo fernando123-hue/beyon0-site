@@ -405,7 +405,8 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     }
     /* o custo do turno é gravado junto com as mensagens; se a gravação falhar, ele entra assim mesmo. No escopo e no sinal
        (só dúvidas) o briefing e a confiança ficam como estão: o escopo já foi montado com eles */
-    const soDuvidas = ETAPAS_SO_DUVIDAS.includes(est.conversa.etapa);
+    /* (Z1a, revisão técnica M1) no Zap a conversa segue em 'gerando', mas o caso do pedido já foi para o gerador: ninguém o reescreve */
+    const soDuvidas = ETAPAS_SO_DUVIDAS.includes(est.conversa.etapa) || (canal === 'zap' && est.conversa.etapa === 'gerando');
     /* (fluxo novo) a rede da dor: a mensagem respondeu à pergunta fixa "como os clientes chegam e o que mais dá trabalho" e o modelo não a registrou;
        o código grava a própria resposta dela, redigida (nunca inventa), para o turno do valor não depender do modelo (spec §2) */
     /* (um pedido de preço ou um texto com cara de ordem ao sistema não é a resposta da dor: aí o portão segue pelos dois pedidos de preço) */

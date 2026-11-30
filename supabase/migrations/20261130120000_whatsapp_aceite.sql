@@ -85,17 +85,38 @@ language plpgsql security definer set search_path = '' as $$
 declare a privado.whatsapp_aceites; c app.conversas;
 begin
   if coalesce(p ->> 'numero', '') !~ '^[0-9]{6,20}$' or privado.whatsapp_uuid(p ->> 'conversa_id') is null
-     or coalesce(p ->> 'aceito_id', '') !~ '^[A-Za-z0-9._:=+/-]{1,200}$' then
+     or coalesce(p ->> 'aceito_id', '') !~ '^[A-Za-z0-9._:=+/-]{1,200}$'
+     or coalesce(p ->> 'aceito_em', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$' then
     raise exception 'pedido inválido' using errcode = '22023';
   end if;
   update privado.whatsapp_aceites set usado_em = now()
    where conversa_id = privado.whatsapp_uuid(p ->> 'conversa_id') and numero = p ->> 'numero' and usado_em is null
+     -- (revisão de segurança, M2) o "aceito" é DEPOIS da entrega (hora da mensagem, com 5 s de folga de relógio) e não do futuro
+     and (p ->> 'aceito_em')::timestamptz >= enviado_em - interval '5 seconds' and (p ->> 'aceito_em')::timestamptz <= now() + interval '1 minute'
    returning * into a;
   if not found then return jsonb_build_object('ok', false); end if;
   select * into c from app.conversas where id = a.conversa_id;
   perform privado.evento(c.org_id, c.id, 'aceite_zap', jsonb_build_object('versao', a.versao, 'hash', a.hash,
-    'aceite_mensagem', a.mensagem_id, 'aceite_enviado_em', a.enviado_em, 'aceito_mensagem', p ->> 'aceito_id', 'aceito_em', now()));
+    'aceite_mensagem', a.mensagem_id, 'aceite_enviado_em', a.enviado_em, 'aceito_mensagem', p ->> 'aceito_id', 'aceito_em', (p ->> 'aceito_em')::timestamptz, 'pedido_em', now()));
   return jsonb_build_object('ok', true);
+end $$;
+
+-- (revisão de segurança, retenção) a rotina diária também apaga as marcas de entrega com mais de 7 dias (sem depender de
+-- uma entrega nova). CREATE OR REPLACE mantém as permissões da função (só service_role)
+create or replace function app.rotinas_whatsapp(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_p integer; v_r integer; v_c integer; v_a integer;
+begin
+  update privado.whatsapp_recebidas set estado = 'falhou', motivo = 'sem resposta', texto = null
+   where estado in ('recebida', 'tratando') and recebida_em < now() - interval '1 hour';
+  get diagnostics v_p = row_count;
+  delete from privado.whatsapp_recebidas where recebida_em < now() - interval '7 days';
+  get diagnostics v_r = row_count;
+  delete from privado.whatsapp_contatos where ultima_em < now() - interval '60 days' and (ocupado_ate is null or ocupado_ate < now());
+  get diagnostics v_c = row_count;
+  delete from privado.whatsapp_aceites where enviado_em < now() - interval '7 days';
+  get diagnostics v_a = row_count;
+  return jsonb_build_object('pendentes_recolhidas', v_p, 'recebidas_apagadas', v_r, 'contatos_apagados', v_c, 'aceites_apagados', v_a);
 end $$;
 
 do $$
