@@ -48,6 +48,8 @@ export const ACOES = {
     recado: 'recado',
     transcrever: 'transcrever' }   /* (o microfone do Zero: corpo de ÁUDIO, não JSON; api/_vendas/voz.mjs) */
 };
+/* (Z1a, docs/specs/2026-11-30-zap-pedido-aceite.md) só da chamada interna do WhatsApp: o "aceito" vira pedido */
+export const ACOES_ZAP = Object.freeze({ 'pedido-zap': 'pedidoZap' });
 const PRECISA_IA = new Set(['mensagem', 'gerarDirecao']);
 export const LIMITE_BYTES = 16384;
 export const freioGeral = criarFreio({ max: 90, janelaMs: 60e3 });
@@ -75,7 +77,10 @@ export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
   const responder = (dados, status) => json(dados, status, requestId);
   const query = new URL(request.url).searchParams;
   const nome = query.get('acao');
-  const acao = Object.hasOwn(ACOES, metodo) && Object.hasOwn(ACOES[metodo], nome) ? ACOES[metodo][nome] : null;   /* (não "constructor", "__proto__"…) */
+  /* (Z1a) as ações internas do Zap: só com o PRÓPRIO objeto OPCOES_ZAP (quem chama por dentro, api/whatsapp.mjs); pela rota pública não existem */
+  const internas = opcoes === OPCOES_ZAP && metodo === 'POST' ? ACOES_ZAP : null;
+  const acao = Object.hasOwn(ACOES, metodo) && Object.hasOwn(ACOES[metodo], nome) ? ACOES[metodo][nome]
+    : internas && Object.hasOwn(internas, nome) ? internas[nome] : null;   /* (não "constructor", "__proto__"…) */
   if (!acao) return responder({ erro: 'Ação inválida.' }, 404);
   const ip = ipDe(request);
   const criaSessao = acao === 'sessao' || acao === 'retomar' || acao === 'abrirPedido';   /* (a retomada também cria um visitante anônimo e testa códigos: mesma cota) */
@@ -141,7 +146,7 @@ export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
   }
 
   try {
-    return responder(await criarFluxo({ ...d, env: d.env || env, direcoes: d.direcoes || modoDirecoes(env), requestId, segundoPlano, canal: opcoes.canal === OPCOES_ZAP.canal ? OPCOES_ZAP.canal : undefined })[acao]({ request, query, corpo }));
+    return responder(await criarFluxo({ ...d, env: d.env || env, direcoes: d.direcoes || modoDirecoes(env), requestId, segundoPlano, canal: opcoes === OPCOES_ZAP ? OPCOES_ZAP.canal : undefined })[acao]({ request, query, corpo }));
   } catch (e) {
     const r = traduzirErro(e);
     /* a falha passageira (IA, Auth, banco lento) também fica no log, com o motivo técnico (a pessoa só lê a frase) */

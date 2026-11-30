@@ -77,7 +77,8 @@ export function lerMensagem(corpo, agora = Date.now()) {
     corpoTexto = t;
   }
   const nova = proprio(corpo, 'is_new_conversation') === true || proprio(conversa, 'is_new_conversation') === true;
-  const mensagem = { id, de: deCasado ? deCasado[1] : null, texto: corpoTexto, tipo, numeroId, conversaId: texto(proprio(conversa, 'id'), ID), nova };
+  const horario = ausente(proprio(m, 'timestamp')) ? null : horarioEmMs(proprio(m, 'timestamp'));
+  const mensagem = { id, de: deCasado ? deCasado[1] : null, texto: corpoTexto, tipo, numeroId, conversaId: texto(proprio(conversa, 'id'), ID), nova, ...(horario === null ? {} : { horario }) };
   return { ok: true, mensagem: corpoTexto === null ? { ...mensagem, semTexto: true } : mensagem, ...(idade.aviso ? { aviso: idade.aviso } : {}) };
 }
 

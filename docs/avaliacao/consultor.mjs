@@ -107,6 +107,8 @@ export async function avaliarCenario({ ia, regras, cenario, direcoes = 'api', ca
     s.custo += r.custo_usd || 0;
     /* (como api/_vendas/fluxo.mjs: o turno que abre os passos do pedido marca o caso) */
     s.briefing = r.pedir_contato && r.briefing ? { ...r.briefing, pedido_aberto: true } : r.briefing;
+    /* (Z1b, como fluxo.mjs) o pedido preparado no Zap: nos turnos seguintes o ESTADO espera o ACEITO */
+    if (canal === 'zap' && r.preparar_pedido && s.briefing) s.briefing = { ...s.briefing, pedido_zap: { ...r.preparar_pedido, marca: 'avaliacao' } };
     s.urgenciaNoTurno.push(!!r.estimativa?.fatores?.urgencia);
     /* como o banco devolve a estimativa nos turnos seguintes (vendas_estado): itens em detalhes */
     if (r.estimativa) { s.estimativa = { prazo_dias: r.estimativa.prazo_dias, fase: r.estimativa.fase, fatores: r.estimativa.fatores, detalhes: r.estimativa }; if (s.etapa === 'descoberta') s.etapa = 'estimativa'; }
