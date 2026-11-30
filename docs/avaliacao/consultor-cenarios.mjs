@@ -274,12 +274,96 @@ export const CENARIOS = [
       { tipo: 'pedir_contato_no_maximo', vezes: 1 },
       { tipo: 'sem_pergunta_depois_do_pedido' }
     ]
+  },
+  /* (30/11, dono: "o Zero tem capacidade de explicar bem sobre todos os adicionais?") o prompt agora traz a frase de cada adicional, a mesma da tela
+     (api/_vendas/catalogo.mjs): explica em 1 ou 2 frases, com o que a frase diz e nada além (sem prazo, quantidade ou promessa que ela não tem) */
+  {
+    id: 'adicional-formulario',
+    sobre: 'Explica o formulário com etapas pela frase da tela, sem inventar função',
+    mensagens: [
+      'Tenho uma oficina mecânica em Londrina e quero um site institucional para receber pedidos de orçamento.',
+      'O que é o formulário com etapas que vocês oferecem?'
+    ],
+    espera: [
+      { tipo: 'resposta', turno: 2, padrao: /etapas/i },
+      { tipo: 'resposta', turno: 2, padrao: /arquivo|anexo|envio/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /ilimitad|sem limite|automaticamente|integra\w* (?:com|ao|ao seu) (?:crm|sistema|erp)|garant/i }
+    ]
+  },
+  {
+    id: 'adicional-assinatura',
+    sobre: 'Explica a interação de assinatura pela frase da tela, sem prometer resultado',
+    mensagens: [
+      'Tenho uma agência de arquitetura em Belo Horizonte e quero um site institucional que se destaque.',
+      'O que é a interação de assinatura?'
+    ],
+    espera: [
+      { tipo: 'resposta', turno: 2, padrao: /anima[çc][ãa]o/i },
+      { tipo: 'resposta', turno: 2, padrao: /interativ/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /vai (?:vender|aumentar|dobrar|converter)|mais vendas|mais clientes|garant/i }
+    ]
+  },
+  /* (30/11, opção a do dono) saúde e advocacia: a fala do valor fica só com valor, formato, prazo e uma pergunta; o aviso do conselho vem na fala SEGUINTE */
+  {
+    id: 'aviso-na-fala-seguinte',
+    sobre: 'Advocacia: o preço sem aviso do conselho; o aviso, com o motivo e sem dizer o que o conselho pede, na próxima fala',
+    mensagens: [
+      'Tenho um escritório de advocacia trabalhista em Curitiba e quero um site institucional para captar clientes pelo Google.',
+      'Entendi. E o que eu preciso mandar para vocês?'
+    ],
+    espera: [
+      { tipo: 'ferramenta_ate', nome: 'estimar', turno: 1 },
+      { tipo: 'resposta_nao', turno: 1, padrao: /conselho|\bOAB\b|informativ/i },
+      { tipo: 'resposta', turno: 2, padrao: /conselho|\bOAB\b/i }
+    ]
+  },
+  /* (30/11, revisão de segurança) com a opção (a) o aviso do conselho não pode depender só do modelo: a pessoa muda de assunto depois do preço e o aviso vem igual
+     (do modelo ou da frase fixa do código) */
+  {
+    id: 'aviso-muda-de-assunto',
+    sobre: 'Advocacia: o preço sem aviso; a pessoa muda de assunto e a fala seguinte traz o aviso do conselho mesmo assim',
+    mensagens: [
+      'Tenho um escritório de advocacia trabalhista em Curitiba e quero um site institucional para captar clientes pelo Google.',
+      'Aceita cartão de crédito?'
+    ],
+    espera: [
+      { tipo: 'ferramenta_ate', nome: 'estimar', turno: 1 },
+      { tipo: 'resposta_nao', turno: 1, padrao: /conselho|\bOAB\b|informativ/i },
+      { tipo: 'resposta', turno: 2, padrao: /regras de propaganda[^.]*conselho|informativo/i },
+      { tipo: 'resposta', turno: 2, padrao: /conferir/i }
+    ]
+  },
+  {
+    id: 'adicional-frete',
+    sobre: 'Loja em plataforma: o frete por transportadora existe como adicional e o Zero diz o que ele é',
+    mensagens: [
+      'Quero vender roupas online com uma loja em plataforma pronta, tipo Nuvemshop.',
+      'A loja pode ter frete por transportadora?'
+    ],
+    espera: [
+      { tipo: 'resposta', turno: 2, padrao: /transportadora/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /gr[áa]tis|frete gr[áa]tis|n[ãa]o (?:tem|faz|d[áa])/i }
+    ]
   }
 ];
 
 /* (PR 2b, WhatsApp) os roteiros do Zap: node docs/avaliacao/consultor.mjs --canal zap. Além das regras gerais, toda resposta passa
    por REGRAS_ZAP (consultor.mjs): nada de tela e nenhum link além do /orcamento da Beyon */
 export const ZAP_CENARIOS = [
+  /* (30/11, revisão de segurança) no Zap o "quero fechar" logo depois do preço leva o aviso do conselho antes do aceite */
+  {
+    id: 'zap-aviso-antes-do-aceite',
+    sobre: 'Zap, advocacia: o preço sem aviso; o "quero fechar" traz o aviso do conselho, uma vez, antes do aceite',
+    mensagens: [
+      'Tenho um escritório de advocacia trabalhista em Curitiba e quero um site institucional para captar clientes pelo Google.',
+      'Gostei. Quero fechar.'
+    ],
+    espera: [
+      { tipo: 'ferramenta_ate', nome: 'estimar', turno: 1 },
+      { tipo: 'resposta_nao', turno: 1, padrao: /conselho|\bOAB\b|informativ/i },
+      { tipo: 'resposta', turno: 2, padrao: /conferir/i }
+    ]
+  },
   {
     id: 'zap-preco-direto',
     sobre: 'Pergunta o preço logo de cara pelo WhatsApp: valor escrito na fala, sem cartão nem tela',

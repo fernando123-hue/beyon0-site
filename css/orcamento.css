@@ -666,6 +666,7 @@ html.menos-movimento .orc-log { scroll-behavior: auto; }
 /* (lapidação 26/11, achado 21) grade fixa: o texto à esquerda, o "Corrigir" sempre no mesmo lugar à direita */
 .orc-aceite__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .2rem .8rem; overflow-wrap: anywhere; }
 .orc-aceite__texto { margin: 0; font-size: var(--fs-b); line-height: 1.5; color: var(--t2); }
+.orc-aceite__aviso { margin: 0; font-size: var(--fs-b); line-height: 1.5; color: var(--t1); text-wrap: pretty; }   /* (o aviso do conselho: um degrau acima do texto do aceite, sem moldura nova) */
 .orc-aceite__link { justify-self: start; font-size: var(--fs-b); color: var(--t1); text-decoration: underline; text-underline-offset: 4px; }
 .orc-aceite__concordo { justify-self: start; font-family: var(--sans); font-size: var(--fs-b); text-transform: none; letter-spacing: normal; }
 .orc-aceite__concordo[aria-disabled="true"] { opacity: .6; }

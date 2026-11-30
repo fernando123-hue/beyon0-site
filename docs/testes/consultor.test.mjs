@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { montarSistema, proximoPasso, ferramentas, IDENTIDADE, ETAPAS_COM_PRECO, precoAberto, TURNO_DO_VALOR } from '../../api/_vendas/consultor.mjs';
+import { montarSistema, proximoPasso, ferramentas, IDENTIDADE, ETAPAS_COM_PRECO, precoAberto, TURNO_DO_VALOR, TETO_PROMPT } from '../../api/_vendas/consultor.mjs';
 import { executarTurno } from '../../api/_vendas/agente.mjs';
 import { comArea } from './_area-v2.mjs';
 import { comFora } from './_fora-do-automatico.mjs';
@@ -54,7 +54,7 @@ test('instruções: a etapa de ajustes descreve o fluxo sem IA (opções prontas
 test('instruções: tamanho que cabe e que entra em cache (Haiku 5.5: mínimo de 512 tokens)', () => {
   const s = montarSistema(REGRAS);
   assert.ok(s.length > 4000, 'contexto de verdade, não um parágrafo: ' + s.length);
-  assert.ok(s.length < 28700, 'sem inchar o turno: ' + s.length);   /* 28500 -> 28700 em 28/11: o Zero mais curto pedido pelo dono (teto em palavras, aberturas secas e "Faz sentido pra você?" na lista de robô, contato no texto reconhecido, o fato da objeção protegido no corte), medido com IA real e revisado; a repetição do "preço de novo" saiu; 27700 -> 28500 em 25/11: a lapidação pedida pelo dono (regras vindas da auditoria com IA real: uma pergunta só, fala do valor curta, urgência só com data, garante?, agendamento); 27500 -> 27700 em 20/11: a frase de que o prazo para na aprovação da prévia (decisão do dono); 27000 -> 27500 em 17/11: a linha do Perfil no Google (adicional novo); 26000 -> 27000 em 01/11: fatos e negociação pedidos pelo dono; o enxugamento do texto é a tarefa seguinte */
+  assert.ok(s.length < TETO_PROMPT, 'sem inchar o turno: ' + s.length);   /* 28700 -> 31200 em 30/11: a frase de cada adicional (a mesma da tela) para o Zero explicar sem inventar (dono: "o Zero explica bem os adicionais?"); fica no prefixo em cache. 28500 -> 28700 em 28/11: o Zero mais curto pedido pelo dono (teto em palavras, aberturas secas e "Faz sentido pra você?" na lista de robô, contato no texto reconhecido, o fato da objeção protegido no corte), medido com IA real e revisado; a repetição do "preço de novo" saiu; 27700 -> 28500 em 25/11: a lapidação pedida pelo dono (regras vindas da auditoria com IA real: uma pergunta só, fala do valor curta, urgência só com data, garante?, agendamento); 27500 -> 27700 em 20/11: a frase de que o prazo para na aprovação da prévia (decisão do dono); 27000 -> 27500 em 17/11: a linha do Perfil no Google (adicional novo); 26000 -> 27000 em 01/11: fatos e negociação pedidos pelo dono; o enxugamento do texto é a tarefa seguinte */
 });
 
 test('instruções: regras que valem a conversa inteira, transparência de ser IA, e nada de pedir contato no texto', () => {
@@ -605,26 +605,23 @@ test('o prompt termina com a conta de frases: até 2 contando a pergunta (3 na p
 /* (6ª rodada: com a referência na frase do valor o modelo ligou por vírgula ou "e", e a trava do zero.mjs (PACOTE_E_CONTRASTE, contra o
    buraco do #309) cortou a referência: ela apareceu em 2 de 13 conversas, contra 9 de 14 na linha de base. A referência volta a ser frase
    própria, curta, que o código mantém inteira; o resto da 6ª fica: bloco só, sem parágrafo, 1ª frase curta) */
-test('turno do valor: 4 frases curtas num bloco só, a referência do completo em frase própria de até ~10 palavras; prazo só em dias; aviso do conselho em meia frase com o motivo', () => {
+test('turno do valor: 4 frases curtas num bloco só, a referência do completo em frase própria de até ~10 palavras; prazo só em dias; o aviso do conselho NÃO vai nesta fala (opção a do dono, 30/11)', () => {
   assert.match(TURNO_DO_VALOR, /até 4 frases curtas/);
   assert.match(TURNO_DO_VALOR, /num bloco só, sem parágrafo/);
   assert.match(TURNO_DO_VALOR, /referência do completo[^.]*frase própria[^.]*até umas 10 palavras/);
-  assert.match(TURNO_DO_VALOR, /regras de propaganda são do conselho/);
+  /* (30/11, opção a do dono) o aviso saiu da fala do valor e vai na próxima: o motivo e a sigla agora vivem na orientação do aviso (zero.mjs) e na regra 4 */
+  assert.match(TURNO_DO_VALOR, /nesta fala não fale do conselho/);
   /* (4ª rodada com IA real: o aviso virou frase solta e a 1ª frase passava de 25 palavras; a fala do valor voltou a 5 frases) */
   assert.match(TURNO_DO_VALOR, /até umas 15 palavras/);
-  assert.match(TURNO_DO_VALOR, /conselho[^;]*dentro da frase do formato/);
-  assert.match(TURNO_DO_VALOR, /sem dizer o que ele pede/);
+  assert.match(TURNO_DO_VALOR, /vai na sua PRÓXIMA mensagem/);
   assert.match(TURNO_DO_VALOR, /prazo[^.;]*dias/);
-  assert.match(TURNO_DO_VALOR, /conselho[^.;]*meia frase/);
   assert.match(TURNO_DO_VALOR, /umas 65 palavras/);
-  assert.match(TURNO_DO_VALOR, /nem listar o que fica de fora/);
   /* (29/11, rodada 7 do #311: na advocacia saiu "Ele é informativo, como pede a OAB, então vale conferir as regras com o conselho." numa
      frase própria no fim, 501 caracteres em dois blocos) */
-  assert.match(TURNO_DO_VALOR, /nada de "como pede a OAB"/);
-  assert.match(TURNO_DO_VALOR, /aviso vai uma vez só[^.]*nunca numa frase própria/);
   /* (29/11, 2ª rodada com IA real: a regra 4 do prompt fixo ainda mandava "junto do valor" e o aviso seguia em frase própria depois do valor) */
   const s = montarSistema(REGRAS);
-  assert.match(s, /Diga uma vez, em meia frase na frase do formato, que o site é informativo/);
+  assert.match(s, /Diga uma vez que o site é informativo porque as regras de propaganda são do conselho[^.]*na sua PRÓXIMA fala depois do valor/);
+  assert.match(s, /sem dizer o que o conselho pede/);
   assert.doesNotMatch(s, /junto do valor/);
 });
 
