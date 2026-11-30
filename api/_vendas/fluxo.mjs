@@ -14,7 +14,7 @@ import { estimar, LANDING_GRANDE, CHAVE as CHAVE_EXTRA } from './precos.mjs';
 import { gerarDirecaoGarantida } from './gerador.mjs';
 import { montarEscopo } from './escopo.mjs';
 import { limparMensagem, pareceInjecao, redigir, semInvisiveis } from './seguranca.mjs';
-import { pedeValor } from './zero.mjs';
+import { pedeValor, jaDito, avisoFixo, avisoPendente, NICHO_GENERICO } from './zero.mjs';
 import { ehUuid } from '../_valida-app.mjs';
 import { TETOS, reservaUsd } from '../_ia/config.mjs';
 import { ErroIA } from '../_ia/provedor.mjs';
@@ -552,7 +552,10 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       const planta = plantaLigada(env) ? ((regulado) => ({ planta: montarPlanta(briefingBruto, { regulado, turnos: e.conversa?.turnos, mensagensNaJanela: (e.mensagens || []).length }), leitura: leituraParaTela(briefingBruto, { regulado }), planta_editavel: precoAberto(e.conversa?.etapa, e.pedido?.status) }))(!!nichoDaSessao({ briefing: e.conversa?.briefing, mensagens: e.mensagens })) : null;
       /* (dono, 15/11) com os modelos prontos, o Zero recomenda um, pelo objetivo que a pessoa deu (regra fixa, api/_vendas/recomendacao.mjs) */
       const recomendacao = recomendar(e.conversa?.briefing, e.direcoes);
-      return { ...e, ...(recomendacao ? { recomendacao } : {}), painel: montarPainel(e.conversa?.briefing, { regulado: !!nichoDaSessao({ briefing: e.conversa?.briefing, mensagens: e.mensagens }) }), fila_cheia: Number(naFila) >= limitesPedido.fila_confirmados, modo_direcoes: modo, entrega_ligada: entregaLigada(env),
+      /* (opção a do dono, revisão de segurança) o aviso do conselho que ainda não foi dito: o cartão que abre o pedido o mostra, sem turno de modelo */
+      const nichoDoAviso = e.estimativa ? (nichoDaSessao({ briefing: briefingBruto, mensagens: e.mensagens }) || (nichoReguladoDaSessao({ briefing: briefingBruto, mensagens: e.mensagens }) ? NICHO_GENERICO : null)) : null;
+      const avisoNoCartao = nichoDoAviso && avisoPendente(nichoDoAviso, jaDito(e.mensagens)) ? avisoFixo(nichoDoAviso) : null;
+      return { ...e, ...(recomendacao ? { recomendacao } : {}), ...(avisoNoCartao ? { aviso_conselho: avisoNoCartao } : {}), painel: montarPainel(e.conversa?.briefing, { regulado: !!nichoDaSessao({ briefing: e.conversa?.briefing, mensagens: e.mensagens }) }), fila_cheia: Number(naFila) >= limitesPedido.fila_confirmados, modo_direcoes: modo, entrega_ligada: entregaLigada(env),
         ...(planta ? { ...(planta.planta ? { planta: planta.planta } : {}), ...(planta.leitura ? { leitura: planta.leitura } : {}), planta_editavel: planta.planta_editavel, ...(reacaoLigada(env) ? { reacao: true, ...coerenciaNoEstado(briefingBruto, e.mensagens) } : {}) } : {}),
         /* (fluxo novo, spec §2) a tela segura o valor até o caso ser entendido; fora do fluxo novo a chave não existe (a resposta é a de hoje) */
         ...(fluxoConversa(briefingBruto) ? { valor_liberado: valorLiberado({ briefing: briefingBruto, estimativa: e.estimativa, mensagens: e.mensagens }) } : {}) };   /* (a tela troca "alguns minutos" por "até 24 horas úteis") */

@@ -11,8 +11,15 @@ const MUTACOES = [
   ['o prompt perde as frases dos adicionais', 'api/_vendas/consultor.mjs', ".filter(([k, a]) => !a.fora_do_automatico && a.em_preparo !== true && typeof FRASE_DO_EXTRA[k] === 'string')", '.filter(() => false)'],
   ['o prompt explica também o que está em preparo', 'api/_vendas/consultor.mjs', ".filter(([k, a]) => !a.fora_do_automatico && a.em_preparo !== true && typeof FRASE_DO_EXTRA[k] === 'string')", ".filter(([k, a]) => !a.fora_do_automatico && typeof FRASE_DO_EXTRA[k] === 'string')"],
   ['a fala do valor volta a levar o aviso', 'api/_vendas/consultor.mjs', 'nesta fala não fale do conselho nem diga "informativo": o aviso do conselho', 'nesta fala fale do conselho dentro da frase do formato: o aviso do conselho'],
-  ['o detector de "aviso dado" não vê a sigla', 'api/_vendas/zero.mjs', '(?:conselho|cro|crm|crp|crn|crefito|oab|', '(?:conselho|cro|crm|crp|crn|crefito|'],
-  ['o aviso dito pelo motivo da recusa não conta', 'api/_vendas/zero.mjs', "['aviso_do_conselho', /\\bregras de propaganda\\b|", "['aviso_do_conselho', /\\bnunca_acontece\\b|"]
+  /* (rede de segurança, revisão de segurança) */
+  ['a rede do turno do modelo some', 'api/_vendas/agente.mjs', "  resposta = garantirAvisoDoConselho(resposta, { nicho: nichoFinal, ditoAntes, abrePedido: !!(pedirContato || prepararPedido) }).texto;", ''],
+  ['o detector volta a aceitar pedaço do aviso', 'api/_vendas/zero.mjs', String.raw`(?=[\s\S]*\binformativ)(?=[\s\S]*\bregras de propaganda\b)(?=[\s\S]*\bconfer)`, String.raw`\bregras de propaganda\b`],
+  ['a rede da resposta fixa some', 'api/_vendas/agente.mjs', 'return avisoFixa.acrescentou ? { ...fixa, resposta: avisoFixa.texto } : fixa;', 'return fixa;'],
+  ['o pedido abrindo não vale como valor dito', 'api/_vendas/zero.mjs', "(ditoAntes.includes('valor_dito') || abrePedido)", "ditoAntes.includes('valor_dito')"],
+  ['a rede entra também no turno do valor', 'api/_vendas/zero.mjs', "!(ditoAntes.includes('valor_dito') || abrePedido)", 'false'],
+  ['o estado não leva o aviso ao cartão', 'api/_vendas/fluxo.mjs', "...(avisoNoCartao ? { aviso_conselho: avisoNoCartao } : {})", '...{}'],
+  ['a tela não desenha o aviso', 'js/orcamento-pedido.js', "if (avisoDoConselho) li.appendChild(K.el('p', 'orc-aceite__aviso', avisoDoConselho));", ''],
+  ['o ESTADO deixa de restringir adicionais em nicho regulado', 'api/_vendas/zero.mjs', "não explique nem ofereça o Catálogo de produtos", "explique tudo, inclusive o Catálogo de produtos"],
 ];
 
 let falhou = 0;

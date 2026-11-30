@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { montarSistema, proximoPasso, ferramentas, IDENTIDADE, ETAPAS_COM_PRECO, precoAberto, TURNO_DO_VALOR } from '../../api/_vendas/consultor.mjs';
+import { montarSistema, proximoPasso, ferramentas, IDENTIDADE, ETAPAS_COM_PRECO, precoAberto, TURNO_DO_VALOR, TETO_PROMPT } from '../../api/_vendas/consultor.mjs';
 import { executarTurno } from '../../api/_vendas/agente.mjs';
 import { comArea } from './_area-v2.mjs';
 import { comFora } from './_fora-do-automatico.mjs';
@@ -54,7 +54,7 @@ test('instruções: a etapa de ajustes descreve o fluxo sem IA (opções prontas
 test('instruções: tamanho que cabe e que entra em cache (Haiku 5.5: mínimo de 512 tokens)', () => {
   const s = montarSistema(REGRAS);
   assert.ok(s.length > 4000, 'contexto de verdade, não um parágrafo: ' + s.length);
-  assert.ok(s.length < 31200, 'sem inchar o turno: ' + s.length);   /* 28700 -> 31200 em 30/11: a frase de cada adicional (a mesma da tela) para o Zero explicar sem inventar (dono: "o Zero explica bem os adicionais?"); fica no prefixo em cache. 28500 -> 28700 em 28/11: o Zero mais curto pedido pelo dono (teto em palavras, aberturas secas e "Faz sentido pra você?" na lista de robô, contato no texto reconhecido, o fato da objeção protegido no corte), medido com IA real e revisado; a repetição do "preço de novo" saiu; 27700 -> 28500 em 25/11: a lapidação pedida pelo dono (regras vindas da auditoria com IA real: uma pergunta só, fala do valor curta, urgência só com data, garante?, agendamento); 27500 -> 27700 em 20/11: a frase de que o prazo para na aprovação da prévia (decisão do dono); 27000 -> 27500 em 17/11: a linha do Perfil no Google (adicional novo); 26000 -> 27000 em 01/11: fatos e negociação pedidos pelo dono; o enxugamento do texto é a tarefa seguinte */
+  assert.ok(s.length < TETO_PROMPT, 'sem inchar o turno: ' + s.length);   /* 28700 -> 31200 em 30/11: a frase de cada adicional (a mesma da tela) para o Zero explicar sem inventar (dono: "o Zero explica bem os adicionais?"); fica no prefixo em cache. 28500 -> 28700 em 28/11: o Zero mais curto pedido pelo dono (teto em palavras, aberturas secas e "Faz sentido pra você?" na lista de robô, contato no texto reconhecido, o fato da objeção protegido no corte), medido com IA real e revisado; a repetição do "preço de novo" saiu; 27700 -> 28500 em 25/11: a lapidação pedida pelo dono (regras vindas da auditoria com IA real: uma pergunta só, fala do valor curta, urgência só com data, garante?, agendamento); 27500 -> 27700 em 20/11: a frase de que o prazo para na aprovação da prévia (decisão do dono); 27000 -> 27500 em 17/11: a linha do Perfil no Google (adicional novo); 26000 -> 27000 em 01/11: fatos e negociação pedidos pelo dono; o enxugamento do texto é a tarefa seguinte */
 });
 
 test('instruções: regras que valem a conversa inteira, transparência de ser IA, e nada de pedir contato no texto', () => {

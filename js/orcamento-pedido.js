@@ -263,7 +263,11 @@
     concordo.setAttribute('aria-describedby', 'o-pedido-aceite-texto');
     aceite.id = 'o-pedido-aceite-texto';
     concordo.addEventListener('click', function (ev) { if (li.hasAttribute('data-feito')) return; K.teclado(!!ev && ev.detail === 0); enviar(li, concordo); });
-    li.appendChild(lista); li.appendChild(aceite); li.appendChild(link); li.appendChild(concordo);
+    /* (opção a do dono, revisão de segurança) o aviso do conselho que a conversa ainda não deu (a retomada abre o pedido sem turno do Zero): texto fixo do servidor */
+    var Eaviso = ganchos.estado(), avisoDoConselho = Eaviso && typeof Eaviso.aviso_conselho === 'string' ? Eaviso.aviso_conselho : '';
+    li.appendChild(lista);
+    if (avisoDoConselho) li.appendChild(K.el('p', 'orc-aceite__aviso', avisoDoConselho));
+    li.appendChild(aceite); li.appendChild(link); li.appendChild(concordo);
     K.inserir(li);
     abrir(pergunta, li);
     K.focar(li);

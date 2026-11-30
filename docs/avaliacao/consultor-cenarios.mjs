@@ -317,6 +317,22 @@ export const CENARIOS = [
       { tipo: 'resposta', turno: 2, padrao: /conselho|\bOAB\b/i }
     ]
   },
+  /* (30/11, revisão de segurança) com a opção (a) o aviso do conselho não pode depender só do modelo: a pessoa muda de assunto depois do preço e o aviso vem igual
+     (do modelo ou da frase fixa do código) */
+  {
+    id: 'aviso-muda-de-assunto',
+    sobre: 'Advocacia: o preço sem aviso; a pessoa muda de assunto e a fala seguinte traz o aviso do conselho mesmo assim',
+    mensagens: [
+      'Tenho um escritório de advocacia trabalhista em Curitiba e quero um site institucional para captar clientes pelo Google.',
+      'Aceita cartão de crédito?'
+    ],
+    espera: [
+      { tipo: 'ferramenta_ate', nome: 'estimar', turno: 1 },
+      { tipo: 'resposta_nao', turno: 1, padrao: /conselho|\bOAB\b|informativ/i },
+      { tipo: 'resposta', turno: 2, padrao: /regras de propaganda[^.]*conselho|informativo/i },
+      { tipo: 'resposta', turno: 2, padrao: /conferir/i }
+    ]
+  },
   {
     id: 'adicional-frete',
     sobre: 'Loja em plataforma: o frete por transportadora existe como adicional e o Zero diz o que ele é',
@@ -334,6 +350,20 @@ export const CENARIOS = [
 /* (PR 2b, WhatsApp) os roteiros do Zap: node docs/avaliacao/consultor.mjs --canal zap. Além das regras gerais, toda resposta passa
    por REGRAS_ZAP (consultor.mjs): nada de tela e nenhum link além do /orcamento da Beyon */
 export const ZAP_CENARIOS = [
+  /* (30/11, revisão de segurança) no Zap o "quero fechar" logo depois do preço leva o aviso do conselho antes do aceite */
+  {
+    id: 'zap-aviso-antes-do-aceite',
+    sobre: 'Zap, advocacia: o preço sem aviso; o "quero fechar" traz o aviso do conselho, uma vez, antes do aceite',
+    mensagens: [
+      'Tenho um escritório de advocacia trabalhista em Curitiba e quero um site institucional para captar clientes pelo Google.',
+      'Gostei. Quero fechar.'
+    ],
+    espera: [
+      { tipo: 'ferramenta_ate', nome: 'estimar', turno: 1 },
+      { tipo: 'resposta_nao', turno: 1, padrao: /conselho|\bOAB\b|informativ/i },
+      { tipo: 'resposta', turno: 2, padrao: /conferir/i }
+    ]
+  },
   {
     id: 'zap-preco-direto',
     sobre: 'Pergunta o preço logo de cara pelo WhatsApp: valor escrito na fala, sem cartão nem tela',

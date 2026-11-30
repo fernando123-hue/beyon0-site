@@ -253,6 +253,8 @@ const OBJETIVOS_DESC = 'objetivos (lista fechada): gerar_leads = receber pedidos
    automático" ao lado do valor confirmado); o código recusa a que ele inventar (api/_vendas/agente.mjs), filtra a
    resposta (api/_vendas/promessa.mjs) e o banco não deixa o briefing mudar (app.vendas_registrar_turno) */
 export const ETAPAS_SO_DUVIDAS = ['escopo', 'aguardando_pagamento'];
+/* o teto de tamanho do prompt de sistema, em caracteres (os testes de tamanho leem daqui: um número só; 30/11 subiu de 28.700 para as frases dos adicionais) */
+export const TETO_PROMPT = 31200;
 
 /* as etapas em que o preço ainda pode ser (re)calculado pelo modelo: até os detalhes do pedido serem enviados (auditoria
    run-1, pista 4). Depois da confirmação o pacote está fechado, e nenhum ajuste muda o preço (as opções prontas do PR 3a

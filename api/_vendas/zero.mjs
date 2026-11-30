@@ -127,7 +127,7 @@ function descreverNicho(n) {
   const registro = n.registro;
   return Object.freeze({
     chave: n.chave, site: n.site, conselho: n.conselho,
-    conselhoTexto: n.conselho === 'conselho' ? (n.chave === 'estetica' ? CONSELHO_ESTETICA : 'o conselho da sua profissão') : 'o seu ' + n.conselho,
+    conselhoTexto: n.conselho === 'conselho' ? (n.chave === 'estetica' ? CONSELHO_ESTETICA : 'o conselho da sua profissão') : (n.conselho === 'OAB' ? 'a OAB' : 'o seu ' + n.conselho),   /* (a OAB é feminino: "a OAB", nunca "o seu OAB") */
     procedimento: n.procedimento || 'procedimento',
     cabe: n.cabe || CABE.replace('{R}', registro)
   });
@@ -204,6 +204,18 @@ export function respostaRegulado(nicho, { insistencia = false } = {}) {
   if (insistencia) return `Isso a Beyon não faz em site de ${nicho.site}, e isso não muda. O que cabe, a gente faz.`;
   return `Entendo a vontade. Só que em site de ${nicho.site} a Beyon não coloca depoimento, antes e depois nem preço ou promoção de ${nicho.procedimento}, e vale conferir também com ${nicho.conselhoTexto}. O que cabe bem: ${nicho.cabe}. Seguimos assim?`;
 }
+/* (opção a do dono, 30/11; revisão de segurança, ALTO) o aviso do conselho NÃO depende só do modelo: em nicho regulado, com o valor já dito (ou o pedido abrindo)
+   e o aviso ainda por dizer, o CÓDIGO põe a frase fixa no começo da fala se ela não trouxe o aviso completo. Vale para o turno do modelo e para as respostas fixas. */
+export const avisoFixo = nicho => 'O site é informativo porque as regras de propaganda são do conselho; vale conferir com ' + nicho.conselhoTexto + '.';
+export function avisoPendente(nicho, ditoAntes = []) {
+  return !!nicho && !ditoAntes.includes('aviso_do_conselho');
+}
+export function garantirAvisoDoConselho(texto, { nicho, ditoAntes = [], abrePedido = false } = {}) {
+  const original = String(texto);
+  if (!avisoPendente(nicho, ditoAntes) || !(ditoAntes.includes('valor_dito') || abrePedido)) return { texto: original, acrescentou: false };
+  if (jaDito([{ papel: 'agente', conteudo: original }]).includes('aviso_do_conselho')) return { texto: original, acrescentou: false };
+  return { texto: avisoFixo(nicho) + ' ' + original, acrescentou: true };
+}
 export function garantirRegulado(texto, { nicho, pediuAgora = false, insistencia = false } = {}) {
   const original = String(texto);
   if (!nicho) return { texto: original, trocou: false };
@@ -252,7 +264,7 @@ export function avisoRegulado(nicho, { pediuAgora = false, avisarAgora = false }
     ...(avisarAgora ? { avisar_agora: 'O valor já foi dito e o aviso do conselho ainda não: nesta fala, comece com uma frase curta (o site é informativo porque as regras de propaganda são do conselho, e vale conferir com ele, pela sigla) e depois responda o que ela disse em uma frase só; a fala inteira, aviso e resposta, tem no máximo duas frases curtas (umas 40 palavras). Só esta vez, sem dizer o que o conselho pede.' } : {}),
     ...(nicho.chave === 'saude_generica' ? { profissao_a_confirmar: 'A pessoa falou de clínica ou consultório, mas ainda não disse a profissão. Pergunte UMA vez, com naturalidade, qual é (dentista, psicólogo, fisioterapeuta, médico, advogado…) e registre em negocio.segmento. As regras acima valem até lá.' } : {}),
     orientacao: 'Só site informativo: diga isso uma vez, em uma frase curta, na sua PRÓXIMA fala depois do valor (nunca na fala do valor, que fica só com o valor, o formato, o prazo e uma pergunta), com o motivo (as regras de propaganda são do conselho) e que vale conferir com ele, sem dizer o que ele pede (nada de "como pede a OAB"). Antes do turno do valor e nele, não fale do conselho nem de "informativo", salvo para recusar um item do "nunca" que ela pediu.' +
-      (nicho.chave === 'estetica' ? ' Na estética pode atender esteticista, que não tem conselho: não afirme que ela tem conselho; fale do conselho de quem faz os procedimentos.' : '') + ' A lista do "nunca" serve para recusar quando ela pedir um desses itens, não para anunciar. Recuse como política da Beyon, sem citar a lei, e ofereça o que cabe. Não registre depoimentos no briefing.'
+      (nicho.chave === 'estetica' ? ' Na estética pode atender esteticista, que não tem conselho: não afirme que ela tem conselho; fale do conselho de quem faz os procedimentos.' : '') + ' Adicionais aqui: não explique nem ofereça o Catálogo de produtos (é preço de produto e de procedimento); o formulário com envio de arquivos serve para documentos do próprio negócio, nunca para dado de paciente ou de cliente.' + ' A lista do "nunca" serve para recusar quando ela pedir um desses itens, não para anunciar. Recuse como política da Beyon, sem citar a lei, e ofereça o que cabe. Não registre depoimentos no briefing.'
   };
 }
 
@@ -450,8 +462,10 @@ const JA_DITO = Object.freeze([
   ['progresso_salvo', /\bvoltar a esta pagina\b|\bprogresso (?:fica )?salvo\b/],
   ['porque_da_recusa_em_saude', /\bregras de propaganda\b|\bresponsabilidade (?:e )?d[oa] profissional\b|\bconselho[^.!?]{0,40}\b(?:proib|veda|nao deix|regra)/],
   ['valor_dito', /\br\$ ?\d|\b\d[\d.,]* reais\b/],
-  /* (opção a, 30/11) o aviso do conselho já saiu: o motivo da recusa OU o "vale conferir com o conselho/a sigla" */
-  ['aviso_do_conselho', /\bregras de propaganda\b|\bconfer\w*[^.!?]{0,40}\b(?:conselho|cro|crm|crp|crn|crefito|oab|cfm|cfp|cff|cref|crbio|coren|cofen|cfo)\b/]
+  /* (opção a, 30/11; revisão de segurança) o aviso do conselho já saiu: só vale a frase COMPLETA do aviso ("informativo" + "regras de propaganda" + "conferir", na mesma fala).
+     Antes bastava "regras de propaganda" ou "conferir com a OAB": o modelo induzido, ou a recusa fixa do respostaRegulado (que não é o aviso), davam um falso "já dito".
+     A janela é a das falas guardadas que o banco entrega (até 60): conversa mais longa pode repetir o aviso uma vez, nunca o cala */
+  ['aviso_do_conselho', /(?=[\s\S]*\binformativ)(?=[\s\S]*\bregras de propaganda\b)(?=[\s\S]*\bconfer)/]
 ]);
 export function jaDito(mensagens) {
   if (!Array.isArray(mensagens)) return [];

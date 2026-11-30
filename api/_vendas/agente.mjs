@@ -37,7 +37,7 @@ export function dadosDoPreparo(entrada) {
   return { dados };
 }
 import {
-  ABERTURA_PADRAO, ETIQUETA, pedeValor, semPromessaDeRecado, semPerguntaRepetida, semAberturaDeMolde, nichoRegulado, ramoSemProfissao, NICHO_GENERICO, pedeItemProibido, garantirRegulado, briefingSemProibidos, avisoRegulado, comMarcadores, marcadorSemValor, semNotacaoInterna, garantirValor, cortarEmFrase, semPromessaDeDesconto, jaDito, CHAVES_DE_SAUDE } from './zero.mjs';
+  ABERTURA_PADRAO, ETIQUETA, pedeValor, semPromessaDeRecado, semPerguntaRepetida, semAberturaDeMolde, nichoRegulado, ramoSemProfissao, NICHO_GENERICO, pedeItemProibido, garantirRegulado, garantirAvisoDoConselho, briefingSemProibidos, avisoRegulado, comMarcadores, marcadorSemValor, semNotacaoInterna, garantirValor, cortarEmFrase, semPromessaDeDesconto, jaDito, CHAVES_DE_SAUDE } from './zero.mjs';
 import { semPromessaDeSuporte, semMensalidadeDoAtendente } from './travas-promessa.mjs';
 import { semPromessaDeResultado, semGarantia } from './travas-resultado.mjs';
 import { semNegarSerIA, IDENTIDADE_FIXO } from './travas-identidade.mjs';
@@ -166,7 +166,13 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   /* no escopo e no sinal, "já paguei, confirma?", "tem desconto?" e "qual a chave Pix?" têm a resposta fixa, sem chamar o
      modelo (revisão de segurança do PR 34, rodada 3) */
   const motivo = soDuvidas ? motivoDaPergunta(mensagem) : null;
-  if (motivo) return respostaFixa(conversa.briefing || {}, RESPOSTAS_PAGAMENTO[motivo]);
+  if (motivo) {
+    /* (revisão de segurança, ALTO) a resposta fixa de pagamento também leva o aviso do conselho que ainda faltar: aqui o valor já está na tela */
+    const fixa = respostaFixa(conversa.briefing || {}, RESPOSTAS_PAGAMENTO[motivo]);
+    const nichoFixa = nichoDaSessao({ briefing: conversa.briefing || {}, mensagens: conversa.mensagens, mensagem });
+    const avisoFixa = garantirAvisoDoConselho(fixa.resposta, { nicho: nichoFixa, ditoAntes: jaDito(conversa.mensagens), abrePedido: true });
+    return avisoFixa.acrescentou ? { ...fixa, resposta: avisoFixa.texto } : fixa;
+  }
   let briefing = conversa.briefing || {};
   let estimativa = null, pedirContato = false, diagnostico = null, prepararPedido = null;
   /* (24/11) as escolhas dela pelos cartões de extras, gravadas com a última estimativa: valem por cima do que o modelo pedir (escolhas-extras.mjs) */
@@ -307,6 +313,8 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   const insistencia = pediuAgora && insistiu(conversa.mensagens);
   const regulado = garantirRegulado(resposta, { nicho: nichoFinal, pediuAgora, insistencia });
   resposta = regulado.texto;
+  /* (revisão de segurança, ALTO) a rede: valor já dito (ou o pedido abrindo neste turno) e o aviso do conselho ainda por dizer: o código põe a frase fixa */
+  resposta = garantirAvisoDoConselho(resposta, { nicho: nichoFinal, ditoAntes, abrePedido: !!(pedirContato || prepararPedido) }).texto;
   if (nichoFinal) briefing = briefingSemProibidos(briefing);
   /* o pacote completo (dono, 2026-11-21): a referência só vai no turno em que o Zero ainda não disse valor nenhum, e nunca a quem já orçou
      o próprio pacote completo ou mais; fora disso a frase que a cita sai (comMarcadores). A mesma regra do ESTADO, mas com a estimativa
