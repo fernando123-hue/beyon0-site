@@ -50,6 +50,18 @@ test('links (rodada 2): qualquer terminação, marcação do WhatsApp, pontuaç�
   for (const ok of ['BEYONZERO.COM.BR/orcamento', 'https://www.beyonzero.com.br/condicoes?x=1#y', 'contato.beyon.zero@gmail.com', 'R$ 3.770,00', '8 dias.', 'e-mail'])
     assert.deepEqual(linksDeFora('Veja ' + ok + ' aí'), [], ok);
 });
+test('links (rodada 3): invisível antes ou depois do ponto e "@" de truque não escondem o domínio; e-mail de verdade fica', () => {
+  for (const p of ['golpe​.com', 'golpe‍.com', 'golpe­.com', 'golpe⁠.com', 'golpe.​com', 'golpe​.com/x',
+    'oi @golpe.com', 'oi,@golpe.com', '@@golpe.com', 'a@golpe.com/x', 'a@b.com/golpe.com', 'beyonzero.com.br@golpe.com']) {
+    assert.ok(linksDeFora('Pague em ' + p + ' hoje.').length, JSON.stringify(p) + ' devia ser link de fora');
+    const t = paraOZap('Pague em ' + p + ' hoje.');
+    assert.ok(!/golpe|b\.com/i.test(t) && t.includes(LINK_DA_BEYON) && !linksDeFora(t).length, JSON.stringify(p) + ' → ' + t);
+  }
+  assert.ok(!paraOZap('ok ‮texto').includes('‮'), 'o inversor de leitura sai');
+  for (const ok of ['contato.beyon.zero@gmail.com', 'fulano+x@empresa.com.br', 'Fica R$ 3.770,00 em 8 dias.'])
+    assert.equal(paraOZap('Escreva: ' + ok), 'Escreva: ' + ok, ok);
+  for (const [site] of [[IDENTIDADE_FIXO], [RECADO_FIXO]]) assert.notEqual(paraOZap(site), site, 'cada texto fixo casa');
+});
 test('textos de pagamento do site (bloco na tela) viram a versão de Zap', async () => {
   const { RESPOSTAS_PAGAMENTO } = await import('../../api/_vendas/promessa.mjs');
   for (const [k, v] of Object.entries(RESPOSTAS_PAGAMENTO)) {

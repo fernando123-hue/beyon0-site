@@ -68,3 +68,13 @@ As duas APROVARAM COM RESSALVAS (relatos no cofre, `00 Entrada/whatsapp-pr1-2026
 - Os três textos fixos de pagamento do site ("o bloco aqui na tela") ganharam versão de Zap.
 - Avaliador: "botão de WhatsApp" (do site do cliente) não conta como tela.
 - Teste visto vermelho: os 25 casos e os textos de pagamento falham com o `saida.mjs` da rodada 1.
+
+## Rodada 3 (segurança, 29/11): APROVA COM RESSALVAS, tratada
+
+- Invisível antes ou depois do ponto ("golpe\u200B.com", hífen suave) escondia o domínio: os caracteres de formato e de
+  controle (menos quebra de linha e tab) saem do texto depois do NFKC; o U+202E (inverte a leitura) sai junto.
+- A regra de e-mail pulava qualquer achado com "@" colado: agora só é e-mail com parte local de verdade e sem caminho;
+  "@golpe.com" solto, "a@golpe.com/x" e "beyonzero.com.br@golpe.com" (imita o link da Beyon) viram o link da Beyon.
+- Aceitos (baixo risco, documentados): pontos parecidos que o NFKC não normaliza (U+2027, ·) e falsos positivos de frase
+  colada ("1.Opção", "Sr.Silva"): no pior caso, um link a mais da Beyon.
+- Prompt do Zap: no máximo 3 frases e uma pergunta só, num bloco (avaliação com IA real: de 1/6 para 4/6 roteiros).

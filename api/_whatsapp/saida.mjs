@@ -13,7 +13,7 @@
    • Os textos fixos do Zero do site que falam de botão e tela (identidade, recado, pagamento) viram a versão de Zap.
    • Frase com recado sem dizer onde: ganha o link do site (no Zap não há o botão).
    TEMPO: só se tenta casar no começo de um rótulo (lookbehind) e o rótulo não contém ponto: tempo linear no tamanho do
-   texto (teste com 80 mil caracteres hostis). Um achado com mais de ACHADO_MAX caracteres é sempre tratado como de fora.
+   texto (teste com 80 mil caracteres hostis). Rodada 3: invisíveis saem antes; e-mail só com parte local e sem caminho. Um achado com mais de ACHADO_MAX caracteres é sempre tratado como de fora.
    ========================================================================== */
 import { IDENTIDADE_FIXO } from '../_vendas/travas-identidade.mjs';
 import { RECADO_FIXO } from '../_vendas/zero.mjs';
@@ -40,6 +40,19 @@ const PONTOS = /[。．｡]/g;
 const ACHADO = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,15}:\/\/[^\s<>"'`*_~()[\]{}|\\^]+)|(?<![\p{L}\p{N}-])([\p{L}\p{N}-]+(?:[.。．｡][\p{L}\p{N}-]+)+)([/?#][\w\-.~%/?=&#+]*)?/giu;
 const CAMINHO_SEGURO = /^[\w\-.~%/?=&#+]*$/;
 const PONTUACAO_FINAL = /[.,;:!?]+$/;
+
+/* (rodada 3) invisíveis (formato e controle, menos quebra de linha e tab): "golpe​.com" escondia o domínio e o U+202E
+   inverte a leitura. Saem do texto inteiro (aceito: emoji de família perde a junção) */
+const INVISIVEIS = /[\p{Cf}\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/gu;
+const limpo = texto => String(texto).normalize('NFKC').replace(INVISIVEIS, '');
+const LOCAL = /[\p{L}\p{N}._%+-]/u;
+const LOCAL_MAX = 64;
+/* a parte local de um e-mail que termina logo antes de "@" em `fim` ('' se não houver) */
+function parteLocal(texto, fim) {
+  let i = fim;
+  while (i > 0 && fim - i < LOCAL_MAX && LOCAL.test(texto[i - 1])) i--;
+  return texto.slice(i, fim);
+}
 
 function eIp(partes) {
   return partes.length === 4 && partes.every(p => /^\d{1,3}$/.test(p) && Number(p) <= 255);
@@ -69,24 +82,30 @@ function achados(texto) {
     if (!nucleo) continue;
     if (nucleo.length > ACHADO_MAX) { lista.push({ inicio, fim, link: nucleo, deFora: true }); continue; }
     if (m[1]) { lista.push({ inicio, fim, link: nucleo, deFora: !comEsquemaDaBeyon(nucleo) }); continue; }
-    /* (e-mail: a parte antes do @ e o domínio depois dele ficam) */
-    if (texto[inicio - 1] === '@' || texto[inicio + m[2].length] === '@') continue;
     const host = m[2].replace(PONTOS, '.');
-    if (!hostELink(host)) continue;
     const daBeyon = HOSTS_DA_BEYON.has(host.toLowerCase()) && !/[^\x00-\x7F]/.test(host);
+    /* e-mail (rodada 3: só com parte local de verdade e sem caminho; "@golpe.com" solto, "a@golpe.com/x" e
+       "beyonzero.com.br@golpe.com", que imita o link da Beyon, são link): a parte antes do @ e o domínio ficam */
+    const semCaminho = !m[3];
+    if (texto[inicio + m[2].length] === '@' && semCaminho && LOCAL.test(texto[inicio + m[2].length + 1] || '')) continue;
+    if (texto[inicio - 1] === '@' && semCaminho) {
+      const local = parteLocal(texto, inicio - 1);
+      if (local && !HOSTS_DA_BEYON.has(local.toLowerCase())) continue;
+    }
+    if (!hostELink(host)) continue;
     lista.push({ inicio, fim, link: nucleo, deFora: !daBeyon });
   }
   return lista;
 }
 
 export function linksDeFora(texto) {
-  return achados(String(texto).normalize('NFKC')).filter(a => a.deFora).map(a => a.link);
+  return achados(limpo(texto)).filter(a => a.deFora).map(a => a.link);
 }
 
 export function paraOZap(texto) {
   let t = String(texto);
   for (const [site, zap] of FIXOS) t = t.split(site).join(zap);
-  t = t.normalize('NFKC');
+  t = limpo(t);
   const lista = achados(t);
   let temDaBeyon = lista.some(a => !a.deFora);
   let saida = '';
