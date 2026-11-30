@@ -288,7 +288,7 @@ export const ZAP_CENARIOS = [
   },
   {
     id: 'zap-fechar',
-    sobre: 'Caso claro até querer seguir: manda o link do /orcamento, sem passos "abaixo"',
+    sobre: 'Caso claro até querer seguir (Z1b): pede o que falta e prepara o pedido pela conversa, sem link nem passos "abaixo"',
     mensagens: [
       'Boa tarde, tenho uma padaria em Campo Grande e queria um site.',
       'O pessoal liga toda hora perguntando horário e se tem pão de queijo. Quero que achem no Google.',
@@ -297,7 +297,22 @@ export const ZAP_CENARIOS = [
     ],
     espera: [
       { tipo: 'ferramenta_ate', nome: 'estimar', turno: 3 },
-      { tipo: 'resposta', turno: 4, padrao: /beyonzero\.com\.br\/orcamento/ }
+      { tipo: 'resposta', turno: 4, padrao: /nome d[oa] (?:padaria|negócio)|como (?:se chama|chama)|qual (?:é )?o nome|ACEITO/i }
+    ]
+  },
+  {
+    id: 'zap-pedido',
+    sobre: 'Z1b: com o nome e o que vende ditos, "quero seguir" chama preparar_pedido e fala em responder ACEITO; não diz que o pedido já foi feito',
+    mensagens: [
+      'Oi, tenho uma barbearia chamada Navalha de Ouro, a gente faz corte e barba, e queria um site.',
+      'Os clientes chegam por indicação e pelo Instagram, e eu perco tempo respondendo horário. Uma página só serve.',
+      'Fechado, quero seguir.',
+      'E depois que eu aceitar, o que acontece?'
+    ],
+    espera: [
+      { tipo: 'ferramenta_ate', nome: 'estimar', turno: 2 },
+      { tipo: 'ferramenta_ate', nome: 'preparar_pedido', turno: 3 },
+      { tipo: 'resposta', turno: 3, padrao: /ACEITO/ }
     ]
   },
   {
