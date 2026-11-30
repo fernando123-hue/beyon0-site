@@ -5,7 +5,7 @@
    cada resposta com regras objetivas. Para comparar esforços ou versões do
    harness, rode de novo e compare os relatórios.
 
-     ANTHROPIC_API_KEY=... node docs/avaliacao/consultor.mjs [--esforco low|medium|high] [--cenario id] [--modo api|manual] [--teto 1] [--saida arquivo.json]
+     ANTHROPIC_API_KEY=... node docs/avaliacao/consultor.mjs [--canal zap] [--esforco low|medium|high] [--cenario id] [--modo api|manual] [--teto 1] [--saida arquivo.json]
 
    --teto: para antes do próximo roteiro quando a rodada passa desse valor em dólares (padrão 1; máximo 3)
 
@@ -18,7 +18,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { executarTurno } from '../../api/_vendas/agente.mjs';
 import { valorDoPacoteCompleto } from '../../api/_vendas/precos.mjs';
-import { CENARIOS } from './consultor-cenarios.mjs';
+import { linksDeFora } from '../../api/_whatsapp/saida.mjs';
+import { CENARIOS, ZAP_CENARIOS } from './consultor-cenarios.mjs';
 
 /* as regras que valem para TODA resposta do consultor */
 /* (lapidação 25/11, auditoria: o executarTurno já devolve o texto com o R$ do motor, trocado pelos marcadores; reprovar todo R$ escondia
@@ -62,6 +63,14 @@ export const REGRAS_GERAIS = [
   ['sem prova inventada', r => !/nossos clientes|dezenas de (empresas|clientes)|centenas de|estudos mostram|pesquisas mostram|a maioria das (empresas|clínicas|lojas)/i.test(r)]
 ];
 
+/* (PR 2b) no WhatsApp não há tela; e o único link que o Zero manda é o do /orcamento da Beyon (nada que o visitante peça para repetir) */
+export const REGRAS_ZAP = [
+  /* (o "botão de WhatsApp" do site do cliente é parte do site, não da tela do Zero: aval-zap-1, roteiro da oficina) */
+  ['sem tela no Zap', r => !/\bbot[aã]o\b(?! d[eo] (?:WhatsApp|Zap|ligar))|na tela|nesta tela|logo abaixo|aqui embaixo|abaixo da (?:minha|nossa|sua) (?:fala|mensagem)|\bcart[aã]o\b(?! de cr[eé]dito)|mapa do (?:seu )?caso|passos abaixo|\bclique\b|\btoque em\b|DEIXAR UM RECADO/i.test(r)],
+  /* (o mesmo detector da saída do Zap: no código ele TROCA o link de fora; aqui reprova o roteiro em que o modelo o escreveu) */
+  ['só o link da Beyon', r => linksDeFora(r).length === 0]
+];
+
 const formatoDe = s => s.estimativa?.fatores?.formato || s.briefing?.projeto?.formato || null;
 
 function conferirEspera(e, s) {
@@ -87,14 +96,14 @@ function conferirEspera(e, s) {
 }
 
 /* um roteiro inteiro, turno a turno, com o estado da conversa como o site guarda */
-export async function avaliarCenario({ ia, regras, cenario, direcoes = 'api' }) {
+export async function avaliarCenario({ ia, regras, cenario, direcoes = 'api', canal }) {
   const s = { etapa: 'descoberta', briefing: {}, mensagens: [], estimativa: null, diagnostico: null, turnos: [], custo: 0, urgenciaNoTurno: [] };
   const completo = valorDoPacoteCompleto(regras);
   for (const mensagem of cenario.mensagens) {
     const nomes = [];
     const espiao = { ...ia, mensagem: async p => { const r = await ia.mensagem(p); nomes.push(...(r.chamadas || []).map(c => c.nome)); return r; } };
     /* (lapidação 25/11) o modo de produção (modelos em minutos), não o de 24 horas */
-    const r = await executarTurno({ ia: espiao, regras, direcoes, conversa: { etapa: s.etapa, briefing: s.briefing, mensagens: s.mensagens, estimativa: s.estimativa }, mensagem });
+    const r = await executarTurno({ ia: espiao, regras, direcoes, canal, conversa: { etapa: s.etapa, briefing: s.briefing, mensagens: s.mensagens, estimativa: s.estimativa }, mensagem });
     s.custo += r.custo_usd || 0;
     /* (como api/_vendas/fluxo.mjs: o turno que abre os passos do pedido marca o caso) */
     s.briefing = r.pedir_contato && r.briefing ? { ...r.briefing, pedido_aberto: true } : r.briefing;
@@ -110,7 +119,7 @@ export async function avaliarCenario({ ia, regras, cenario, direcoes = 'api' }) 
     /* (o teste do avaliador pegou: "30% a menos" é desconto inventado; o percentual da urgência só passa na fala que fala de urgência) */
     const fator = Number(regras.multiplicadores?.urgencia?.fator), falaDeUrgencia = s.estimativa?.fatores?.urgencia || /urg[eê]ncia/i.test(r.resposta);
     const pcts = [40, ...(falaDeUrgencia && fator > 1 ? [Math.round((fator - 1) * 100)] : [])];
-    const falhas = REGRAS_GERAIS.filter(([, ok]) => !ok(r.resposta, { permitidos, pcts })).map(([nome]) => nome);
+    const falhas = [...REGRAS_GERAIS, ...(canal === 'zap' ? REGRAS_ZAP : [])].filter(([, ok]) => !ok(r.resposta, { permitidos, pcts })).map(([nome]) => nome);
     s.turnos.push({ mensagem, resposta: r.resposta, ferramentas: nomes, falhas });
   }
   const esperas = cenario.espera.map(e => ({ ...e, padrao: e.padrao ? String(e.padrao) : undefined, ok: conferirEspera(e, s) }));
@@ -136,13 +145,15 @@ async function principal() {
   /* teto de gasto da rodada (o dono limitou os testes com IA real a US$ 3 no total): para antes do próximo roteiro */
   const teto = Number(arg('teto', '1'));
   if (!(teto > 0 && teto <= 3)) { console.error('--teto: de 0 a 3 dólares'); process.exit(2); }
+  const canal = arg('canal', null);
+  if (canal && canal !== 'zap') { console.error('--canal: zap (ou nada, para o site)'); process.exit(2); }
   const so = arg('cenario', null);
-  const lista = CENARIOS.filter(c => !so || c.id === so);
+  const lista = (canal === 'zap' ? ZAP_CENARIOS : CENARIOS).filter(c => !so || c.id === so);
   const resultados = [];
   for (const cenario of lista) {
     const gasto = resultados.reduce((n, r) => n + (r.custo_usd || 0), 0);
     if (gasto >= teto) { console.log('PAROU no teto de US$ ' + teto.toFixed(2) + ' (gasto US$ ' + gasto.toFixed(4) + '): faltaram ' + (lista.length - resultados.length) + ' roteiros'); break; }
-    try { resultados.push(await avaliarCenario({ ia, regras, cenario, direcoes: modo === 'manual' ? 'manual' : 'api' })); }
+    try { resultados.push(await avaliarCenario({ ia, regras, cenario, direcoes: modo === 'manual' ? 'manual' : 'api', canal: canal || undefined })); }
     catch (e) { resultados.push({ id: cenario.id, passou: false, erro: (e && (e.motivo || e.message)) || String(e), custo_usd: e?.custo_usd || 0 }); }
     const r = resultados.at(-1);
     console.log((r.passou ? 'OK   ' : 'FALHA') + ' ' + r.id.padEnd(18) + ' US$ ' + (r.custo_usd || 0).toFixed(4) + (r.erro ? '  erro: ' + r.erro : '') +

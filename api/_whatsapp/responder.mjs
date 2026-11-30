@@ -19,6 +19,8 @@
 import { createHmac } from 'node:crypto';
 import { ORG } from '../_vendas/org.mjs';
 import { ErroKapso } from './kapso.mjs';
+import { ETIQUETA } from '../_vendas/zero.mjs';
+import { paraOZap, linksDeFora } from './saida.mjs';
 
 export const TETO_CANAL_PADRAO = 100;   /* respostas em 24 h: ~US$ 0,05 por turno → custo limitado, sem comer os US$ 25/dia do site */
 export const TETO_NUMERO = 30;
@@ -36,6 +38,9 @@ const TIPOS_CALADOS = new Set(['reaction', 'unsupported', 'system', 'ephemeral',
 const ZERO_COM_FRASE = new Set([409, 429, 503]);   /* frases de limite/etapa que fazem sentido no chat; o resto, a frase fixa */
 const ZERO_LIMPA = new Set([401, 404, 409]);        /* a conversa não aceita mais: a próxima mensagem abre outra */
 export const SO_TEXTO = 'Por aqui eu consigo ler só mensagem escrita. Me conta por texto o que você precisa?';
+/* (PR 2b) a etiqueta de IA da tela do site não existe no Zap: a 1ª resposta de cada conversa nova leva esta linha, pelo código
+   (skill agente-conversa, trava 1; dono 21/10). O Zero não a repete (regra 1: só quando perguntam) */
+export const AVISO_IA = 'Oi! Aqui quem responde é o ' + ETIQUETA + '.';
 export const DEU_PROBLEMA = 'Tive um problema aqui do meu lado. Me manda a mensagem de novo daqui a pouco?';
 
 /* o "IP" do número: fd00:XXXX:XXXX:XXXX::1, 48 bits do HMAC (normalizarIp corta em /64: um balde por número, estável).
@@ -62,7 +67,11 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     for (let i = 0; i < ids.length; i += 20) { const r = await marcar(ids.slice(i, i + 20), 'falhou', motivo, { so_pendente: true }); n += (r && r.marcadas) || 0; }
     return n;
   };
-  const enviar = (m, texto) => kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto });
+  /* (PR 2b) tudo o que sai pelo número passa pela saída do Zap: sem link de fora, sem texto de tela */
+  const enviar = (m, texto) => {
+    if (linksDeFora(texto).length) log('link de fora trocado');
+    return kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto: paraOZap(texto) });
+  };
   const avisarProblema = m => seguro('envio', enviar(m, DEU_PROBLEMA));
 
   async function pegarVez(numero, prazo) {
@@ -89,6 +98,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     if (!s.conversa_id) {
       const c = await banco('vendas_iniciar', { org_slug: ORG, visitante_id: s.visitante_id, origem_meio: 'mensagem', origem_fonte: 'whatsapp' });
       s.conversa_id = c.conversa_id;
+      s.conversaNova = true;   /* a 1ª resposta dela leva o AVISO_IA */
     }
     return true;
   }
@@ -134,7 +144,8 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     let z;
     try { z = await perguntarAoZero(s, texto, ip, prazo - agora() - envioMs); }
     catch (e) { z = { texto: DEU_PROBLEMA, motivo: motivoDe(e), falhou: true, limpar: false }; }
-    try { await enviar(m, z.texto); }
+    const avisar = s.conversaNova && !s.avisou;
+    try { await enviar(m, avisar ? AVISO_IA + '\n\n' + z.texto : z.texto); if (avisar) s.avisou = true; }
     catch (e) { log('envio falhou', { motivo: motivoDe(e) }); await marcar(ids, 'falhou', motivoDe(e)); return { parar: true }; }
     await marcar(ids, z.falhou ? 'falhou' : 'respondida', z.motivo);
     log('respondida', { nova: !!s.nova, juntas: ids.length, motivo: z.motivo });
@@ -222,7 +233,10 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
       try { resultado = await rodadas(m, ids, vez, prazo); }
       finally {
         const { s, limpar } = resultado;
-        const sessao = limpar ? { limpar: true } : s.visitante_id && s.refresh ? { visitante_id: s.visitante_id, refresh: s.refresh, ...(s.conversa_id ? { conversa_id: s.conversa_id } : {}) } : {};
+        /* (PR 2b) a conversa aberta agora só fica gravada para o número depois que a 1ª resposta, com o AVISO_IA, foi entregue: senão a
+           próxima mensagem abre outra e o aviso sai (revisões, rodada 1) */
+        const conversa = s.conversa_id && !(s.conversaNova && !s.avisou) ? { conversa_id: s.conversa_id } : {};
+        const sessao = limpar ? { limpar: true } : s.visitante_id && s.refresh ? { visitante_id: s.visitante_id, refresh: s.refresh, ...conversa } : {};
         await seguro('devolver a vez', banco('whatsapp_devolver_vez', { numero: m.de, posse: vez.posse, ...sessao }));
       }
       if ((resultado.tentou && !resultado.respondeu) || resultado.sobrou) await avisarProblema(m);   /* a pessoa nunca fica sem resposta (revisão técnica, M3) */
