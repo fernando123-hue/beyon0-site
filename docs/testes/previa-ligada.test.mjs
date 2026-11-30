@@ -14,9 +14,8 @@ test('a planta viva está ligada no staging (previa) e nas prévias de branch', 
   assert.equal(cfg.env.previa.previews.vars.BZ_PLANTA, 'ligada');
 });
 
-test('a produção NÃO liga a planta viva (nem por herança do bloco de cima)', () => {
-  assert.notEqual(cfg.vars.BZ_PLANTA, 'ligada');
-  assert.ok(!('BZ_PLANTA' in cfg.vars) || cfg.vars.BZ_PLANTA === '', 'a produção deixa BZ_PLANTA vazia ou ausente');
+test('a produção liga a planta viva (dono, chat 30/11: "pode ativar", depois de ver o vídeo do mapa vivo inteiro)', () => {
+  assert.equal(cfg.vars.BZ_PLANTA, 'ligada');
 });
 
 test('o staging e as prévias continuam sendo prévia (ambiente e pagamento de teste)', () => {

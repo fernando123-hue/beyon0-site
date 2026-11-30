@@ -30,6 +30,11 @@
     // DESLIGADO na produção até o teste na prévia (docs/PROCESSO.md do PR): ninguém provou ainda que o Whisper decodifica o áudio
     // do Safari (mp4/AAC) e do Chrome (webm/Opus); só depois disso um PR de uma linha troca "" por "1"
     "BZ_VOZ": "",
+    // O MAPA VIVO em produção (dono, chat 30/11, depois de ver o vídeo da conversa inteira: "pode ativar"): a planta viva e o mapa do caso (BZ_PLANTA) e a
+    // anotação curta da IA enquanto a pessoa digita (BZ_REACAO). A migration do disjuntor (20261127120000) já está aplicada no banco de produção. Para
+    // desligar de novo: trocar "ligada" por "" aqui (PR de uma linha)
+    "BZ_PLANTA": "ligada",
+    "BZ_REACAO": "ligada",
     // o TESTE DO PIX DE R$ 0,01 do painel do dono (api/_pagamentos/teste-pix.mjs): rotas só com a chave do painel E com "1" aqui.
     // VAZIA por padrão (fechado). Para o teste do dono: trocar "" por "1" aqui (PR de uma linha, promovido) e desfazer depois; a Cloudflare pode
     // sobrescrever no próximo deploy qualquer valor posto no painel, e isso só fecha o teste (lado seguro)
