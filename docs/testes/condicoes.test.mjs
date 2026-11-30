@@ -251,3 +251,22 @@ test('26/11 (dono): /condicoes diz, logo depois do encerramento por restante nã
   /* revisão de 27/11: a regra geral de "Por quanto tempo" (90 dias) ressalva o encerramento pelo restante, sem contradizer o item do material */
   assert.match(priv, /ficam durante o projeto e por mais 90 dias, salvo pedido por escrito; se o projeto for encerrado porque o restante não foi pago, a cópia de trabalho fica 6&nbsp;meses, para você poder voltar\./);
 });
+
+/* 30/11 (revisões do PR do e-mail no domínio): a política diz quanto tempo os e-mails ficam na caixa, sem inventar prazo (LGPD, art. 9º) */
+test('privacidade: "Por quanto tempo" diz que os e-mails ao contato do domínio ficam na caixa só enquanto necessários ou até o pedido de apagar', () => {
+  assert.match(ler('privacidade.html'), /Os e-mails que você manda para contato@beyonzero\.com\.br ficam na caixa da Beyon Zero \(Gmail\) só enquanto forem necessários para responder, ou até você pedir para apagar\./);
+});
+
+/* o contato público é o do domínio: JSON-LD da home com email e contactPoint, e o Gmail de destino fora de toda página pública e do que o Zero fala */
+test('contato público: o JSON-LD da home tem o e-mail do domínio e o Gmail de destino não aparece em página pública nem no prompt do Zero', () => {
+  const blocos = [...ler('index.html').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+  const negocio = blocos.find(b => b.email);
+  assert.ok(negocio, 'um bloco do JSON-LD tem email');
+  assert.equal(negocio.email, 'contato@beyonzero.com.br');
+  assert.equal(negocio.contactPoint.email, 'contato@beyonzero.com.br');
+  assert.ok(!('telephone' in negocio.contactPoint), 'sem telefone no JSON-LD');
+  const paginas = readdirSync(RAIZ).filter(n => n.endsWith('.html'));
+  for (const f of [...paginas, 'api/_vendas/consultor.mjs', 'docs/zero/prompt-efetivo.txt', 'sitemap.xml']) {
+    assert.ok(!/contato\.beyon\.zero|@gmail\./i.test(ler(f)), f + ' mostra o Gmail de destino');
+  }
+});
