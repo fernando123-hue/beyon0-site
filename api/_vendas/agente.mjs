@@ -24,6 +24,18 @@ import { escolhasDe, aplicarEscolhas, comEscolhasGravadas, escolhasParaOModelo }
 import { redigir, semPrecoNoTexto, semPrecoComMarca } from './seguranca.mjs';
 import { semPromessaDePagamento, motivoDaPergunta, motivoDaTroca, RESPOSTAS_PAGAMENTO } from './promessa.mjs';
 import { ErroIA } from '../_ia/provedor.mjs';
+/* (Z1b) os dados do pedido do Zap, com os limites do formulário do site (api/_vendas/pedido.mjs, TEXTOS) */
+const LIMITES_PREPARO = Object.freeze({ negocio: [2, 60], vende: [3, 200], nome: [0, 60] });
+export function dadosDoPreparo(entrada) {
+  const dados = {};
+  for (const [campo, [minimo, maximo]] of Object.entries(LIMITES_PREPARO)) {
+    const v = limparTexto(entrada && entrada[campo], maximo + 1) || '';
+    if (v.length < minimo) return { erro: 'falta ' + (campo === 'negocio' ? 'o nome do negócio' : 'o que o negócio vende') + ': pergunte numa pergunta só' };
+    if (v.length > maximo) return { erro: 'encurte ' + campo + ' (até ' + maximo + ' caracteres)' };
+    dados[campo] = v ? redigir(v).slice(0, maximo) : '';
+  }
+  return { dados };
+}
 import {
   ABERTURA_PADRAO, ETIQUETA, pedeValor, semPromessaDeRecado, semPerguntaRepetida, semAberturaDeMolde, nichoRegulado, ramoSemProfissao, NICHO_GENERICO, pedeItemProibido, garantirRegulado, briefingSemProibidos, avisoRegulado, comMarcadores, marcadorSemValor, semNotacaoInterna, garantirValor, cortarEmFrase, semPromessaDeDesconto, jaDito, CHAVES_DE_SAUDE } from './zero.mjs';
 import { semPromessaDeSuporte, semMensalidadeDoAtendente } from './travas-promessa.mjs';
@@ -156,7 +168,7 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   const motivo = soDuvidas ? motivoDaPergunta(mensagem) : null;
   if (motivo) return respostaFixa(conversa.briefing || {}, RESPOSTAS_PAGAMENTO[motivo]);
   let briefing = conversa.briefing || {};
-  let estimativa = null, pedirContato = false, diagnostico = null;
+  let estimativa = null, pedirContato = false, diagnostico = null, prepararPedido = null;
   /* (24/11) as escolhas dela pelos cartões de extras, gravadas com a última estimativa: valem por cima do que o modelo pedir (escolhas-extras.mjs) */
   const escolhas = escolhasDe(conversa.estimativa, regras);
   const sugestoes = [];
@@ -236,6 +248,12 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
       } else if (ch.nome === 'pedir_contato') {
         pedirContato = !!(estimativa || conversa.estimativa);
         saida = pedirContato ? { ok: true } : { ok: false, motivo: 'peça a estimativa antes' };
+      } else if (ch.nome === 'preparar_pedido') {
+        /* (Z1b) só com a estimativa JÁ gravada e sem estimativa nova neste turno: a marca do pedido usa a gravada (spec, desenho do código 2) */
+        const p = dadosDoPreparo(ch.entrada);
+        if (!conversa.estimativa || estimativa) saida = { ok: false, motivo: 'diga o valor antes; o pedido se prepara no turno seguinte' };
+        else if (p.erro) saida = { ok: false, motivo: p.erro };
+        else { prepararPedido = p.dados; saida = { ok: true, aceite: 'o sistema manda o resumo e o texto do aceite numa mensagem própria, logo depois da sua fala; diga em meia frase que é só responder ACEITO' }; }
       } else if (ch.nome === 'sugerir_solucao_ia') {
         const ideia = limparTexto(ch.entrada?.ideia, 160) || '', motivo = limparTexto(ch.entrada?.motivo, 300) || '';   /* (vai ao briefing e ao gerador: limpo como o resto) */
         if (ideia) sugestoes.push({ ideia, motivo });
@@ -302,7 +320,7 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   /* o teto de 1.500 corta em fim de frase (as trocas de resultado e garantia somam até ~500 caracteres sobre os 1.100 do modelo; um corte seco deixaria meia frase na tela) */
   /* sombra: só para o modo sombra do JEV medir (api/_classificador/sombra.mjs): a saída do modelo ANTES das travas e o nicho da sessão.
      O fluxo não devolve isto à tela nem grava o texto; nada aqui muda a resposta */
-  return { resposta: cortarEmFrase(resposta, 1500), briefing, confianca, faltam, estimativa, pedir_contato: pedirContato, diagnostico, sugestoes_ia: sugestoes, leitura_rebaixos: rebaixos, custo_usd: custo, pronto_estimar: prontoParaEstimar(briefing),
+  return { resposta: cortarEmFrase(resposta, 1500), briefing, confianca, faltam, estimativa, pedir_contato: pedirContato, ...(prepararPedido ? { preparar_pedido: prepararPedido } : {}), diagnostico, sugestoes_ia: sugestoes, leitura_rebaixos: rebaixos, custo_usd: custo, pronto_estimar: prontoParaEstimar(briefing),
     /* (M3) o genérico não vai ao sombra: o classificador mede o sinal de nicho real, e "clínica sem profissão" não é um */
     sombra: { textoDoModelo: texto, nicho: nichoFinal?.chave === 'saude_generica' ? null : nichoFinal } };
 }

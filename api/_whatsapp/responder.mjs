@@ -16,11 +16,12 @@
      6. responde pela Kapso, marca as mensagens e devolve a vez gravando a sessão nova (sempre, mesmo na falha).
    Nunca lança: o webhook já respondeu 200. O log não leva número, texto, token nem refresh.
    ========================================================================== */
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { ORG } from '../_vendas/org.mjs';
 import { ErroKapso } from './kapso.mjs';
 import { ETIQUETA } from '../_vendas/zero.mjs';
 import { paraOZap, linksDeFora } from './saida.mjs';
+import { TEXTO_ACEITE_ZAP, VERSAO_ACEITE_ZAP, hashDoAceite } from '../_vendas/aceite.mjs';
 
 export const TETO_CANAL_PADRAO = 100;   /* respostas em 24 h: ~US$ 0,05 por turno → custo limitado, sem comer os US$ 25/dia do site */
 export const TETO_NUMERO = 30;
@@ -42,6 +43,16 @@ export const SO_TEXTO = 'Por aqui eu consigo ler só mensagem escrita. Me conta 
    (skill agente-conversa, trava 1; dono 21/10). O Zero não a repete (regra 1: só quando perguntam) */
 export const AVISO_IA = 'Oi! Aqui quem responde é o ' + ETIQUETA + '.';
 export const DEU_PROBLEMA = 'Tive um problema aqui do meu lado. Me manda a mensagem de novo daqui a pouco?';
+/* (Z1b, docs/specs/2026-11-30-zap-pedido-aceite.md) o "aceito": só a mensagem inteira, de uma lista fechada ("aceito, mas antes..." vai ao Zero) */
+export const ACEITO = /^\s*(?:(?:sim|ok|okay|pode)[\s,!.]*)?(?:aceito|concordo|de acordo)[\s.!]*$/i;
+export const PEDIDO_FEITO = 'Pronto, pedido feito. Agora eu preparo os três modelos e te mando aqui quando ficarem prontos.';
+/* a mensagem do aceite: o resumo do que vai ser gravado (passa pela saída do Zap) + o texto a2 exato, o do hash */
+export function mensagemDoAceite(resumo) {
+  const r = resumo && typeof resumo === 'object' ? resumo : {};
+  if (!r.negocio) return TEXTO_ACEITE_ZAP;   /* (o reenvio: só o texto) */
+  const linhas = ['Resumo do pedido:', 'Negócio: ' + String(r.negocio || '').slice(0, 60), 'O que vende: ' + String(r.vende || '').slice(0, 200)];
+  return paraOZap(linhas.join('\n')) + '\n\n' + TEXTO_ACEITE_ZAP;
+}
 
 /* o "IP" do número: fd00:XXXX:XXXX:XXXX::1, 48 bits do HMAC (normalizarIp corta em /64: um balde por número, estável).
    Efeito sabido: no Zap o freio por IP do site vira freio por número; o freio do canal são os tetos acima */
@@ -113,9 +124,33 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     let j = null;
     try { j = await r.json(); } catch { /* sem corpo legível: cai na frase fixa */ }
     const limpar = ZERO_LIMPA.has(r.status);
-    if (r.ok && j && typeof j.resposta === 'string' && j.resposta.trim()) return { texto: j.resposta, motivo: null, falhou: false, limpar: false };
+    if (r.ok && j && typeof j.resposta === 'string' && j.resposta.trim()) return { texto: j.resposta, motivo: null, falhou: false, limpar: false, ...(j.anexo === 'aceite' ? { anexo: 'aceite', resumo: j.resumo_pedido } : {}) };
     if (ZERO_COM_FRASE.has(r.status) && j && typeof j.erro === 'string' && j.erro.trim()) return { texto: j.erro, motivo: 'zero ' + r.status, falhou: false, limpar };
     return { texto: DEU_PROBLEMA, motivo: 'zero ' + r.status, falhou: true, limpar };
+  }
+
+  /* (Z1b) o "aceito" pela ação interna pedido-zap; devolve { feito } | { reenviar } | null (null = segue com o Zero) */
+  async function aceitar(s, m, aceitoId, ip, prazoMs) {
+    const r = await comPrazo(chamarZero(new Request('https://beyonzero.com.br/api/vendas?acao=pedido-zap', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + s.token, 'content-type': 'application/json', 'x-forwarded-for': ip },
+      /* (a hora em que o Worker processa: depois da entrega, porque a pessoa só responde ao que recebeu) */
+      body: JSON.stringify({ conversa_id: s.conversa_id, numero: m.de, aceito_id: aceitoId, aceito_em: new Date(agora()).toISOString() })
+    })), prazoMs);
+    let j = null;
+    try { j = await r.json(); } catch { /* sem corpo: segue com o Zero */ }
+    if (r.ok && j && typeof j.codigo === 'string') return { feito: true };
+    if (r.status === 409 && j && j.zap === 'reenviar') return { reenviar: true };
+    if (!(r.status === 409 && j && j.zap === 'sem_pedido')) return { erro: { status: r.status, texto: j && typeof j.erro === 'string' ? j.erro : null } };
+    return null;
+  }
+  /* (Z1b) manda o aceite numa mensagem própria e, só se a Kapso aceitou, grava a entrega (versão, hash e id da mensagem) */
+  async function mandarAceite(m, s, resumo) {
+    const e = await kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto: mensagemDoAceite(resumo) });
+    const id = (e && typeof e.id === 'string' && e.id) || null;
+    if (!id) log('aceite sem id da Kapso');
+    await banco('whatsapp_aceite_entregue', { numero: m.de, conversa_id: s.conversa_id, versao: VERSAO_ACEITE_ZAP, hash: await hashDoAceite(VERSAO_ACEITE_ZAP),
+      mensagem_id: id || 'kapso.sem-id.' + randomUUID() });
   }
 
   /* escolhe as pendentes que cabem num turno (as que sobram ficam para a próxima rodada) */
@@ -141,12 +176,29 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     if (!itens.length) return { parar: true };
     const ids = itens.map(x => x.message_id);
     const texto = itens.map(x => x.texto.slice(0, TEXTO_TURNO_MAX)).join('\n');
-    let z;
-    try { z = await perguntarAoZero(s, texto, ip, prazo - agora() - envioMs); }
-    catch (e) { z = { texto: DEU_PROBLEMA, motivo: motivoDe(e), falhou: true, limpar: false }; }
+    let z = null;
+    if (s.conversa_id && ACEITO.test(texto)) {
+      let a = null;
+      try { a = await aceitar(s, m, ids[ids.length - 1], ip, prazo - agora() - envioMs); }
+      catch (e) { a = { erro: { status: 0, texto: null } }; log('aceito falhou', { motivo: motivoDe(e) }); }
+      if (a && a.feito) z = { texto: PEDIDO_FEITO, motivo: null, falhou: false, limpar: false };
+      else if (a && a.reenviar) z = { texto: 'O texto do aceite foi atualizado. Vou mandar de novo: é só ler e responder ACEITO.', motivo: null, falhou: false, limpar: false, anexo: 'aceite', resumo: null, reenviar: true };
+      else if (a && a.erro) z = { texto: a.erro.texto && ZERO_COM_FRASE.has(a.erro.status) ? a.erro.texto : DEU_PROBLEMA, motivo: 'aceito ' + a.erro.status, falhou: !ZERO_COM_FRASE.has(a.erro.status), limpar: false };
+    }
+    if (!z) {
+      try { z = await perguntarAoZero(s, texto, ip, prazo - agora() - envioMs); }
+      catch (e) { z = { texto: DEU_PROBLEMA, motivo: motivoDe(e), falhou: true, limpar: false }; }
+    }
     const avisar = s.conversaNova && !s.avisou;
     try { await enviar(m, avisar ? AVISO_IA + '\n\n' + z.texto : z.texto); if (avisar) s.avisou = true; }
     catch (e) { log('envio falhou', { motivo: motivoDe(e) }); await marcar(ids, 'falhou', motivoDe(e)); return { parar: true }; }
+    /* (Z1b) o anexo do aceite: só se ainda couber um envio; sem tempo, nada de entrega gravada (o Zero manda de novo depois) */
+    if (z.anexo === 'aceite') {
+      if (prazo - agora() >= envioMs) {
+        try { await mandarAceite(m, s, z.reenviar ? null : z.resumo); }
+        catch (e) { log('aceite falhou', { motivo: motivoDe(e) }); }
+      } else log('aceite sem tempo');
+    }
     await marcar(ids, z.falhou ? 'falhou' : 'respondida', z.motivo);
     log('respondida', { nova: !!s.nova, juntas: ids.length, motivo: z.motivo });
     return { parar: z.limpar, limpar: z.limpar, respondeu: true };

@@ -135,7 +135,11 @@ function conversa({ mensagens, contexto, ferramentas = [] }) {
   if (turnoDoValor && passo.startsWith('Antes de tudo neste turno, chame desenhar_planta') && ferramentas.some(f => f.name === 'desenhar_planta')) chamadas.push({ id: id(), nome: 'desenhar_planta', entrada: plantaDoDuble(false) });
   if (Object.keys(atualizacao).length) chamadas.push({ id: id(), nome: 'atualizar_briefing', entrada: atualizacao });
   const b = { ...(estado.briefing || {}), ...atualizacao, projeto: { ...(estado.briefing?.projeto || {}), ...(atualizacao.projeto || {}) } };
-  if (/^(sim|quero|pode|bora|vamos|gera|gerar)/i.test(texto.trim()) && estado.estimativa_mostrada) chamadas.push({ id: id(), nome: 'pedir_contato', entrada: {} });
+  /* (Z1b) no Zap o pedido é preparar_pedido (com o nome do negócio e o que ele vende); no site, pedir_contato */
+  const noZap = ferramentas.some(f => f.name === 'preparar_pedido');
+  if (/^(sim|quero|pode|bora|vamos|gera|gerar)/i.test(texto.trim()) && estado.estimativa_mostrada) chamadas.push(noZap
+    ? { id: id(), nome: 'preparar_pedido', entrada: { negocio: (b.negocio && b.negocio.nome) || 'Negócio de teste', vende: (b.negocio && (b.negocio.descricao || b.negocio.segmento)) || 'Serviços em geral' } }
+    : { id: id(), nome: 'pedir_contato', entrada: {} });
   else if (!valorEspera && b.projeto?.formato && (b.negocio || atualizacao.negocio) && (b.objetivos || atualizacao.objetivos)) {
     const adicionais = {};
     /* a loja do zero só existe se a tabela ativa a traz (fora do automático); desde 2026-10-28 (dono) a Beyon Zero não a faz */
