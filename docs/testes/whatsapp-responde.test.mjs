@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { novoBanco } from './_banco.mjs';
 import { rpcDe, prepararOrg } from './_entrega.mjs';
-import { criarResponder, ipDoNumero, SO_TEXTO, DEU_PROBLEMA, ORCAMENTO_MS, CORTE_MS, ENVIO_MS, FOLGA_SESSAO_MS } from '../../api/_whatsapp/responder.mjs';
+import { criarResponder, ipDoNumero, SO_TEXTO, DEU_PROBLEMA, AVISO_IA, ORCAMENTO_MS, CORTE_MS, ENVIO_MS, FOLGA_SESSAO_MS } from '../../api/_whatsapp/responder.mjs';
 import { criarKapso, ErroKapso, BASE_KAPSO, TEMPO_MS as KAPSO_MS } from '../../api/_whatsapp/kapso.mjs';
 import { normalizarIp } from '../../api/_vendas/ip.mjs';
 
@@ -42,7 +42,9 @@ function cenario({ zero, renovar, criar, kapsoFalha = null, banco = null, opcoes
 }
 const estadoDe = id => um('select estado, motivo, texto from privado.whatsapp_recebidas where message_id = $1', [id]);
 const contato = n => um('select * from privado.whatsapp_contatos where numero = $1', [n]);
-const textos = ctx => ctx.enviados.map(e => e.texto);
+/* (PR 2b) a 1ª resposta de conversa nova leva o AVISO_IA na frente: provado no teste da 1ª mensagem; nos outros, comparado sem ele */
+const semAviso = t => (typeof t === 'string' && t.startsWith(AVISO_IA + '\n\n') ? t.slice(AVISO_IA.length + 2) : t);
+const textos = ctx => ctx.enviados.map(e => semAviso(e.texto));
 
 test('1ª mensagem: guarda, cria visitante e conversa do Zero, pergunta com o token e o IP do número, responde e grava a sessão', async () => {
   const { ctx, responder } = cenario();
@@ -51,7 +53,7 @@ test('1ª mensagem: guarda, cria visitante e conversa do Zero, pergunta com o to
   assert.equal(ctx.criados, 1);
   assert.equal(ctx.chamadas.length, 1);
   assert.deepEqual([ctx.chamadas[0].token, ctx.chamadas[0].ip, ctx.chamadas[0].texto], ['Bearer tok-1', ipDoNumero(n, SEGREDO), m.texto]);
-  assert.deepEqual(ctx.enviados, [{ numeroId: m.numeroId, para: n, texto: 'Um site institucional fica R$ 4.900.' }]);
+  assert.deepEqual(ctx.enviados, [{ numeroId: m.numeroId, para: n, texto: AVISO_IA + '\n\n' + 'Um site institucional fica R$ 4.900.' }], 'a 1ª resposta da conversa nova leva o aviso de IA (PR 2b)');
   assert.deepEqual(await estadoDe(m.id), { estado: 'respondida', motivo: null, texto: null }, 'o texto sai depois de respondida');
   const c = await contato(n);
   assert.deepEqual([c.refresh, c.ocupado_ate, c.posse], ['ref-c1', null, null], 'sessão gravada e vez devolvida');
@@ -98,7 +100,7 @@ test('corrida do mesmo número: quem tem a vez responde também a que chegou no 
     emCurso--;
     return responde('ok ' + c.texto);
   };
-  const kapso = { async enviarTexto(e) { enviados.push(e.texto); } };
+  const kapso = { async enviarTexto(e) { enviados.push(semAviso(e.texto)); } };
   const vis = { async criar() { return { token: 't', refresh: 'x', visitante_id: await novoUsuario() }; }, async renovar(r) { return { token: 't2', refresh: r + '!' }; } };
   const base = { banco: rpc, criarVisitantes: () => vis, chamarZero: zero, kapso, segredo: SEGREDO, log: () => {} };
   const r1 = criarResponder({ ...base, esperar: async () => {} });
@@ -242,7 +244,7 @@ test('o Zero recusa com frase de limite/etapa (409, 429, 503): a frase vai ao Za
     const { ctx, responder } = cenario({ zero: async () => new Response(JSON.stringify({ erro: 'Esta conversa ficou longa. Deixe um recado.' }), { status }) });
     const m = mensagem(n);
     await responder(m);
-    assert.deepEqual(textos(ctx), ['Esta conversa ficou longa. Deixe um recado.'], String(status));
+    assert.deepEqual(textos(ctx), ['Esta conversa ficou longa. Deixe um recado. O recado fica no site, em beyonzero.com.br/orcamento.'], String(status) + ' (PR 2b: no Zap não há o botão; a saída diz onde fica o recado)');
     const e = await estadoDe(m.id);
     assert.deepEqual([e.estado, e.motivo], ['respondida', 'zero ' + status]);
     assert.equal((await contato(n)).conversa_id === null, status === 409, 'só o 409 limpa: ' + status);
