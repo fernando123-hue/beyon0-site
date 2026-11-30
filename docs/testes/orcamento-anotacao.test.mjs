@@ -264,9 +264,9 @@ test('fonte e página: ES5, sem innerHTML, script na ordem, CSS ligado, chamada 
   assert.match(css, /\.orc-anota__texto \{[^}]*min-height: calc\(3/, 'altura fixa: a linha não empurra a caixa');
   assert.doesNotMatch(css, /blur/);
   const wr = lerFonte('wrangler.jsonc');
-  assert.equal((wr.match(/"BZ_REACAO": "ligada"/g) || []).length, 2, 'ligada só nos dois blocos da prévia');
+  assert.equal((wr.match(/"BZ_REACAO": "ligada"/g) || []).length, 3, 'ligada nos dois blocos da prévia e na produção (dono, 30/11: "pode ativar")');
   const prod = wr.slice(0, wr.indexOf('"env"'));
-  assert.doesNotMatch(prod, /BZ_REACAO/, 'a produção não liga');
+  assert.match(prod, /"BZ_REACAO": "ligada"/, 'a produção liga');
   const priv = lerFonte('privacidade.html');
   assert.match(priv, /anotação ao vivo/);
   assert.match(priv, /Anthropic, nos Estados Unidos/);

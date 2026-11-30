@@ -10,7 +10,7 @@ import { semPrecoNoTexto, redigir, semInvisiveis, limparMensagem, pareceInjecao 
 import { semNegarSerIA } from './travas-identidade.mjs';
 import AJUSTE from '../../js/mapa-ajuste.js';
 
-/* o interruptor: BZ_REACAO = 'ligada' (desligada em produção até o dono ver a fase inteira; na prévia, ligada junto com a planta) */
+/* o interruptor: BZ_REACAO = 'ligada' (ligada na prévia junto com a planta e, desde 30/11, na produção: dono, "pode ativar", depois de ver o vídeo do mapa vivo inteiro) */
 export const reacaoLigada = env => !!env && env.BZ_REACAO === 'ligada';
 
 /* os limites da spec (dono 26/11: 12 por conversa, US$ 1 por dia) e os freios propostos lá (30 por 10 min por visitante, 60 por IP) */
@@ -23,7 +23,7 @@ export const LIMITES_REACAO = Object.freeze({
   freio_ip: { max: 60, janelaMs: 10 * 60e3 },
   /* (revisão de segurança do PR #274, A1 e A4) a reação só gasta enquanto o dia do Zero INTEIRO (banco, todos os isolados) está abaixo de 40% do
      TETOS.dia_usd: quem abusar dela não come o teto da venda. E a chamada que estoura o prazo sem custo informado conta um mínimo no teto do isolado */
-  fatia_do_dia: 0.4,
+  fatia_do_dia: 0.04,   /* (30/11, revisão técnica da ligação em produção) US$ 1 por dia no Zero INTEIRO, a decisão do dono de 26/11 (eram 40% do teto, ~US$ 10) */
   custo_minimo_usd: 0.0003
 });
 export const ANOTACAO_MAX = 90;
