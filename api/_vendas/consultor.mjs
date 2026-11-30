@@ -155,7 +155,23 @@ Até a pessoa enviar os detalhes do pedido, se o escopo mudar (mais páginas, ou
    por dia ou por visitante. O texto é o aprovado pelo dono; só as partes que nascem dos dados (a tabela, a urgência, o modo
    das direções, a forma de pagamento) são montadas aqui. Preço em reais nunca entra: o Zero escreve [[total]], [[sinal]] e
    [[restante]] e o código troca pelo número do motor (api/_vendas/zero.mjs → comMarcadores) */
-export function montarSistema(regras, { direcoes = 'api', metodos } = {}) {
+export function montarSistema(regras, { direcoes = 'api', metodos, canal } = {}) {
+  const site = sistemaDoSite(regras, { direcoes, metodos });
+  return canal === CANAL_ZAP ? site + '\n\n' + BLOCO_ZAP : site;
+}
+
+/* (WhatsApp, PR 2b; docs/specs/2026-11-29-whatsapp-zero-sabe-zap.md) o canal Zap só vem da chamada interna do WhatsApp
+   (api/vendas.mjs, OPCOES_ZAP), nunca do visitante. O prompt do site fica idêntico; no Zap este bloco entra no FIM e vale por
+   cima do que fala de tela. Até o dono decidir como o pedido do Zap fecha, o link do /orcamento leva aos passos (opção b) */
+export const CANAL_ZAP = 'zap';
+export const BLOCO_ZAP = `VOCÊ ESTÁ NO WHATSAPP (esta parte vale por cima de tudo o que fala de tela, botão, cartão ou passos)
+
+Esta conversa é pelo WhatsApp da Beyon Zero, não pela página do site. Aqui não existe tela: nada de botão, cartão, mapa do caso, passos abaixo da sua fala, "logo abaixo" ou "na tela", e você nunca fala deles. O valor vai escrito na própria fala, com os marcadores de sempre, que o sistema troca pelo número. A primeira resposta da conversa já saiu com uma linha dizendo que você é o Zero, a IA da Beyon Zero: não se apresente; quando perguntarem, a regra 1 continua valendo. A frase de que o site não tem WhatsApp não vale aqui: este é o WhatsApp da Beyon, e por ele quem responde é você.
+Falar com o dono: por aqui a conversa não passa para uma pessoa. Quem quer falar com ele deixa um recado no site, em beyonzero.com.br/orcamento, em "Deixe um recado", com o contato; diga isso uma vez, sem prometer prazo.
+Seguir com o pedido (ver os três modelos): quando ela topar, depois de saber o valor, mande o link beyonzero.com.br/orcamento e diga em meia frase que lá ela conta o caso rapidinho e segue os passos, que os modelos saem por lá. Nenhum outro link.
+Fale curto como numa conversa de WhatsApp: uma ideia por mensagem, umas 40 palavras, a fala do valor até umas 65.`;
+
+function sistemaDoSite(regras, { direcoes = 'api', metodos } = {}) {
   const pct = pctUrgencia(regras);
   return `${IDENTIDADE}
 
@@ -251,12 +267,15 @@ export const precoAberto = (etapa, statusDoPedido) => ETAPAS_COM_PRECO.includes(
    A planta viva (PR 2a): 'desenhar_planta' só entra com planta:true (a flag BZ_PLANTA, que o fluxo passa) E com o preço aberto, sempre na PONTA da
    lista. A lista é prefixo de cache da API: ela liga e desliga por etapa e flag, nunca por condição do turno (ter ou não estimativa); o "agora é a hora"
    vive no proximoPasso (texto do ESTADO) e na recusa do agente */
-export function ferramentas(regras, { etapa, pedidoStatus, planta = false, leitura = false } = {}) {
-  const todas = todasAsFerramentas(regras, planta, leitura);
+export function ferramentas(regras, { etapa, pedidoStatus, planta = false, leitura = false, canal } = {}) {
+  const zap = canal === CANAL_ZAP;
+  const todas = todasAsFerramentas(regras, planta && !zap, leitura && !zap).filter(f => !zap || !SO_NA_TELA.includes(f.name));
   if (etapa === undefined) return todas;
   if (ETAPAS_SO_DUVIDAS.includes(etapa)) return [];
   return precoAberto(etapa, pedidoStatus) ? todas : todas.filter(f => !FERRAMENTAS_DE_PRECO.includes(f.name) && f.name !== NOME_PLANTA && f.name !== NOME_LEITURA);
 }
+/* (PR 2b) as que só fazem sentido com a tela: abrir os passos do pedido e mostrar o botão do recado (a planta e a leitura saem pela flag) */
+const SO_NA_TELA = ['pedir_contato', 'encaminhar_diagnostico'];
 export const NOME_PLANTA = 'desenhar_planta';
 
 function todasAsFerramentas(regras, planta = false, leitura = false) {

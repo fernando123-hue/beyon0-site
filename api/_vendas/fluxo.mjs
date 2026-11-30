@@ -230,7 +230,7 @@ const publicaRec = rec => ({ formato: rec.formato, alternativa: rec.alternativa,
 /* o segundo plano padrão (servidor local, testes): a promessa segue sozinha; no Worker, vendas.mjs entrega o ctx.waitUntil */
 const soltar = p => { Promise.resolve(p).catch(() => {}); };
 
-export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoFreio, requestId, direcoes, env, limitesPedido = PEDIDOS, armazem, sombra = null, segundoPlano = soltar, avisar = avisarDono }) {
+export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoFreio, requestId, direcoes, env, limitesPedido = PEDIDOS, armazem, sombra = null, segundoPlano = soltar, avisar = avisarDono, canal }) {
   /* as direções: geradas pela API na hora (a produção desde 2026-11-15), ou na FILA MANUAL (o dono produz no Claude Code,
      em até 24 horas úteis; a produção de 2026-10-08 a 2026-11-15, e hoje o staging). Os testes passam o modo; o site lê BZ_DIRECOES */
   const modo = direcoes === 'manual' || direcoes === 'api' ? direcoes : 'manual';
@@ -395,7 +395,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
   async function turno(vid, conversaId, est, regras, msg, { respondeDor = false, rascunho = null } = {}) {
     let r;
     try {
-      r = await executarTurno({ ia, direcoes: modo, metodos: pagamentos?.metodos, planta: plantaLigada(env), regras: regras.regras, conversa: { etapa: est.conversa.etapa, turnos: est.conversa.turnos, pedido_status: est.pedido?.status, briefing: est.conversa.briefing, mensagens: est.mensagens, estimativa: est.estimativa }, mensagem: msg, rascunho });
+      r = await executarTurno({ ia, direcoes: modo, metodos: pagamentos?.metodos, planta: plantaLigada(env), canal, regras: regras.regras, conversa: { etapa: est.conversa.etapa, turnos: est.conversa.turnos, pedido_status: est.pedido?.status, briefing: est.conversa.briefing, mensagens: est.mensagens, estimativa: est.estimativa }, mensagem: msg, rascunho });
     } catch (e) {
       await somarCusto(conversaId, vid, e && e.custo_usd);   /* (as rodadas pagas antes da falha, de qualquer tipo de erro) */
       if (e instanceof ErroIA) await banco('vendas_registrar_evento', { conversa_id: conversaId, visitante_id: vid, tipo: 'ia_falhou', dados: { motivo: e.motivo } }).catch(() => {});

@@ -67,7 +67,10 @@ export const GET = request => atender(request, process.env, 'GET');
 export const POST = request => atender(request, process.env, 'POST');
 
 /* ctx: o do Worker (cloudflare/rotas.mjs, rota com ctx: true); o waitUntil dele leva a sombra do JEV para depois da resposta */
-export async function atender(request, env, metodo, deps, ctx) {
+/* opcoes: só de quem chama por dentro do servidor (nunca do pedido do visitante). canal: 'zap' = o WhatsApp da Beyon (PR 2b,
+   docs/specs/2026-11-29-whatsapp-zero-sabe-zap.md): o Zero sem tela. Nenhum cabeçalho, corpo ou URL liga isso */
+export const OPCOES_ZAP = Object.freeze({ canal: 'zap' });
+export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
   const requestId = randomUUID();
   const responder = (dados, status) => json(dados, status, requestId);
   const query = new URL(request.url).searchParams;
@@ -138,7 +141,7 @@ export async function atender(request, env, metodo, deps, ctx) {
   }
 
   try {
-    return responder(await criarFluxo({ ...d, env: d.env || env, direcoes: d.direcoes || modoDirecoes(env), requestId, segundoPlano })[acao]({ request, query, corpo }));
+    return responder(await criarFluxo({ ...d, env: d.env || env, direcoes: d.direcoes || modoDirecoes(env), requestId, segundoPlano, canal: opcoes.canal === OPCOES_ZAP.canal ? OPCOES_ZAP.canal : undefined })[acao]({ request, query, corpo }));
   } catch (e) {
     const r = traduzirErro(e);
     /* a falha passageira (IA, Auth, banco lento) também fica no log, com o motivo técnico (a pessoa só lê a frase) */

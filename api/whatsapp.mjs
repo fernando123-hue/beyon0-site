@@ -21,7 +21,7 @@ import { criarKapso } from './_whatsapp/kapso.mjs';
 import { criarResponder, TETO_CANAL_PADRAO } from './_whatsapp/responder.mjs';
 import { criarTransporte } from './_vendas/transporte.mjs';
 import { criarVisitantes } from './_vendas/visitante.mjs';
-import { atender } from './vendas.mjs';
+import { atender, OPCOES_ZAP } from './vendas.mjs';
 
 export const LIMITE_BYTES = 65536;
 const SEGREDO_MIN = 32;
@@ -50,7 +50,7 @@ function processarDoAmbiente(env, ctx, log, segredo) {
   return criarResponder({
     banco, kapso, segredo, log,
     criarVisitantes: ip => criarVisitantes(env, { ip }),
-    chamarZero: req => atender(req, env, 'POST', undefined, ctx),
+    chamarZero: req => atender(req, env, 'POST', undefined, ctx, OPCOES_ZAP),
     tetoCanal: Number.isInteger(teto) && teto > 0 ? teto : TETO_CANAL_PADRAO
   });
 }

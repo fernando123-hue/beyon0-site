@@ -16,7 +16,7 @@
    ========================================================================== */
 import { dicaDoRascunho } from './rascunho.mjs';
 import { limparAtualizacao, limparTexto, mesclar, avaliar, prontoParaEstimar, semChavesDoCodigo } from './briefing.mjs';
-import { IDENTIDADE, montarSistema, ferramentas, proximoPasso, pedePlanta, NOME_PLANTA, ETAPAS_SO_DUVIDAS, FERRAMENTAS_DE_PRECO, precoAberto, fluxoConversa, casoEntendido } from './consultor.mjs';
+import { IDENTIDADE, montarSistema, ferramentas, proximoPasso, pedePlanta, NOME_PLANTA, ETAPAS_SO_DUVIDAS, FERRAMENTAS_DE_PRECO, precoAberto, fluxoConversa, casoEntendido, CANAL_ZAP } from './consultor.mjs';
 import { NOME_LEITURA, resolverLeitura, turnoDaLeituraInicial, leituraParaModelo } from './leitura.mjs';
 import { resolverDesenho, fecharTurno, turnoDaPlantaInicial, semChavesDaPlanta, plantaParaModelo, posicaoDaFala } from './planta.mjs';
 import { estimar, valorDoPacoteCompleto } from './precos.mjs';
@@ -146,7 +146,9 @@ function respostaFixa(briefing, resposta) {
 
 /* um turno completo. ia: a interface de _ia/provedor.mjs */
 /* leitura (o radar, PR 2d) segue a mesma flag da planta, salvo quem a desligar de propósito */
-export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, metodos, planta = false, leitura = planta, rascunho = null }) {
+export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, metodos, planta: plantaPedida = false, leitura: leituraPedida = plantaPedida, rascunho = null, canal }) {
+  /* (WhatsApp, PR 2b) no Zap não há tela: nem planta nem leitura, qualquer que seja a flag */
+  const planta = canal === CANAL_ZAP ? false : plantaPedida, leitura = canal === CANAL_ZAP ? false : leituraPedida;
   const soDuvidas = ETAPAS_SO_DUVIDAS.includes(conversa.etapa);
   /* no escopo e no sinal, "já paguei, confirma?", "tem desconto?" e "qual a chave Pix?" têm a resposta fixa, sem chamar o
      modelo (revisão de segurança do PR 34, rodada 3) */
@@ -172,9 +174,9 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   const prefixoUsado = pedePlanta({ planta, estimativa: conversa.estimativa, briefing, etapa: conversa.etapa, pedidoStatus: conversa.pedido_status, liberado });
   let desenho = turnoDaPlantaInicial(), terminouNatural = false, lendo = turnoDaLeituraInicial(), rebaixos = [];
   /* escopo e sinal: só dúvidas. O modelo recebe só as ferramentas da etapa, e o código recusa outra que ele invente */
-  const tools = ferramentas(regras, { etapa: conversa.etapa, pedidoStatus: conversa.pedido_status, planta, leitura });
+  const tools = ferramentas(regras, { etapa: conversa.etapa, pedidoStatus: conversa.pedido_status, planta, leitura, canal });
   const permitidas = new Set(tools.map(t => t.name));
-  const sistema = montarSistema(regras, { direcoes: direcoes || 'manual', metodos });   /* (o fluxo passa o mesmo modo que usa) */
+  const sistema = montarSistema(regras, { direcoes: direcoes || 'manual', metodos, canal });   /* (o fluxo passa o mesmo modo que usa) */
   let texto = '', corrigiuValor = false;
 
   for (let i = 0; i < MAX_ITERACOES; i++) {
