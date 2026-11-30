@@ -245,7 +245,7 @@ html.orc-retomando .orc-vitrine, html.orc-retomando .orc-contadores { display: n
 .orc-log__lista > li { scroll-snap-align: start; }
 .orc-log__lista > li:last-child { scroll-snap-align: start end; }
 
-/* a fala do Zero: o símbolo claro à esquerda, "Zero" em mono e a frase; a fala mais nova em destaque, as antigas mais baixas */
+/* a fala do Zero: o símbolo claro à esquerda, "Zero" em mono e a frase; a fala mais nova em destaque (18 px), as antigas um degrau abaixo (16 px) */
 .msg--agente { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; max-width: 100%; padding-left: 0; border-left: 0; color: var(--t1); }
 .msg--agente::before { content: ""; grid-column: 1; grid-row: 1; width: 28px; height: 28px; background: url('../assets/zero-simbolo-escuro.svg') no-repeat 0 50% / contain; }
 html[data-tema="claro"] .msg--agente::before { background-image: url('../assets/zero-simbolo-claro.svg'); }   /* (o mesmo desenho; no claro, as cores da logo para fundo claro) */
