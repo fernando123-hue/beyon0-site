@@ -80,7 +80,7 @@ export function estadoParaModelo({ briefing, estimativa, etapa, regras, metodos,
     ...(planta && rascunho && !ETAPAS_SO_DUVIDAS.includes(etapa) && precoAberto(etapa, pedidoStatus) ? { rascunho_na_tela: dicaDoRascunho(rascunho) } : {}),
     ...(jaDitoNaConversa.length ? { ja_dito: jaDitoNaConversa } : {}),   /* (rótulos fixos que o CÓDIGO leu em toda a conversa guardada, não só nas 12 últimas: voltam só se a pessoa perguntar) */
     ...(jaDitoNaConversa.includes('valor_dito') ? { valores_nas_suas_falas: VALORES_DO_SISTEMA } : {}),
-    ...(regulado ? { saude_regulada: avisoRegulado(regulado, { pediuAgora: pediuItemProibido }) } : {}),
+    ...(regulado ? { saude_regulada: avisoRegulado(regulado, { pediuAgora: pediuItemProibido, avisarAgora: jaDitoNaConversa.includes('valor_dito') && !jaDitoNaConversa.includes('aviso_do_conselho') }) } : {}),
     ...(referenciaDoCompleto({ regras, jaDitoNaConversa, etapa, pedidoStatus, liberado, estimativa }) !== null ? { pacote_completo: INSTRUCAO_PACOTE_COMPLETO } : {}),
     /* (24/11) o que ela incluiu ou tirou pelos cartões da tela: o código mantém em toda estimativa (escolhas-extras.mjs); o modelo sabe e não briga com isso */
     ...(escolhasNaTela(estimativa, regras) ? { extras_escolhidos_na_tela: escolhasNaTela(estimativa, regras) } : {}),

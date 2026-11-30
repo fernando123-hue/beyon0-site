@@ -237,7 +237,7 @@ export function briefingSemProibidos(briefing) {
 /* o aviso do código ao modelo no estado ATUAL (o prompt já manda; isto faz o nicho valer a sessão toda) */
 /* os nichos de SAÚDE humana (a advocacia é regulada, mas não é saúde: segue fechando pelo site até o dono decidir) */
 export const CHAVES_DE_SAUDE = new Set(['odontologia', 'psicologia', 'nutricao', 'fisioterapia', 'medicina', 'fonoaudiologia', 'enfermagem', 'biomedicina', 'estetica']);
-export function avisoRegulado(nicho, { pediuAgora = false } = {}) {
+export function avisoRegulado(nicho, { pediuAgora = false, avisarAgora = false } = {}) {
   if (!nicho) return null;
   return {
     /* (spec 2026-11-15 §4) o que o conselho deixa e não deixa no site, e o registro para pôr no site */
@@ -248,8 +248,10 @@ export function avisoRegulado(nicho, { pediuAgora = false } = {}) {
     nicho: nicho.site, conselho: nicho.chave === 'estetica' ? CONSELHO_ESTETICA : nicho.conselho === 'conselho' ? 'o conselho da profissão da pessoa' : nicho.conselho,
     nunca: ['depoimento de paciente ou cliente', 'antes e depois', `preço ou promoção de ${nicho.procedimento}`, 'promessa de resultado', 'sessão grátis ou sorteio'],
     cabe: nicho.cabe, pediu_item_proibido_agora: pediuAgora,
+    /* (opção a do dono, 30/11) o valor já foi dito e o aviso ainda não: é esta a fala dele (o código sabe pelo que o Zero já disse) */
+    ...(avisarAgora ? { avisar_agora: 'O valor já foi dito e o aviso do conselho ainda não: nesta fala, comece com uma frase curta (o site é informativo porque as regras de propaganda são do conselho, e vale conferir com ele, pela sigla) e depois responda o que ela disse em uma frase só; a fala inteira, aviso e resposta, tem no máximo duas frases curtas (umas 40 palavras). Só esta vez, sem dizer o que o conselho pede.' } : {}),
     ...(nicho.chave === 'saude_generica' ? { profissao_a_confirmar: 'A pessoa falou de clínica ou consultório, mas ainda não disse a profissão. Pergunte UMA vez, com naturalidade, qual é (dentista, psicólogo, fisioterapeuta, médico, advogado…) e registre em negocio.segmento. As regras acima valem até lá.' } : {}),
-    orientacao: 'Só site informativo: diga isso uma vez, em meia frase dentro da frase do formato, com o motivo (as regras de propaganda são do conselho) e que vale conferir com ele, sem dizer o que ele pede (nada de "como pede a OAB"). Antes do turno do valor, não fale do conselho nem de "informativo", salvo para recusar um item do "nunca" que ela pediu.' +
+    orientacao: 'Só site informativo: diga isso uma vez, em uma frase curta, na sua PRÓXIMA fala depois do valor (nunca na fala do valor, que fica só com o valor, o formato, o prazo e uma pergunta), com o motivo (as regras de propaganda são do conselho) e que vale conferir com ele, sem dizer o que ele pede (nada de "como pede a OAB"). Antes do turno do valor e nele, não fale do conselho nem de "informativo", salvo para recusar um item do "nunca" que ela pediu.' +
       (nicho.chave === 'estetica' ? ' Na estética pode atender esteticista, que não tem conselho: não afirme que ela tem conselho; fale do conselho de quem faz os procedimentos.' : '') + ' A lista do "nunca" serve para recusar quando ela pedir um desses itens, não para anunciar. Recuse como política da Beyon, sem citar a lei, e ofereça o que cabe. Não registre depoimentos no briefing.'
   };
 }
@@ -447,7 +449,9 @@ const JA_DITO = Object.freeze([
   ['modelos_em_24_horas', /\b24 ?(?:horas|h)\b/],
   ['progresso_salvo', /\bvoltar a esta pagina\b|\bprogresso (?:fica )?salvo\b/],
   ['porque_da_recusa_em_saude', /\bregras de propaganda\b|\bresponsabilidade (?:e )?d[oa] profissional\b|\bconselho[^.!?]{0,40}\b(?:proib|veda|nao deix|regra)/],
-  ['valor_dito', /\br\$ ?\d|\b\d[\d.,]* reais\b/]
+  ['valor_dito', /\br\$ ?\d|\b\d[\d.,]* reais\b/],
+  /* (opção a, 30/11) o aviso do conselho já saiu: o motivo da recusa OU o "vale conferir com o conselho/a sigla" */
+  ['aviso_do_conselho', /\bregras de propaganda\b|\bconfer\w*[^.!?]{0,40}\b(?:conselho|cro|crm|crp|crn|crefito|oab|cfm|cfp|cff|cref|crbio|coren|cofen|cfo)\b/]
 ]);
 export function jaDito(mensagens) {
   if (!Array.isArray(mensagens)) return [];

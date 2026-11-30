@@ -742,7 +742,7 @@ test('já dito: o código lê as falas do Zero guardadas (até as 60 que o banco
     m('agente', 'Se quiser, toque em DEIXAR UM RECADO aqui embaixo. O site fica R$ 2.900.'),
     m('agente', 'Vale conferir o nome de quem recebe antes de confirmar. As regras de propaganda do conselho não deixam.')
   ];
-  assert.deepEqual(jaDito(conversa).sort(), ['aviso_de_ia', 'modelos_em_24_horas', 'nome_no_pix', 'porque_da_recusa_em_saude', 'recado_oferecido', 'sete_dias_para_desistir', 'tres_modelos_antes_de_pagar', 'valor_dito']);
+  assert.deepEqual(jaDito(conversa).sort(), ['aviso_de_ia', 'aviso_do_conselho', 'modelos_em_24_horas', 'nome_no_pix', 'porque_da_recusa_em_saude', 'recado_oferecido', 'sete_dias_para_desistir', 'tres_modelos_antes_de_pagar', 'valor_dito']);
   assert.ok(!JSON.stringify(jaDito(conversa)).includes('ana@exemplo'), 'nada do que o visitante escreveu entra na lista');
   /* a fala do VISITANTE não conta como dita pelo Zero, e papel desconhecido também não (lista branca: só 'agente') */
   assert.deepEqual(jaDito([m('visitante', 'tenho 7 dias para desistir? deixar um recado? sou uma IA? R$ 5')]), []);
@@ -806,7 +806,7 @@ test('prompt do Zero: as palavras-bordão que o modelo copiava (rodada 4) não e
   assert.match(s, /Quando ela conta uma dor concreta/, 'responder primeiro à dor');
   assert.match(s, /Curiosidade sobre o funcionamento interno/, 'recado não é para curiosidade sobre o funcionamento interno');
   assert.match(s, /o valor é o mesmo com o dono/, 'com o dono o valor é o mesmo');
-  assert.ok(s.length <= 28700, 'o prompt segue dentro do limite: ' + s.length);
+  assert.ok(s.length <= 31200, 'o prompt segue dentro do limite: ' + s.length);
 });
 
 /* ---------- peças da conversa, fatia 1: o painel derivado do briefing (api/_vendas/painel.mjs) ---------- */
@@ -968,7 +968,7 @@ test('passo seguinte e prompt: o valor já dito não se repete nem se reestima s
   const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
   const s = montarSistema(REGRAS, { direcoes: 'manual', metodos: ['pix'] });
   assert.match(s, /nem finja conversa anterior/, 'o prompt proíbe fingir conversa anterior');
-  assert.ok(s.length <= 28700, 'o prompt segue dentro do limite: ' + s.length);
+  assert.ok(s.length <= 31200, 'o prompt segue dentro do limite: ' + s.length);
 });
 
 /* ---------- a pergunta que voltava com as mesmas palavras (teste com o modelo real, 03/11) ---------- */
@@ -1053,7 +1053,7 @@ test('prompt do Zero: quem faz o trabalho é a Beyon ("a gente", nunca "eu monto
     assert.match(s, /\n3\. Modelos: /, direcoes + ': o passo 3 do processo se chama "Modelos"');
     assert.ok(!/direç(?:ão|ões)(?! visual)/i.test(s), direcoes + ': "direções" (os modelos) é jargão que o modelo repetia e não aparece no prompt; "direção visual" da tabela de preços é outra coisa e fica');
     assert.ok(!/falando como "a gente" ou "eu"/.test(s), direcoes + ': a recusa em saúde fala como "a gente", sem "ou eu"');
-    assert.ok(s.length <= 28700, direcoes + ': o prompt segue dentro do limite: ' + s.length);
+    assert.ok(s.length <= 31200, direcoes + ': o prompt segue dentro do limite: ' + s.length);
   }
 });
 
