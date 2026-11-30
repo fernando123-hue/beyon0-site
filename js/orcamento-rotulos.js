@@ -119,6 +119,15 @@
       'Não vendemos os seus dados. Usamos empresas que fazem o serviço funcionar (guardar os dados e a inteligência artificial que conversa com você e ajuda a montar os modelos); a lista está em "Como tratamos os dados". ' +
       'Sem contrato, a conversa é apagada em 2 meses e o contato em 12 meses, ou antes, se você pedir. As redes do negócio, se você passar, são apagadas em 60 dias.'
   });
+  /* (Z1a, docs/specs/2026-11-30-zap-pedido-aceite.md) o aceite do WhatsApp: o código o manda numa mensagem própria e lê o "aceito".
+     Diz QUAIS dados (no Zap não há formulário à vista), sem a frase das redes (o Zap não junta redes) e com o endereço da página.
+     Só caracteres que a saída do Zap não muda (um teste confere): o que chega é exatamente o texto do hash */
+  var ACEITE_ZAP = congelar({
+    versao: 'a2',
+    texto: 'A Beyon Zero guarda o nome do negócio, o que você vende, como você quer ser chamado, este número de WhatsApp e a nossa conversa para preparar os três modelos e te avisar aqui quando ficarem prontos. ' +
+      'Não vendemos os seus dados. Usamos empresas que fazem o serviço funcionar (o WhatsApp, guardar os dados e a inteligência artificial que conversa com você e ajuda a montar os modelos); a lista está em beyonzero.com.br/privacidade. ' +
+      'Sem contrato, a conversa é apagada em 2 meses e o contato em 12 meses, ou antes, se você pedir. Para seguir, responda ACEITO.'
+  });
 
   /* as sugestões do "o que você vende" (passo 8b do pedido), pelo ramo tocado; as mesmas de js/orcamento-detalhes.js */
   var VENDE_POR_RAMO = congelar({
@@ -136,6 +145,6 @@
     VENDE_POR_RAMO: VENDE_POR_RAMO,
     RAMOS: RAMOS, OBJETIVOS: OBJETIVOS, SITE_ATUAL: SITE_ATUAL, MATERIAL: MATERIAL, EQUIPE: EQUIPE,
     SUGESTOES: SUGESTOES, SUGESTOES_POR_RAMO: SUGESTOES_POR_RAMO,
-    MOLDE_MUDAR: MOLDE_MUDAR, falaDoMudar: falaDoMudar, resumoFixo: resumoFixo, ACEITE: ACEITE
+    MOLDE_MUDAR: MOLDE_MUDAR, falaDoMudar: falaDoMudar, resumoFixo: resumoFixo, ACEITE: ACEITE, ACEITE_ZAP: ACEITE_ZAP
   });
 });
