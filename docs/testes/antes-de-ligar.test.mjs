@@ -40,7 +40,7 @@ test('tudo pronto nos arquivos: nenhum FALTA; o que não é arquivo vira CONFIRM
   assert.equal(temFalta(r), false, falta(r).join(' | '));
   const conf = confirmar(r);
   for (const palavra of [/aplicadas no Supabase/, /balde/, /tabela ativa/, /valores da tabela normal/, /ensaio/, /material parado/, /3 dias/, /24 h/, /domínio/, /staging/, /beyon0-site\.vercel\.app/]) assert.match(conf, palavra);
-  assert.match(ok(r), /24 migrations/);
+  assert.match(ok(r), /25 migrations/);
 });
 
 test('o curinga do Supabase na CSP (em qualquer um dos três lugares) é FALTA; o endereço exato passa; sem blob: (miniaturas) também é FALTA', () => {
