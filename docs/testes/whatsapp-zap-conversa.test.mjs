@@ -60,14 +60,14 @@ test('a mensagem do aceite: o resumo passa pela saída do Zap (link de fora some
 });
 
 /* a conversa inteira pelo responder, com o Zero de verdade no canal Zap */
-function responderDoZap({ kapsoFalha = false } = {}) {
+function responderDoZap({ kapsoFalha = false, ia = null } = {}) {
   const enviados = [], linhas = [];
-  let n = 0;
+  let n = 0, falhas = kapsoFalha ? 1 : 0;   /* (a Kapso recusa só o 1º aceite; o reenvio passa) */
   const responder = criarResponder({
     banco: local.rpc, segredo: 'w'.repeat(40), log: (...a) => linhas.push(a.join(' ')), esperar: async () => {},
     criarVisitantes: () => local.auth,
-    chamarZero: req => atender(req, {}, 'POST', deps, undefined, OPCOES_ZAP),
-    kapso: { async enviarTexto(e) { if (kapsoFalha && e.texto.includes(TEXTO_ACEITE_ZAP)) throw new Error('falhou'); enviados.push(e); return { ok: true, id: 'wamid.saida' + (++n) }; } }
+    chamarZero: req => atender(req, {}, 'POST', ia ? { ...deps, ia } : deps, undefined, OPCOES_ZAP),
+    kapso: { async enviarTexto(e) { if (falhas > 0 && e.texto.includes(TEXTO_ACEITE_ZAP)) { falhas--; throw new Error('falhou'); } enviados.push(e); return { ok: true, id: 'wamid.saida' + (++n) }; } }
   });
   return { responder, enviados, linhas };
 }
@@ -105,14 +105,55 @@ test('ponta a ponta: valor → "quero" → aceite numa mensagem própria (entreg
   assert.equal(mesma.conversa_id, conversa, 'a sessão continua na mesma conversa');
 });
 
-test('sem a entrega (a Kapso recusou o aceite): nada gravado, e o ACEITO vai ao Zero, sem pedido', async () => {
-  const { responder } = responderDoZap({ kapsoFalha: true });
+test('sem a entrega (a Kapso recusou o aceite): nada gravado; o ACEITO manda o texto de novo, com o resumo, e só o ACEITO seguinte faz o pedido', async () => {
+  const { responder, enviados } = responderDoZap({ kapsoFalha: true });
   const de = '5541988880002';
   const conversa = await ateOValor(responder, de);
   await responder(msg(de, 'quero'));
   assert.equal(await um('select 1 as x from privado.whatsapp_aceites where conversa_id = $1', [conversa]), undefined);
   await responder(msg(de, 'aceito'));
+  assert.equal(await um('select 1 as x from app.pedidos where conversa_id = $1', [conversa]), undefined, 'sem entrega, nada de pedido');
+  assert.match(enviados.at(-2).texto, /não chegou antes/);
+  assert.ok(enviados.at(-1).texto.endsWith(TEXTO_ACEITE_ZAP) && /Resumo do pedido/.test(enviados.at(-1).texto), 'o aceite vai de novo, com o resumo');
+  assert.ok(await um('select 1 as x from privado.whatsapp_aceites where conversa_id = $1', [conversa]), 'e agora a entrega está gravada');
+  await responder(msg(de, 'aceito'));
+  assert.equal(enviados.at(-1).texto, PEDIDO_FEITO);
+  assert.ok(await um('select 1 as x from app.pedidos where conversa_id = $1', [conversa]));
+});
+
+test('revisão de segurança M1: o "aceito" mandado ANTES de a pessoa receber o texto do aceite (hora da mensagem) não faz pedido; o texto vai de novo', async () => {
+  const { responder, enviados } = responderDoZap();
+  const de = '5541988880003';
+  const conversa = await ateOValor(responder, de);
+  await responder(msg(de, 'quero'));
+  await responder({ ...msg(de, 'aceito'), horario: Date.now() - 120e3 });   /* (a mensagem é de 2 min atrás: de antes da entrega) */
   assert.equal(await um('select 1 as x from app.pedidos where conversa_id = $1', [conversa]), undefined);
+  assert.ok(enviados.at(-1).texto.endsWith(TEXTO_ACEITE_ZAP), 'o texto do aceite foi de novo');
+  await responder({ ...msg(de, 'aceito'), horario: Date.now() });
+  assert.equal(enviados.at(-1).texto, PEDIDO_FEITO);
+});
+
+test('revisão técnica 3: preparar_pedido ANTES do estimar no mesmo turno não vale (a marca seria da estimativa velha): sem aceite, sem pedido preparado', async () => {
+  const resposta = (texto, chamadas = []) => ({ texto, json: null, chamadas, conteudo: [...(texto ? [{ type: 'text', text: texto }] : []), ...chamadas.map(c => ({ type: 'tool_use', id: c.id, name: c.nome, input: c.entrada }))], parada: chamadas.length ? 'ferramenta' : 'fim', modelo: 'simulado', uso: { entrada: 0, saida: 0 }, custo_usd: 0 });
+  let chamado = 0;
+  const base = criarSimulada();
+  const ia = { ...base, async mensagem(pedido) {
+    if (pedido.papel !== 'conversa') return base.mensagem(pedido);
+    const tudo = JSON.stringify(pedido.mensagens);
+    if (!tudo.includes('TROCA-DE-ORDEM')) return base.mensagem(pedido);
+    chamado++;
+    if (tudo.includes('tool_result')) return resposta('Combinado, vou refazer a conta.');
+    return resposta('', [{ id: 'tu_a', nome: 'preparar_pedido', entrada: { negocio: 'Salão Bela', vende: 'Corte e escova' } }, { id: 'tu_b', nome: 'estimar', entrada: { formato: 'institucional', adicionais: {} } }]);
+  } };
+  const { responder, enviados } = responderDoZap({ ia });
+  const de = '5541988880004';
+  const conversa = await ateOValor(responder, de);
+  const antes = enviados.length;
+  await responder(msg(de, 'TROCA-DE-ORDEM'));
+  assert.ok(chamado >= 1, 'o modelo de mentira recebeu o turno (o teste não está vazio)');
+  assert.equal(enviados.length - antes, 1, 'só a fala: nenhum aceite foi mandado');
+  const b = (await um('select briefing from app.conversas where id = $1', [conversa])).briefing;
+  assert.equal(b.pedido_zap, undefined, 'nada de pedido preparado com a marca da estimativa velha');
 });
 
 test('Kapso: o envio devolve o id da mensagem (messages[0].id, no formato); corpo sem id ou fora do formato = null', async () => {

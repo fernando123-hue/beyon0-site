@@ -350,7 +350,7 @@ function proximoPassoDoSite({ planta = false, leitura = false, pedidoStatus, lib
    trocas aparece lá */
 const LINK_ZAP = 'beyonzero.com.br/orcamento';
 /* (Z1b) o pedido preparado espera o ACEITO: a mensagem do aceite já foi, pelo código */
-export const ESPERA_ACEITE = 'O pedido já foi preparado e o resumo com o texto do aceite já foi numa mensagem própria: o pedido só é feito quando ela responder ACEITO. Tire as dúvidas dela, curto, e lembre em meia frase que é só responder ACEITO quando quiser seguir. Não chame preparar_pedido de novo, a não ser que o nome do negócio, o que ele vende ou o caso mude (aí chame uma vez, e o aceite vai de novo).';
+export const ESPERA_ACEITE = 'O pedido já foi preparado e o resumo com o texto do aceite já foi numa mensagem própria: o pedido só é feito quando ela responder ACEITO. Tire as dúvidas dela, curto, e lembre em meia frase que é só responder ACEITO quando quiser seguir. Não chame preparar_pedido de novo, a não ser que o nome do negócio, o que ele vende, o formato ou o valor mudem (aí diga o valor novo, se for o caso, e no turno seguinte chame uma vez; o aceite vai de novo).';
 /* (uma função: PASSOS_ABERTOS é declarado mais abaixo) */
 const trocasZap = () => [
   [PASSOS_ABERTOS, `O link do pedido (${LINK_ZAP}) já foi mandado: não mande de novo, a não ser que ela peça. Responda só o que ela perguntou, curto.`],

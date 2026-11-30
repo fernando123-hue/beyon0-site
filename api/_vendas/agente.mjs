@@ -251,7 +251,7 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
       } else if (ch.nome === 'preparar_pedido') {
         /* (Z1b) só com a estimativa JÁ gravada e sem estimativa nova neste turno: a marca do pedido usa a gravada (spec, desenho do código 2) */
         const p = dadosDoPreparo(ch.entrada);
-        if (!conversa.estimativa || estimativa) saida = { ok: false, motivo: 'diga o valor antes; o pedido se prepara no turno seguinte' };
+        if (!conversa.estimativa) saida = { ok: false, motivo: 'diga o valor antes; o pedido se prepara no turno seguinte' };
         else if (p.erro) saida = { ok: false, motivo: p.erro };
         else { prepararPedido = p.dados; saida = { ok: true, aceite: 'o sistema manda o resumo e o texto do aceite numa mensagem própria, logo depois da sua fala; diga em meia frase que é só responder ACEITO' }; }
       } else if (ch.nome === 'sugerir_solucao_ia') {
@@ -294,6 +294,8 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   /* se o turno acabou de ligar um botão (formulário ou recado), o convite fica no texto mesmo repetido */
   if (!pedirContato && !diagnostico) resposta = semPerguntaRepetida(resposta, (conversa.mensagens || []).filter(m => m && m.papel === 'agente').map(m => m.conteudo)).texto;
   resposta = semAberturaDeMolde(resposta).texto;
+  /* (Z1b, revisão técnica 3) decide DEPOIS do laço: um estimar no mesmo turno (em qualquer ordem) troca o preço, e a marca só vale para a estimativa gravada */
+  if (prepararPedido && estimativa) prepararPedido = null;
   /* as travas do Zero (api/_vendas/zero.mjs), nesta ordem, sobre o que vai para a tela:
      1) o recado: ninguém deixou, enviou ou avisou nada; o botão aparece junto da mensagem;
      2) saúde e regulados: o proibido nunca sai liberado (e o briefing não guarda depoimentos);

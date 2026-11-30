@@ -134,13 +134,14 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     const r = await comPrazo(chamarZero(new Request('https://beyonzero.com.br/api/vendas?acao=pedido-zap', {
       method: 'POST',
       headers: { authorization: 'Bearer ' + s.token, 'content-type': 'application/json', 'x-forwarded-for': ip },
-      /* (a hora em que o Worker processa: depois da entrega, porque a pessoa só responde ao que recebeu) */
-      body: JSON.stringify({ conversa_id: s.conversa_id, numero: m.de, aceito_id: aceitoId, aceito_em: new Date(agora()).toISOString() })
+      /* (revisão de segurança, M1: a hora da PRÓPRIA mensagem do Zap, não a de quando o Worker a processa: um "aceito" mandado antes de a pessoa ver o texto do aceite fica antes da entrega e não vale) */
+      body: JSON.stringify({ conversa_id: s.conversa_id, numero: m.de, aceito_id: aceitoId, aceito_em: new Date(Math.min(m.horario || agora(), agora())).toISOString() })
     })), prazoMs);
     let j = null;
     try { j = await r.json(); } catch { /* sem corpo: segue com o Zero */ }
     if (r.ok && j && typeof j.codigo === 'string') return { feito: true };
     if (r.status === 409 && j && j.zap === 'reenviar') return { reenviar: true };
+    if (r.status === 409 && j && j.zap === 'sem_entrega') return { reenviar: true, semEntrega: true, resumo: j.resumo_pedido };
     if (!(r.status === 409 && j && j.zap === 'sem_pedido')) return { erro: { status: r.status, texto: j && typeof j.erro === 'string' ? j.erro : null } };
     return null;
   }
@@ -182,7 +183,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
       try { a = await aceitar(s, m, ids[ids.length - 1], ip, prazo - agora() - envioMs); }
       catch (e) { a = { erro: { status: 0, texto: null } }; log('aceito falhou', { motivo: motivoDe(e) }); }
       if (a && a.feito) z = { texto: PEDIDO_FEITO, motivo: null, falhou: false, limpar: false };
-      else if (a && a.reenviar) z = { texto: 'O texto do aceite foi atualizado. Vou mandar de novo: é só ler e responder ACEITO.', motivo: null, falhou: false, limpar: false, anexo: 'aceite', resumo: null, reenviar: true };
+      else if (a && a.reenviar) z = { texto: a.semEntrega ? 'Esse texto do aceite não chegou antes do seu "aceito". Vou mandar de novo: é só ler e responder ACEITO.' : 'O texto do aceite foi atualizado. Vou mandar de novo: é só ler e responder ACEITO.', motivo: null, falhou: false, limpar: false, anexo: 'aceite', resumo: a.semEntrega ? a.resumo : null, reenviar: true };
       else if (a && a.erro) z = { texto: a.erro.texto && ZERO_COM_FRASE.has(a.erro.status) ? a.erro.texto : DEU_PROBLEMA, motivo: 'aceito ' + a.erro.status, falhou: !ZERO_COM_FRASE.has(a.erro.status), limpar: false };
     }
     if (!z) {
@@ -195,7 +196,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     /* (Z1b) o anexo do aceite: só se ainda couber um envio; sem tempo, nada de entrega gravada (o Zero manda de novo depois) */
     if (z.anexo === 'aceite') {
       if (prazo - agora() >= envioMs) {
-        try { await mandarAceite(m, s, z.reenviar ? null : z.resumo); }
+        try { await mandarAceite(m, s, z.resumo); }
         catch (e) { log('aceite falhou', { motivo: motivoDe(e) }); }
       } else log('aceite sem tempo');
     }

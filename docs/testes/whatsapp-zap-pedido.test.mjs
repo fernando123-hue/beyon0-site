@@ -100,12 +100,14 @@ test('pedido-zap: pela rota pública a ação não existe (404), nem com canal "
   assert.equal((await um('select count(*)::int n from app.pedidos where conversa_id = $1', [p.conversa])).n, 0);
 });
 
-test('pedido-zap: sem a entrega do aceite, com a entrega velha (mais de 24 h) ou com o caso mudado depois do preparo: 409 sem_pedido', async () => {
+test('pedido-zap: sem a entrega do aceite ou com a entrega velha (mais de 24 h): 409 sem_entrega (o texto vai de novo, com o resumo); com o caso mudado depois do preparo: sem_pedido', async () => {
   const sem = await preparado({ entregar: false });
-  assert.equal((await aceitar(sem)).corpo.zap, 'sem_pedido');
+  const rs = await aceitar(sem);
+  assert.equal(rs.corpo.zap, 'sem_entrega');
+  assert.ok(rs.corpo.resumo_pedido && typeof rs.corpo.resumo_pedido.negocio === 'string' && typeof rs.corpo.resumo_pedido.vende === 'string', 'o resumo volta para o reenvio');
   const velho = await preparado({ preparadoHaMs: 30 * 3600e3 });   /* (preparado antes da entrega: só o prazo barra) */
   await local.db.query("update privado.whatsapp_aceites set enviado_em = now() - interval '25 hours' where conversa_id = $1", [velho.conversa]);
-  assert.equal((await aceitar(velho)).corpo.zap, 'sem_pedido');
+  assert.equal((await aceitar(velho)).corpo.zap, 'sem_entrega');
   const mudou = await preparado();
   await local.db.query("update app.conversas set briefing = jsonb_set(briefing, '{pedido_zap,marca}', '\"outra\"') where id = $1", [mudou.conversa]);
   assert.equal((await aceitar(mudou)).corpo.zap, 'sem_pedido');
@@ -119,7 +121,8 @@ test('pedido-zap: entregue numa versão que não é a vigente do Zap: reenviar (
   assert.equal(r.corpo.zap, 'reenviar');
   const q = await preparado();
   const outro = await aceitar(q, { numero: '5541988887777' });
-  assert.equal(outro.corpo.zap, 'sem_pedido');
+  assert.equal(outro.corpo.zap, 'sem_entrega', 'a entrega de outro número não é lida (o texto vai de novo)');
+  assert.equal((await um('select count(*)::int n from app.pedidos where conversa_id = $1', [q.conversa])).n, 0);
 });
 
 test('a entrega só vale para a conversa do número que nasceu no WhatsApp', async () => {
@@ -144,9 +147,10 @@ test('depois do pedido feito pelo Zap a conversa continua: a mensagem seguinte �
   assert.equal(falso.status, 409);
 });
 
-test('revisões: o "aceito" de antes da entrega ou do futuro não faz pedido; a prova guarda a hora da mensagem', async () => {
+test('revisões: o "aceito" de antes da entrega manda o texto de novo e o do futuro não faz pedido; a prova guarda a hora da mensagem', async () => {
   const antes = await preparado();
-  assert.equal((await aceitar(antes, { aceito_em: new Date(Date.now() - 3600e3).toISOString() })).corpo.zap, 'sem_pedido');
+  assert.equal((await aceitar(antes, { aceito_em: new Date(Date.now() - 3600e3).toISOString() })).corpo.zap, 'sem_entrega');
+  assert.equal((await um('select count(*)::int n from app.pedidos where conversa_id = $1', [antes.conversa])).n, 0);
   const futuro = await preparado();
   assert.equal((await aceitar(futuro, { aceito_em: new Date(Date.now() + 3600e3).toISOString() })).corpo.zap, 'sem_pedido');
   assert.equal((await aceitar(futuro, { aceito_em: 'ontem' })).status, 400);
