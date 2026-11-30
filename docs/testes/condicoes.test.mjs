@@ -62,7 +62,7 @@ test('condições: o vendedor é pendência do dono, escondida como no orçament
   assert.match(html, /<p[^>]*id="vendedor"[^>]*\shidden[^>]*>Vendedor: \[nome completo do responsável\]/, 'linha do vendedor escondida e marcada como pendência');
   assert.match(html, /<!--[^]*?PENDÊNCIA DO DONO[^]*?-->\s*<p[^>]*id="vendedor"/, 'comentário de pendência junto da linha escondida');
   const contato = (semOculto.match(/<h2>Contato<\/h2>([^]*?)<p class="priv__voltar"/) || [])[1] || '';
-  assert.ok(contato.includes('mailto:contato.beyon.zero@gmail.com'), 'o contato por e-mail está na seção Contato');
+  assert.ok(contato.includes('mailto:contato@beyonzero.com.br'), 'o contato por e-mail está na seção Contato');
   assert.ok(!/Beyon Zero/.test(limpo(contato)), 'a seção Contato não pode pôr "Beyon Zero" no lugar do nome do vendedor');
   assert.ok(!/Vendedor:/.test(texto), 'a linha do vendedor não pode aparecer enquanto o dono não preencher');
 });
@@ -108,7 +108,7 @@ test('condições: desistência diz os 7 dias (CDC art. 49), a devolução intei
   /* (dono, 21/11, revê a de 14/10) o atraso não devolve a entrada por regra, só se o cliente quiser cancelar, e a página não promete
      nem anuncia isso: nenhuma frase liga atraso a devolução */
   assert.doesNotMatch(texto, /atras\w*|não entregarmos no prazo|mesmo depois dos 7 dias/i, 'a página fala de atraso ou de devolução depois dos 7 dias');
-  assert.match(html, /Para desistir, escreva para <a href="mailto:contato.beyon.zero@gmail.com">/);
+  assert.match(html, /Para desistir, escreva para <a href="mailto:contato@beyonzero.com.br">/);
   /* (a devolução imediata é só a dos 7 dias: depois deles a entrada não volta, e o texto não pode prometer o contrário) */
   assert.match(texto, /Dentro dos 7 dias, a devolução é imediata, pelo mesmo meio do pagamento \(o Pix\), com o valor corrigido/);
 });

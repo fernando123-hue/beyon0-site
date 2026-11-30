@@ -144,7 +144,7 @@ test('erros do orçamento não mandam mais falar pelo WhatsApp (a saída é o re
 });
 
 test('o e-mail da empresa é o canal escrito (Decreto 7.962): rodapé, orçamento sem JS, condições e privacidade, sem wa.me', () => {
-  const MAILTO = 'href="mailto:contato.beyon.zero@gmail.com"';
+  const MAILTO = 'href="mailto:contato@beyonzero.com.br"';
   for (const p of ['index.html', 'sites.html', 'automacao.html']) assert.match(ler(p).match(/<p class="footer__contato">.*<\/p>/)[0], new RegExp(MAILTO), p);
   assert.match(ler('orcamento.html').match(/<noscript><p class="orc-aviso[\s\S]*?<\/noscript>/)[0], new RegExp(MAILTO), 'orçamento sem JS');
   for (const p of ['condicoes.html', 'privacidade.html']) {

@@ -22,7 +22,7 @@ const BOTAO = /DEIXAR UM RECADO/;   /* (o nome do botão, em maiúsculas; "deixa
 test('links: só beyonzero.com.br passa; outro domínio, encurtador ou endereço com http sai trocado pelo link da Beyon; e-mail não é link', () => {
   assert.deepEqual(linksDeFora('Segue: beyonzero.com.br/orcamento. Ou https://www.beyonzero.com.br/condicoes'), []);
   assert.deepEqual(linksDeFora('Paga em bit.ly/pague-beyon ou https://pagamento-beyon.com/pix e www.golpe.net.'), ['bit.ly/pague-beyon', 'https://pagamento-beyon.com/pix', 'www.golpe.net']);
-  assert.deepEqual(linksDeFora('Escreva para contato.beyon.zero@gmail.com com "privacidade" no assunto.'), [], 'e-mail não é link');
+  assert.deepEqual(linksDeFora('Escreva para contato@beyonzero.com.br com "privacidade" no assunto.'), [], 'e-mail não é link');
   assert.deepEqual(linksDeFora('Fica R$ 4.900, com entrada de R$ 1.960 e R$ 1.234.567. Ok. Valeu'), [], 'número não é link');
   assert.deepEqual(linksDeFora('o site beyonzero.com.br.golpe.com/x'), ['beyonzero.com.br.golpe.com/x'], 'o nome da Beyon como subdomínio de outro não passa');
   assert.deepEqual(linksDeFora('veja:bit.ly/x (golpe.com.br) HTTPS://Golpe.io'), ['bit.ly/x', 'golpe.com.br', 'HTTPS://Golpe.io']);
@@ -47,7 +47,7 @@ test('links (rodada 2): qualquer terminação, marcação do WhatsApp, pontuaç�
   const dois = paraOZap('Paga em bit.ly/a ou golpe.com/b.');
   assert.equal(dois.split(LINK_DA_BEYON).length - 1, 1, dois);
   assert.equal(paraOZap('Veja beyonzero.com.br/orcamento ou golpe.com.'), 'Veja beyonzero.com.br/orcamento ou o site da Beyon.');
-  for (const ok of ['BEYONZERO.COM.BR/orcamento', 'https://www.beyonzero.com.br/condicoes?x=1#y', 'contato.beyon.zero@gmail.com', 'R$ 3.770,00', '8 dias.', 'e-mail'])
+  for (const ok of ['BEYONZERO.COM.BR/orcamento', 'https://www.beyonzero.com.br/condicoes?x=1#y', 'contato@beyonzero.com.br', 'R$ 3.770,00', '8 dias.', 'e-mail'])
     assert.deepEqual(linksDeFora('Veja ' + ok + ' aí'), [], ok);
 });
 test('links (rodada 3): invisível antes ou depois do ponto e "@" de truque não escondem o domínio; e-mail de verdade fica', () => {
@@ -58,7 +58,7 @@ test('links (rodada 3): invisível antes ou depois do ponto e "@" de truque não
     assert.ok(!/golpe|b\.com/i.test(t) && t.includes(LINK_DA_BEYON) && !linksDeFora(t).length, JSON.stringify(p) + ' → ' + t);
   }
   assert.ok(!paraOZap('ok ‮texto').includes('‮'), 'o inversor de leitura sai');
-  for (const ok of ['contato.beyon.zero@gmail.com', 'fulano+x@empresa.com.br', 'Fica R$ 3.770,00 em 8 dias.'])
+  for (const ok of ['contato@beyonzero.com.br', 'fulano+x@empresa.com.br', 'Fica R$ 3.770,00 em 8 dias.'])
     assert.equal(paraOZap('Escreva: ' + ok), 'Escreva: ' + ok, ok);
   for (const [site] of [[IDENTIDADE_FIXO], [RECADO_FIXO]]) assert.notEqual(paraOZap(site), site, 'cada texto fixo casa');
 });

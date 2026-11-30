@@ -562,7 +562,7 @@ test('prompt: abre como o Zero, diz que é IA, e traz os marcadores e as regras 
   const s = montarSistema(REGRAS, { direcoes: 'manual', metodos: ['pix'] });
   assert.ok(s.startsWith('VOCÊ É O ZERO'), 'abre com o nome');
   assert.ok(s.startsWith(IDENTIDADE));
-  for (const trecho of ['Você é uma IA e diz isso quando perguntarem', '[[total]]', '[[sinal]]', '[[restante]]', 'DEIXAR UM RECADO', 'encaminhar_diagnostico', 'contato.beyon.zero@gmail.com', 'CRO, CRM, CRP, CRN, CREFITO, OAB', 'Nunca diga "nossa equipe"', 'COMO VOCÊ SOA', 'EXEMPLOS DO QUE NÃO FAZER'])
+  for (const trecho of ['Você é uma IA e diz isso quando perguntarem', '[[total]]', '[[sinal]]', '[[restante]]', 'DEIXAR UM RECADO', 'encaminhar_diagnostico', 'contato@beyonzero.com.br', 'CRO, CRM, CRP, CRN, CREFITO, OAB', 'Nunca diga "nossa equipe"', 'COMO VOCÊ SOA', 'EXEMPLOS DO QUE NÃO FAZER'])
     assert.ok(s.includes(trecho), 'falta no prompt: ' + trecho);
   assert.ok(!s.includes('{{TABELA_ATIVA}}'), 'o bloco da tabela é montado por código');
   assert.ok(!s.includes('—'), 'sem travessão (o modelo imita)');
