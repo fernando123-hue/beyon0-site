@@ -226,7 +226,7 @@ test('revisão 2: o teto do dia do Zero inteiro (banco, todos os isolados) tamb�
   const quebrado = montar({ custoDoDia: async () => { throw new Error('banco fora'); } });
   assert.equal((await quebrado.reagir(TEXTO)).motivo, 'teto');
   assert.equal(quebrado.chamadas.length, 0);
-  assert.equal((await montar({ custoDoDia: async () => 3 }).reagir(TEXTO)).motivo, 'ok');
+  assert.equal((await montar({ custoDoDia: async () => 0.5 }).reagir(TEXTO)).motivo, 'ok');   /* (30/11: a fatia do dia é US$ 1) */
 });
 
 test('revisão 3 e 4: número só vale inteiro (20 não está em 2015); nome com hífen se confere por partes', () => {
@@ -261,6 +261,9 @@ test('segurança A1: a reação só gasta enquanto o dia do Zero inteiro está a
   const { TETOS } = await import('../../api/_ia/config.mjs');
   const limite = LIMITES_REACAO.fatia_do_dia * TETOS.dia_usd;
   assert.ok(LIMITES_REACAO.fatia_do_dia > 0 && LIMITES_REACAO.fatia_do_dia <= 0.6, 'a reação nunca pode comer mais que 60% do dia');
+  /* (30/11) o teto GLOBAL da reação é o do dono (26/11): US$ 1 por dia, não 40% do teto do Zero (~US$ 10) */
+  assert.equal(LIMITES_REACAO.fatia_do_dia, 0.04);
+  assert.ok(Math.abs(limite - 1) < 1e-9, 'a fatia do dia vale US$ 1 com o teto de hoje (' + limite + ')');
   assert.equal((await montar({ custoDoDia: async () => limite }).reagir(TEXTO)).motivo, 'teto');
   assert.equal((await montar({ custoDoDia: async () => limite - 0.01 }).reagir(TEXTO)).motivo, 'ok');
 });

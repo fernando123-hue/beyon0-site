@@ -62,7 +62,7 @@ test('condições: o vendedor é pendência do dono, escondida como no orçament
   assert.match(html, /<p[^>]*id="vendedor"[^>]*\shidden[^>]*>Vendedor: \[nome completo do responsável\]/, 'linha do vendedor escondida e marcada como pendência');
   assert.match(html, /<!--[^]*?PENDÊNCIA DO DONO[^]*?-->\s*<p[^>]*id="vendedor"/, 'comentário de pendência junto da linha escondida');
   const contato = (semOculto.match(/<h2>Contato<\/h2>([^]*?)<p class="priv__voltar"/) || [])[1] || '';
-  assert.ok(contato.includes('mailto:contato.beyon.zero@gmail.com'), 'o contato por e-mail está na seção Contato');
+  assert.ok(contato.includes('mailto:contato@beyonzero.com.br'), 'o contato por e-mail está na seção Contato');
   assert.ok(!/Beyon Zero/.test(limpo(contato)), 'a seção Contato não pode pôr "Beyon Zero" no lugar do nome do vendedor');
   assert.ok(!/Vendedor:/.test(texto), 'a linha do vendedor não pode aparecer enquanto o dono não preencher');
 });
@@ -108,7 +108,7 @@ test('condições: desistência diz os 7 dias (CDC art. 49), a devolução intei
   /* (dono, 21/11, revê a de 14/10) o atraso não devolve a entrada por regra, só se o cliente quiser cancelar, e a página não promete
      nem anuncia isso: nenhuma frase liga atraso a devolução */
   assert.doesNotMatch(texto, /atras\w*|não entregarmos no prazo|mesmo depois dos 7 dias/i, 'a página fala de atraso ou de devolução depois dos 7 dias');
-  assert.match(html, /Para desistir, escreva para <a href="mailto:contato.beyon.zero@gmail.com">/);
+  assert.match(html, /Para desistir, escreva para <a href="mailto:contato@beyonzero.com.br">/);
   /* (a devolução imediata é só a dos 7 dias: depois deles a entrada não volta, e o texto não pode prometer o contrário) */
   assert.match(texto, /Dentro dos 7 dias, a devolução é imediata, pelo mesmo meio do pagamento \(o Pix\), com o valor corrigido/);
 });
@@ -180,6 +180,9 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
   assert.equal(priv.split(retencao).length - 1, 1, 'a guarda do Pix direto, sem número de anos');
   assert.ok(priv.includes('Depoimento e portfólio: o seu consentimento (artigo 7º, inciso I)'), 'a base legal do depoimento e do portfólio');
   assert.ok(!/Quem indica um negócio|chave Pix que você informar|recompensa/.test(priv), 'a indicação paga saiu (dono, 2026-10-14): nada de guardar o Pix de quem indica');
+  /* 30/11: o e-mail do domínio passa por dois operadores, e a página diz quais (sem inventar prazo de guarda) */
+  assert.match(priv, /Cloudflare \([^)]*encaminhamento dos e-mails enviados a contato@beyonzero\.com\.br[^)]*\), Google \(Gmail, onde esses e-mails ficam guardados\)/, 'a Cloudflare e o Google (Gmail) como operadores do e-mail do domínio');
+  assert.match(priv, /Última atualização: 30 de novembro de 2026/, 'a política de privacidade mostra a data desta mudança');
   assert.match(priv, /Registro\.br \(o registro do domínio[^)]*CPF ou CNPJ[^)]*do titular\)/, 'o Registro.br em "Com quem os dados são tratados"');
   assert.match(ler('privacidade.html'), /<a href="https:\/\/www\.anthropic\.com\/legal\/privacy"[^>]*>anthropic\.com\/legal\/privacy<\/a>/);
 });
@@ -247,4 +250,23 @@ test('26/11 (dono): /condicoes diz, logo depois do encerramento por restante nã
   assert.match(priv, /Se o projeto for encerrado porque o restante não foi pago, a cópia de trabalho da Beyon Zero \(o material e o site pronto, fora do Supabase\) fica guardada por 6&nbsp;meses, contados do dia do encerramento, para você poder voltar pagando só o restante; no dia seguinte ao fim desse prazo, ela é apagada\./);
   /* revisão de 27/11: a regra geral de "Por quanto tempo" (90 dias) ressalva o encerramento pelo restante, sem contradizer o item do material */
   assert.match(priv, /ficam durante o projeto e por mais 90 dias, salvo pedido por escrito; se o projeto for encerrado porque o restante não foi pago, a cópia de trabalho fica 6&nbsp;meses, para você poder voltar\./);
+});
+
+/* 30/11 (revisões do PR do e-mail no domínio): a política diz quanto tempo os e-mails ficam na caixa, sem inventar prazo (LGPD, art. 9º) */
+test('privacidade: "Por quanto tempo" diz que os e-mails ao contato do domínio ficam na caixa só enquanto necessários ou até o pedido de apagar', () => {
+  assert.match(ler('privacidade.html'), /Os e-mails que você manda para contato@beyonzero\.com\.br ficam na caixa da Beyon Zero \(Gmail\) só enquanto forem necessários para responder, ou até você pedir para apagar\./);
+});
+
+/* o contato público é o do domínio: JSON-LD da home com email e contactPoint, e o Gmail de destino fora de toda página pública e do que o Zero fala */
+test('contato público: o JSON-LD da home tem o e-mail do domínio e o Gmail de destino não aparece em página pública nem no prompt do Zero', () => {
+  const blocos = [...ler('index.html').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+  const negocio = blocos.find(b => b.email);
+  assert.ok(negocio, 'um bloco do JSON-LD tem email');
+  assert.equal(negocio.email, 'contato@beyonzero.com.br');
+  assert.equal(negocio.contactPoint.email, 'contato@beyonzero.com.br');
+  assert.ok(!('telephone' in negocio.contactPoint), 'sem telefone no JSON-LD');
+  const paginas = readdirSync(RAIZ).filter(n => n.endsWith('.html'));
+  for (const f of [...paginas, 'api/_vendas/consultor.mjs', 'docs/zero/prompt-efetivo.txt', 'sitemap.xml']) {
+    assert.ok(!/contato\.beyon\.zero|@gmail\./i.test(ler(f)), f + ' mostra o Gmail de destino');
+  }
 });
