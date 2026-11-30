@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { montarSistema, proximoPasso, ferramentas, PREFIXO_PLANTA, PREFIXO_LEITURA, pedeLeitura } from '../../api/_vendas/consultor.mjs';
+import { montarSistema, proximoPasso, ferramentas, PREFIXO_PLANTA, PREFIXO_LEITURA, pedeLeitura, TETO_PROMPT } from '../../api/_vendas/consultor.mjs';
 import { executarTurno, estadoParaModelo } from '../../api/_vendas/agente.mjs';
 import { criarSimulada } from '../../api/_ia/simulado.mjs';
 import { planoPadrao } from '../../api/_vendas/planta-padrao.mjs';
@@ -66,7 +66,7 @@ test('ferramentas: ler_caso só entra com leitura:true E preço aberto, no FIM d
 test('o prompt de sistema é o mesmo: a leitura mora na ferramenta e no ESTADO, não nas instruções', () => {
   const s = montarSistema(REGRAS, { direcoes: 'manual', metodos: ['pix'] });
   assert.ok(!/ler_caso|radar|Como lemos/.test(s));
-  assert.ok(s.length < 28700, 'segue abaixo das 28.700 que o teste do Zero prende (' + s.length + ')');
+  assert.ok(s.length < TETO_PROMPT, 'segue abaixo do TETO_PROMPT que o teste do Zero prende (' + s.length + ')');
 });
 
 /* ---------- o proximoPasso: o prefixo ---------- */

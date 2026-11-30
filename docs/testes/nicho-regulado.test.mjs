@@ -46,8 +46,8 @@ test('o Zero ouve as regras do conselho e NÃO pede o número do registro na con
 });
 
 /* (29/11) estética pode ser esteticista (sem conselho) ou profissional de saúde: o Zero não afirma que ELA tem conselho; e o aviso do código
-   manda o mesmo lugar que o turno do valor (dentro da frase do formato), não "junto do valor" numa frase solta */
-test('o aviso do conselho: estética fala do conselho de quem faz os procedimentos; o lugar do aviso é a frase do formato, uma vez', async () => {
+   manda o mesmo lugar que o turno do valor, não "junto do valor" numa frase solta. (30/11, opção a do dono) o lugar agora é a fala SEGUINTE à do valor */
+test('o aviso do conselho: estética fala do conselho de quem faz os procedimentos; o lugar do aviso é a fala seguinte à do valor, uma vez', async () => {
   const { respostaRegulado } = await import('../../api/_vendas/zero.mjs');
   const est = nichoRegulado('tenho uma clínica de estética');
   assert.equal(avisoRegulado(est).conselho, 'o conselho de quem faz os procedimentos');
@@ -58,11 +58,11 @@ test('o aviso do conselho: estética fala do conselho de quem faz os procediment
   assert.equal(avisoRegulado(nichoRegulado('sou advogado')).conselho, 'OAB');
   for (const texto of ['sou dentista', 'sou advogado', 'tenho uma clínica de estética']) {
     const o = avisoRegulado(nichoRegulado(texto)).orientacao;
-    assert.match(o, /dentro da frase do formato/, texto);
+    assert.match(o, /PRÓXIMA fala depois do valor/, texto);
     assert.doesNotMatch(o, /junto do valor/, texto);
     assert.match(o, /nada de "como pede a OAB"/, texto);
     /* (IA real 29/11: na estética o aviso veio no turno antes do valor, com a lista do que cabe, 312 caracteres, e voltaria no valor) */
-    assert.match(o, /antes do turno do valor, não fale do conselho/i, texto);
+    assert.match(o, /antes do turno do valor e nele, não fale do conselho/i, texto);
   }
   assert.doesNotMatch(avisoRegulado(nichoRegulado('sou dentista')).orientacao, /não afirme que ela tem conselho/, 'só a estética');
 });

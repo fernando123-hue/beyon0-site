@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { executarTurno, estadoParaModelo, referenciaDoCompleto } from '../../api/_vendas/agente.mjs';
-import { montarSistema, ferramentas, IDENTIDADE } from '../../api/_vendas/consultor.mjs';
+import { montarSistema, ferramentas, IDENTIDADE, TETO_PROMPT } from '../../api/_vendas/consultor.mjs';
 import { PAPEIS, TETOS, custoUsd, RESERVA_USD } from '../../api/_ia/config.mjs';
 import { MAX_VERSOES } from '../../api/_vendas/planta.mjs';
 import {
@@ -806,7 +806,7 @@ test('prompt do Zero: as palavras-bordão que o modelo copiava (rodada 4) não e
   assert.match(s, /Quando ela conta uma dor concreta/, 'responder primeiro à dor');
   assert.match(s, /Curiosidade sobre o funcionamento interno/, 'recado não é para curiosidade sobre o funcionamento interno');
   assert.match(s, /o valor é o mesmo com o dono/, 'com o dono o valor é o mesmo');
-  assert.ok(s.length <= 28700, 'o prompt segue dentro do limite: ' + s.length);
+  assert.ok(s.length <= TETO_PROMPT, 'o prompt segue dentro do limite: ' + s.length);
 });
 
 /* ---------- peças da conversa, fatia 1: o painel derivado do briefing (api/_vendas/painel.mjs) ---------- */
@@ -968,7 +968,7 @@ test('passo seguinte e prompt: o valor já dito não se repete nem se reestima s
   const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
   const s = montarSistema(REGRAS, { direcoes: 'manual', metodos: ['pix'] });
   assert.match(s, /nem finja conversa anterior/, 'o prompt proíbe fingir conversa anterior');
-  assert.ok(s.length <= 28700, 'o prompt segue dentro do limite: ' + s.length);
+  assert.ok(s.length <= TETO_PROMPT, 'o prompt segue dentro do limite: ' + s.length);
 });
 
 /* ---------- a pergunta que voltava com as mesmas palavras (teste com o modelo real, 03/11) ---------- */
@@ -1053,7 +1053,7 @@ test('prompt do Zero: quem faz o trabalho é a Beyon ("a gente", nunca "eu monto
     assert.match(s, /\n3\. Modelos: /, direcoes + ': o passo 3 do processo se chama "Modelos"');
     assert.ok(!/direç(?:ão|ões)(?! visual)/i.test(s), direcoes + ': "direções" (os modelos) é jargão que o modelo repetia e não aparece no prompt; "direção visual" da tabela de preços é outra coisa e fica');
     assert.ok(!/falando como "a gente" ou "eu"/.test(s), direcoes + ': a recusa em saúde fala como "a gente", sem "ou eu"');
-    assert.ok(s.length <= 28700, direcoes + ': o prompt segue dentro do limite: ' + s.length);
+    assert.ok(s.length <= TETO_PROMPT, direcoes + ': o prompt segue dentro do limite: ' + s.length);
   }
 });
 

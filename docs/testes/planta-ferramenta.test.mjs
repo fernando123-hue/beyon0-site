@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { montarSistema, proximoPasso, ferramentas, PREFIXO_PLANTA } from '../../api/_vendas/consultor.mjs';
+import { montarSistema, proximoPasso, ferramentas, PREFIXO_PLANTA, TETO_PROMPT } from '../../api/_vendas/consultor.mjs';
 import { executarTurno, estadoParaModelo } from '../../api/_vendas/agente.mjs';
 import { planoPadrao } from '../../api/_vendas/planta-padrao.mjs';
 import { ferramentaPlanta } from '../../api/_vendas/planta.mjs';
@@ -301,7 +301,7 @@ test('o prompt de sistema é o mesmo com a flag ligada e desligada (nada entra n
   await turno(off, {}, false);
   assert.equal(on.recebidos[0].sistema, off.recebidos[0].sistema);
   assert.equal(on.recebidos[0].sistema, montarSistema(REGRAS, { direcoes: 'manual', metodos: undefined }));
-  assert.ok(on.recebidos[0].sistema.length < 28700);
+  assert.ok(on.recebidos[0].sistema.length < TETO_PROMPT);
   assert.equal(on.recebidos[0].contexto.replace(PREFIXO_PLANTA, ''), off.recebidos[0].contexto);
 });
 
