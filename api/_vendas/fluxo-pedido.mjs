@@ -135,8 +135,10 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
       /* (revisões) a entrega é depois do preparo e o "aceito" é depois da entrega (a hora da mensagem do Zap), com folga de relógio entre o
          Worker, o banco e o WhatsApp; um "aceito" do futuro não vale */
       const entregue = Date.parse(a && a.enviado_em), aceito = Date.parse(aceitoEm);
-      if (!a || !(a.idade_s >= 0 && a.idade_s <= IDADE_ACEITE_S) || !(entregue >= Date.parse(pz.em) - FOLGA_RELOGIO_MS)
-        || !(aceito >= entregue - FOLGA_RELOGIO_MS) || !(aceito <= Date.now() + 60e3)) throw semPedidoZap();
+      /* (revisões, Z1b) a entrega não saiu, venceu ou é anterior ao preparo, ou o "aceito" veio ANTES de a pessoa receber o texto: a pessoa não pode ficar sem saída, então o texto vai de novo (com o resumo) */
+      const semEntrega = () => new Recusa(409, SEM_PEDIDO_ZAP, { zap: 'sem_entrega', resumo_pedido: { negocio: String(pz.negocio || ''), vende: String(pz.vende || '') } });
+      if (!a || !(a.idade_s >= 0 && a.idade_s <= IDADE_ACEITE_S) || !(entregue >= Date.parse(pz.em) - FOLGA_RELOGIO_MS) || !(aceito >= entregue - FOLGA_RELOGIO_MS)) throw semEntrega();
+      if (!(aceito <= Date.now() + 60e3)) throw semPedidoZap();
       /* o texto mudou entre a entrega e o "aceito" (deploy no meio): manda o vigente de novo, nunca grava o hash errado */
       if (a.versao !== versaoVigente('zap') || a.hash !== await hashDoAceite(a.versao)) throw new Recusa(409, REENVIAR_ACEITE, { zap: 'reenviar' });
       const r = await registrar(request, vid, {

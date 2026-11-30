@@ -96,7 +96,11 @@ test('mensagem de texto assinada: 200 rápido e o processar recebe só o que imp
   const c = await chamar(pedido());
   assert.equal(c.resp.status, 200);
   assert.deepEqual(c.corpo, { ok: true });
-  assert.deepEqual(c.vistas, [{ id: 'wamid.HBgLMTYzMTU1NTExODEVAgASGBQzQTk', de: NUMERO, texto: TEXTO, tipo: 'text', numeroId: '123456789012345', conversaId: 'conv_123', nova: true }]);
+  /* (Z1b) o horário da própria mensagem (message.timestamp, no corpo assinado) vai junto: é dele que o responder tira a hora do "aceito" */
+  assert.equal(c.vistas.length, 1);
+  const { horario, ...resto } = c.vistas[0];
+  assert.ok(Number.isInteger(horario) && Math.abs(horario - Date.now()) < 60e3, 'horario em ms, o da mensagem');
+  assert.deepEqual(resto, { id: 'wamid.HBgLMTYzMTU1NTExODEVAgASGBQzQTk', de: NUMERO, texto: TEXTO, tipo: 'text', numeroId: '123456789012345', conversaId: 'conv_123', nova: true });
 });
 test('o processar roda DEPOIS da resposta (waitUntil): a resposta não espera por ele', { timeout: 3000 }, async () => {
   let soltar; const preso = new Promise(ok => { soltar = ok; });

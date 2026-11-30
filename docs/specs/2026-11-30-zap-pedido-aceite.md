@@ -96,3 +96,30 @@ O modelo nunca grava o pedido, nunca vê o número e nunca escreve as chaves do 
   - cabem os 2 envios no orçamento;
   - o ESTADO de espera não tem nada de tela.
 - Cada parte com sabotagens das travas, vistas vermelhas, e revisão técnica e de segurança. A segurança olha a LGPD art. 8º (prova do consentimento), a ação interna e o telefone. Na Z1b, a avaliação com IA real.
+
+## Z1b: desenho do código (30/11, antes de começar)
+
+1. `api/_vendas/consultor.mjs`:
+   - ferramenta `preparar_pedido` só no Zap, entrando em `FERRAMENTAS_DE_PRECO`, ou seja, só com o preço aberto;
+   - o `BLOCO_ZAP` e as `trocasZap` trocam o "mande o link do /orcamento" por "pergunte o que falta e chame preparar_pedido";
+   - no Zap, com `pedido_zap` no briefing e ainda sem pedido, o `proximoPasso` diz: "o texto do aceite já foi; espere o ACEITO; tire dúvidas; não chame de novo, a não ser que o caso mude".
+2. `api/_vendas/agente.mjs`, a chamada `preparar_pedido`:
+   - exige a estimativa JÁ gravada (`conversa.estimativa`) e nenhuma estimativa nova no mesmo turno, porque a marca usa o id da estimativa gravada; nesse caso a resposta é "diga o valor antes";
+   - valida `negocio`, `vende` e `nome` (limites de `TEXTOS`, `textoLimpo` e `redigir`);
+   - devolve `preparar_pedido` no resultado do turno.
+3. `api/_vendas/fluxo.mjs`, no turno:
+   - com `r.preparar_pedido`, o canal Zap e o preço aberto, grava `briefing.pedido_zap = { negocio, vende, nome, em, marca }`, com a marca calculada a partir de `est.estimativa` e do briefing final do turno;
+   - a saída ganha `anexo: 'aceite'` e `resumo_pedido: { negocio, vende }`.
+4. `api/_whatsapp/kapso.mjs`: `enviarTexto` devolve o id da mensagem (`messages[0].id`). Sem o id, gera um id próprio (`kapso.sem-id.<uuid>`) e registra no log.
+5. `api/_whatsapp/responder.mjs`:
+   - depois da fala do Zero com `anexo`, se ainda couber o tempo de um envio, manda o resumo (passado por `paraOZap`) seguido do texto `a2` exato, e grava `whatsapp_aceite_entregue` com o id e o hash;
+   - antes do Zero, se o texto juntado for só um "aceito" (lista fechada), chama `pedido-zap` com o id da última mensagem e `aceito_em` = a hora em que o Worker processa, que é depois da entrega, porque a pessoa só responde depois de receber;
+   - com `codigo`: a frase fixa de pedido feito;
+   - com `reenviar`: o aceite de novo;
+   - com `sem_pedido`: o Zero.
+6. Testes:
+   - unidade da ferramenta e do ESTADO;
+   - o responder com um Zero falso que devolve `anexo`, e o "aceito";
+   - o caminho inteiro com o `atender` de verdade, com uma IA que chama `preparar_pedido` (simulador com roteiro, se houver);
+   - sabotagens;
+   - a avaliação com IA real `--canal zap` num roteiro novo.

@@ -27,6 +27,12 @@ const rodarEVer = async (armazem) => { removidos.length = 0; const r = await rod
 const quando = async ({ meses = 0, dias = 0 }, hora = '00:00') => new Date(1000 * Number((await um(
   "select extract(epoch from (date_trunc('day', now() at time zone 'America/Campo_Grande') - make_interval(months => $1::int, days => $2::int) + $3::interval) at time zone 'America/Campo_Grande') as t",
   [meses, dias, hora])).t)).toISOString();
+/* "um dia antes da fronteira" nem sempre existe: quando o mês de chegada é mais curto, 31/05 + 6 meses = 30/11 (o banco cola no fim do mês), então
+   hoje, 30/11, esse parado JÁ completou os 6 meses. Nesses dias a linha de "um dia antes" usa o menor número de dias que fica de fato ANTES da
+   fronteira (dias: -1 vira -2...), em vez de falhar o teste todo; a sabotagem "5 meses em vez de 6" continua sendo pega (o dia ainda está entre os 5 e os 6) */
+const diasAntes = async ({ meses = 0, dias = 0 }) => dias >= 0 ? dias : -Number((await um(
+  "select min(k) as k from generate_series(-$2::int, 6) k where ((date_trunc('day', now() at time zone 'America/Campo_Grande') - make_interval(months => $1::int)) + make_interval(days => k) + make_interval(months => $1::int)) > date_trunc('day', now() at time zone 'America/Campo_Grande')",
+  [meses, dias])).k);
 const dono = async (nome, c, extra = {}) => rpc(nome, { org_slug: 'beyon-zero', codigo: await codigoDe(db, c), ...extra });
 const aviso = (c, momento = 'material_apagar') => dono('vendas_aviso_feito', c, { momento });
 const naFila = async c => (await rpc('vendas_avisos_lista', { org_slug: 'beyon-zero' })).itens.filter(i => i.conversa_id === c.conversa_id).map(i => i.momento);
@@ -169,7 +175,8 @@ test('as fronteiras são por DATA de Campo Grande: 5 meses para o aviso prévio,
   await zerar();
   /* o aviso prévio é devido a partir do dia em que o parado completa 5 meses (23:59 desse dia conta; 00:00 do dia seguinte, ainda não) */
   const cinco = [[{ meses: 5 }, '23:59', true], [{ meses: 5 }, '00:00', true], [{ meses: 5, dias: -1 }, '00:00', false], [{ meses: 5, dias: -1 }, '23:59', false]];
-  for (const [d, h, devido] of cinco) {
+  for (const [d0, h, devido] of cinco) {
+    const d = { ...d0, dias: await diasAntes(d0) };
     const p = await parada({ desde: await quando(d, h) });
     assert.deepEqual(await naFila(p), devido ? ['material_apagar'] : [], 'parado desde ' + JSON.stringify(d) + ' ' + h);
     await db.query('update app.entregas set aviso_material_em = null where conversa_id = $1', [p.conversa_id]);
@@ -177,7 +184,8 @@ test('as fronteiras são por DATA de Campo Grande: 5 meses para o aviso prévio,
   /* o apagamento: 6 meses por data (com o aviso prévio já antigo) */
   const apagarAntigo = await quando({ dias: 60 }, '12:00');
   const seis = [[{ meses: 6 }, '23:59', true], [{ meses: 6 }, '00:00', true], [{ meses: 6, dias: -1 }, '00:00', false], [{ meses: 6, dias: -1 }, '23:59', false]];
-  for (const [d, h, vai] of seis) {
+  for (const [d0, h, vai] of seis) {
+    const d = { ...d0, dias: await diasAntes(d0) };
     const p = await parada({ desde: await quando(d, h), apagar: apagarAntigo });
     assert.equal(await apagavel(p.arq), vai, 'parado desde ' + JSON.stringify(d) + ' ' + h);
     await db.query('update app.entregas set aviso_material_em = null where conversa_id = $1', [p.conversa_id]);
