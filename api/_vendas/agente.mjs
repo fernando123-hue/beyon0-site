@@ -25,7 +25,7 @@ import { redigir, semPrecoNoTexto, semPrecoComMarca } from './seguranca.mjs';
 import { semPromessaDePagamento, motivoDaPergunta, motivoDaTroca, RESPOSTAS_PAGAMENTO } from './promessa.mjs';
 import { ErroIA } from '../_ia/provedor.mjs';
 import {
-  ABERTURA_PADRAO, pedeValor, semPromessaDeRecado, semPerguntaRepetida, semAberturaDeMolde, nichoRegulado, ramoSemProfissao, NICHO_GENERICO, pedeItemProibido, garantirRegulado, briefingSemProibidos, avisoRegulado, comMarcadores, marcadorSemValor, semNotacaoInterna, garantirValor, cortarEmFrase, semPromessaDeDesconto, jaDito, CHAVES_DE_SAUDE } from './zero.mjs';
+  ABERTURA_PADRAO, ETIQUETA, pedeValor, semPromessaDeRecado, semPerguntaRepetida, semAberturaDeMolde, nichoRegulado, ramoSemProfissao, NICHO_GENERICO, pedeItemProibido, garantirRegulado, briefingSemProibidos, avisoRegulado, comMarcadores, marcadorSemValor, semNotacaoInterna, garantirValor, cortarEmFrase, semPromessaDeDesconto, jaDito, CHAVES_DE_SAUDE } from './zero.mjs';
 import { semPromessaDeSuporte, semMensalidadeDoAtendente } from './travas-promessa.mjs';
 import { semPromessaDeResultado, semGarantia } from './travas-resultado.mjs';
 import { semNegarSerIA, IDENTIDADE_FIXO } from './travas-identidade.mjs';
@@ -67,13 +67,14 @@ export function referenciaDoCompleto({ regras, jaDitoNaConversa = [], etapa, ped
   return Number(estimativa?.valor_total) >= completo ? null : completo;
 }
 
-export function estadoParaModelo({ briefing, estimativa, etapa, regras, metodos, regulado = null, pediuItemProibido = false, jaDitoNaConversa = [], planta = false, leitura = false, pedidoStatus, liberado = true, rascunho = null }) {
+export function estadoParaModelo({ briefing, estimativa, etapa, regras, metodos, regulado = null, pediuItemProibido = false, jaDitoNaConversa = [], planta = false, leitura = false, pedidoStatus, liberado = true, rascunho = null, canal }) {
   const { confianca, faltam } = avaliar(briefing);
   /* (no escopo e no sinal o briefing está fechado: o que falta nele só empurraria perguntas) */
   const funil = ETAPAS_SO_DUVIDAS.includes(etapa) ? {} : { confianca, ainda_falta: faltam.slice(0, 4) };
   return 'ESTADO ATUAL (do código da Beyon Zero)\n' + JSON.stringify({
-    etapa, proximo_passo: proximoPasso({ etapa, briefing, estimativa, regras, metodos, planta, leitura, pedidoStatus, liberado }), ...funil,
-    a_pessoa_ja_viu: ABERTURA_PADRAO,   /* (a primeira fala é fixa e a tela a mostra sem chamar o modelo: o Zero não se reapresenta) */
+    etapa, proximo_passo: proximoPasso({ etapa, briefing, estimativa, regras, metodos, planta, leitura, pedidoStatus, liberado, canal }), ...funil,
+    /* (PR 2b) no Zap ela viu a linha do aviso de IA (api/_whatsapp/responder.mjs, AVISO_IA), não a abertura da tela */
+    a_pessoa_ja_viu: canal === CANAL_ZAP ? 'Oi! Aqui quem responde é o ' + ETIQUETA + '.' : ABERTURA_PADRAO,   /* (a primeira fala é fixa e a tela a mostra sem chamar o modelo: o Zero não se reapresenta) */
     /* (mapa vivo, Fase 3, PR 3b) o que a tela mostrou em esboço antes desta resposta: só dica de texto, com o título da tabela (api/_vendas/rascunho.mjs) */
     /* (revisão técnica 1) só onde o desenhar_planta existe: fora do escopo/sinal e com o preço aberto; nas outras etapas, o ESTADO de hoje */
     ...(planta && rascunho && !ETAPAS_SO_DUVIDAS.includes(etapa) && precoAberto(etapa, pedidoStatus) ? { rascunho_na_tela: dicaDoRascunho(rascunho) } : {}),
@@ -169,7 +170,7 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   const liberado = valorLiberado({ briefing, estimativa: conversa.estimativa, mensagens: conversa.mensagens, mensagem });
   /* a planta pode ser desenhada neste turno? No fluxo novo, no turno do valor; no de hoje, só com a estimativa já existindo no começo dele */
   const plantaNoTurno = fluxoConversa(briefing) ? liberado : !!conversa.estimativa;
-  const contexto = estadoParaModelo({ briefing, estimativa: conversa.estimativa, etapa: conversa.etapa, regras, metodos, regulado: nicho, pediuItemProibido: pediuAgora, jaDitoNaConversa: ditoAntes, planta, leitura, pedidoStatus: conversa.pedido_status, liberado, rascunho });
+  const contexto = estadoParaModelo({ briefing, estimativa: conversa.estimativa, etapa: conversa.etapa, regras, metodos, regulado: nicho, pediuItemProibido: pediuAgora, jaDitoNaConversa: ditoAntes, planta, leitura, pedidoStatus: conversa.pedido_status, liberado, rascunho, canal });
   /* a planta viva: o ESTADO pediu o desenho neste turno? (a mesma condição do prefixo; conta o pedido que ficou sem resposta) */
   const prefixoUsado = pedePlanta({ planta, estimativa: conversa.estimativa, briefing, etapa: conversa.etapa, pedidoStatus: conversa.pedido_status, liberado });
   let desenho = turnoDaPlantaInicial(), terminouNatural = false, lendo = turnoDaLeituraInicial(), rebaixos = [];
@@ -207,7 +208,7 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
       } else if (ch.nome === 'atualizar_briefing') {
         briefing = mesclar(briefing, limparAtualizacao(ch.entrada));
         /* (a planta no meio do turno só se a estimativa já existia no começo dele: no turno do estimar o prefixo não aparece) */
-        saida = { ok: true, ...avaliar(briefing), proximo_passo: proximoPasso({ regras, etapa: conversa.etapa, briefing, estimativa: estimativa || conversa.estimativa, metodos, planta: planta && plantaNoTurno, leitura: leitura && !lendo.gravou, pedidoStatus: conversa.pedido_status, liberado }) };   /* (o do ESTADO é do começo do turno) */
+        saida = { ok: true, ...avaliar(briefing), proximo_passo: proximoPasso({ regras, etapa: conversa.etapa, briefing, estimativa: estimativa || conversa.estimativa, metodos, planta: planta && plantaNoTurno, leitura: leitura && !lendo.gravou, pedidoStatus: conversa.pedido_status, liberado, canal }) };   /* (o do ESTADO é do começo do turno) */
       } else if (ch.nome === NOME_PLANTA) {
         /* só chega aqui com a flag e o preço aberto (permitidas). O validador é do servidor; o modelo não grava a planta de outro jeito */
         const d = resolverDesenho({ entrada: ch.entrada, briefing, turno: desenho, ctx: { estimativaNoInicio: plantaNoTurno, nMensagens: posicaoDaFala({ turnos: conversa.turnos, mensagens: (conversa.mensagens || []).length }),

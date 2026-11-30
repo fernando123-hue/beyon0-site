@@ -20,6 +20,7 @@ import { createHmac } from 'node:crypto';
 import { ORG } from '../_vendas/org.mjs';
 import { ErroKapso } from './kapso.mjs';
 import { ETIQUETA } from '../_vendas/zero.mjs';
+import { paraOZap, linksDeFora } from './saida.mjs';
 
 export const TETO_CANAL_PADRAO = 100;   /* respostas em 24 h: ~US$ 0,05 por turno → custo limitado, sem comer os US$ 25/dia do site */
 export const TETO_NUMERO = 30;
@@ -66,7 +67,11 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     for (let i = 0; i < ids.length; i += 20) { const r = await marcar(ids.slice(i, i + 20), 'falhou', motivo, { so_pendente: true }); n += (r && r.marcadas) || 0; }
     return n;
   };
-  const enviar = (m, texto) => kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto });
+  /* (PR 2b) tudo o que sai pelo número passa pela saída do Zap: sem link de fora, sem texto de tela */
+  const enviar = (m, texto) => {
+    if (linksDeFora(texto).length) log('link de fora trocado');
+    return kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto: paraOZap(texto) });
+  };
   const avisarProblema = m => seguro('envio', enviar(m, DEU_PROBLEMA));
 
   async function pegarVez(numero, prazo) {
@@ -228,7 +233,10 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
       try { resultado = await rodadas(m, ids, vez, prazo); }
       finally {
         const { s, limpar } = resultado;
-        const sessao = limpar ? { limpar: true } : s.visitante_id && s.refresh ? { visitante_id: s.visitante_id, refresh: s.refresh, ...(s.conversa_id ? { conversa_id: s.conversa_id } : {}) } : {};
+        /* (PR 2b) a conversa aberta agora só fica gravada para o número depois que a 1ª resposta, com o AVISO_IA, foi entregue: senão a
+           próxima mensagem abre outra e o aviso sai (revisões, rodada 1) */
+        const conversa = s.conversa_id && !(s.conversaNova && !s.avisou) ? { conversa_id: s.conversa_id } : {};
+        const sessao = limpar ? { limpar: true } : s.visitante_id && s.refresh ? { visitante_id: s.visitante_id, refresh: s.refresh, ...conversa } : {};
         await seguro('devolver a vez', banco('whatsapp_devolver_vez', { numero: m.de, posse: vez.posse, ...sessao }));
       }
       if ((resultado.tentou && !resultado.respondeu) || resultado.sobrou) await avisarProblema(m);   /* a pessoa nunca fica sem resposta (revisão técnica, M3) */

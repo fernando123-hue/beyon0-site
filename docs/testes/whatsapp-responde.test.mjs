@@ -244,7 +244,7 @@ test('o Zero recusa com frase de limite/etapa (409, 429, 503): a frase vai ao Za
     const { ctx, responder } = cenario({ zero: async () => new Response(JSON.stringify({ erro: 'Esta conversa ficou longa. Deixe um recado.' }), { status }) });
     const m = mensagem(n);
     await responder(m);
-    assert.deepEqual(textos(ctx), ['Esta conversa ficou longa. Deixe um recado.'], String(status));
+    assert.deepEqual(textos(ctx), ['Esta conversa ficou longa. Deixe um recado. O recado fica no site, em beyonzero.com.br/orcamento.'], String(status) + ' (PR 2b: no Zap não há o botão; a saída diz onde fica o recado)');
     const e = await estadoDe(m.id);
     assert.deepEqual([e.estado, e.motivo], ['respondida', 'zero ' + status]);
     assert.equal((await contato(n)).conversa_id === null, status === 409, 'só o 409 limpa: ' + status);

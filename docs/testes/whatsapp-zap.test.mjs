@@ -50,7 +50,7 @@ test('com a estimativa já feita e a flag ligada, o ESTADO do site pede a planta
   await executarTurno({ ia: site.ia, regras: REGRAS, conversa, mensagem: 'E o que entra no site?', direcoes: 'api', planta: true });
   await executarTurno({ ia: zap.ia, regras: REGRAS, conversa, mensagem: 'E o que entra no site?', direcoes: 'api', planta: true, canal: 'zap' });
   assert.ok(site.vistos.some(v => /desenhar_planta|ler_caso/.test(v.contexto)), 'o caso de teste aciona a planta no site');
-  for (const v of zap.vistos) assert.ok(!/desenhar_planta|ler_caso|logo abaixo/.test(v.contexto), v.contexto.slice(0, 200));
+  for (const v of zap.vistos) assert.ok(!/desenhar_planta|ler_caso|logo abaixo|pedir_contato|encaminhar_diagnostico|da tela/.test(v.contexto), v.contexto.slice(0, 200));
 });
 test('o turno do Zap: o modelo recebe o bloco e não recebe a planta, mesmo com a flag ligada', async () => {
   const { ia, vistos } = espia();

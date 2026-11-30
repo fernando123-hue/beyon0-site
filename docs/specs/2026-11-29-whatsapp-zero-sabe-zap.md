@@ -36,3 +36,21 @@ ferramentas do Zap sem planta, leitura, `pedir_contato` e `encaminhar_diagnostic
 entra no modo Zap, nem com cabeçalho/corpo/URL dizendo "zap"; a chamada do WhatsApp passa o canal; o turno do Zap não chama
 a planta mesmo com `BZ_PLANTA` ligada; a 1ª resposta de conversa nova leva o aviso fixo e as seguintes não. Avaliação com IA
 real (roteiros de Zap): nenhuma fala cita tela, botão, cartão, mapa ou "abaixo"; valor certo; "é robô?" responde a verdade.
+
+## Rodada 1 das revisões (técnica e segurança, 29/11): o que mudou
+
+As duas APROVARAM COM RESSALVAS (relatos no cofre, `00 Entrada/whatsapp-pr1-2026-11-29/pr2b-rev-1.md`). Tratado:
+
+- **O ESTADO do Zap sem tela** (técnica, 1, alta): `proximoPasso({ canal })` e `estadoParaModelo({ canal })`. No Zap o texto do
+  funil passa por `passoDoZap` (consultor.mjs): "chame pedir_contato" vira "mande o link do /orcamento", o "cartão da tela" sai,
+  "encaminhar_diagnostico" vira o recado do site. Um teste percorre o funil (descoberta, pronto para estimar, estimado com
+  briefing incompleto e completo, pedido aberto, loja, área, contato) e reprova qualquer resto de tela; texto novo do site que
+  fuja das trocas aparece lá. `a_pessoa_ja_viu` no Zap é a linha do aviso, não a abertura da tela (técnica, 4).
+- **Saída do Zap** (`api/_whatsapp/saida.mjs`, toda mensagem passa por ela no responder): link que não é de beyonzero.com.br
+  vira o link da Beyon (segurança, 1: o número verificado não manda link de golpe nem a pedido do visitante); os textos fixos de
+  tela (identidade e recado) viram a versão de Zap; frase com recado sem dizer onde ganha o link do site (técnica, 2). O detector
+  lê palavra a palavra com expressões ancoradas: tempo linear (teste com 40 mil caracteres hostis). E-mail não é link.
+- **O aviso de IA não se perde** (técnica, 3; segurança, 2): a conversa aberta agora só fica gravada para o número depois que a
+  1ª resposta, com o aviso, foi entregue; senão fica o visitante e a próxima mensagem abre outra conversa, com o aviso.
+- Avaliador com IA real: `node docs/avaliacao/consultor.mjs --canal zap` roda 6 roteiros de Zap com duas regras a mais (sem tela,
+  só o link da Beyon, pelo mesmo detector da saída).
