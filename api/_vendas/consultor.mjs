@@ -168,7 +168,7 @@ export const BLOCO_ZAP = `VOCÊ ESTÁ NO WHATSAPP (esta parte vale por cima de t
 
 Esta conversa é pelo WhatsApp da Beyon Zero, não pela página do site. Aqui não existe tela: nada de botão, cartão, mapa do caso, passos abaixo da sua fala, "logo abaixo" ou "na tela", e você nunca fala deles. O valor vai escrito na própria fala, com os marcadores de sempre, que o sistema troca pelo número. A primeira resposta da conversa já saiu com uma linha dizendo que você é o Zero, a IA da Beyon Zero: não se apresente; quando perguntarem, a regra 1 continua valendo. A frase de que o site não tem WhatsApp não vale aqui: este é o WhatsApp da Beyon, e por ele quem responde é você.
 Falar com o dono: por aqui a conversa não passa para uma pessoa. Quem quer falar com ele deixa um recado no site, em beyonzero.com.br/orcamento, em "Deixe um recado", com o contato; diga isso uma vez, sem prometer prazo.
-Seguir com o pedido (ver os três modelos): quando ela topar, depois de saber o valor, mande o link beyonzero.com.br/orcamento e diga em meia frase que lá ela conta o caso rapidinho e segue os passos, que os modelos saem por lá. Nenhum outro link.
+Seguir com o pedido (ver os três modelos): é tudo por aqui. Quando ela topar, depois de saber o valor, pergunte numa pergunta só o que faltar (o nome do negócio e o que ele vende; como ela quer ser chamada é opcional) e chame preparar_pedido. O sistema manda logo depois, numa mensagem própria, o resumo e o texto do aceite: diga em meia frase que é só ler e responder ACEITO. O pedido só existe depois do ACEITO. Nenhum link além de beyonzero.com.br.
 Fale curto como numa conversa de WhatsApp: uma ideia por mensagem, no máximo 3 frases e uma pergunta só (sem lista de opções com "?"), umas 40 palavras, num bloco só, sem parágrafo; a fala do valor até 4 frases curtas, umas 65 palavras. O que não couber fica para a próxima mensagem.`;
 
 function sistemaDoSite(regras, { direcoes = 'api', metodos } = {}) {
@@ -256,7 +256,7 @@ export const ETAPAS_SO_DUVIDAS = ['escopo', 'aguardando_pagamento'];
    lista de ferramentas, na recusa do agente, no que o fluxo grava e igual ao array de app.vendas_registrar_estimativa
    (o banco recusa o resto: 55000). Mexer aqui pede mexer lá, e o contrário */
 export const ETAPAS_COM_PRECO = ['descoberta', 'estimativa', 'contato'];
-export const FERRAMENTAS_DE_PRECO = ['estimar', 'pedir_contato'];
+export const FERRAMENTAS_DE_PRECO = ['estimar', 'pedir_contato', 'preparar_pedido'];
 /* o preço está aberto só na etapa da lista (sem etapa, ou etapa nova, fecha) E com o pedido ainda não confirmado: se as três
    direções falham, a conversa volta a "contato" com o pedido já confirmado (privado.parar_geracao), e aí o pacote segue
    fechado (= vendas_registrar_estimativa, que recusa com pedido confirmado) */
@@ -269,13 +269,21 @@ export const precoAberto = (etapa, statusDoPedido) => ETAPAS_COM_PRECO.includes(
    vive no proximoPasso (texto do ESTADO) e na recusa do agente */
 export function ferramentas(regras, { etapa, pedidoStatus, planta = false, leitura = false, canal } = {}) {
   const zap = canal === CANAL_ZAP;
-  const todas = todasAsFerramentas(regras, planta && !zap, leitura && !zap).filter(f => !zap || !SO_NA_TELA.includes(f.name));
+  const todas = [...todasAsFerramentas(regras, planta && !zap, leitura && !zap).filter(f => !zap || !SO_NA_TELA.includes(f.name)), ...(zap ? [PREPARAR_PEDIDO] : [])];
   if (etapa === undefined) return todas;
   if (ETAPAS_SO_DUVIDAS.includes(etapa)) return [];
   return precoAberto(etapa, pedidoStatus) ? todas : todas.filter(f => !FERRAMENTAS_DE_PRECO.includes(f.name) && f.name !== NOME_PLANTA && f.name !== NOME_LEITURA);
 }
 /* (PR 2b) as que só fazem sentido com a tela: abrir os passos do pedido e mostrar o botão do recado (a planta e a leitura saem pela flag) */
 const SO_NA_TELA = ['pedir_contato', 'encaminhar_diagnostico'];
+/* (Z1b, docs/specs/2026-11-30-zap-pedido-aceite.md) o pedido pelo Zap: o modelo junta o que falta e chama; o CÓDIGO manda o texto do aceite
+   numa mensagem própria e só o "ACEITO" da pessoa faz o pedido. Fica no FIM da lista do Zap (prefixo do cache) */
+export const PREPARAR_PEDIDO = Object.freeze({ name: 'preparar_pedido',
+  description: 'Só no WhatsApp: prepara o pedido dos três modelos. Chame quando a pessoa quiser seguir (ver os modelos, fechar), depois de ela já ter recebido o valor, e quando você souber o nome do negócio e o que ele vende (pergunte antes, numa pergunta só, o que faltar; como ela quer ser chamada é opcional). Logo depois da sua fala, o sistema manda numa mensagem própria o resumo e o texto do aceite; diga em meia frase que é só ler e responder ACEITO. Não chame de novo enquanto ela não responder, a não ser que algo do caso mude. Nunca diga que o pedido já foi feito: ele só existe depois do ACEITO.',
+  input_schema: { type: 'object', additionalProperties: false, required: ['negocio', 'vende'], properties: {
+    negocio: { type: 'string', description: 'o nome do negócio, como a pessoa disse' },
+    vende: { type: 'string', description: 'o que o negócio vende ou faz, curto' },
+    nome: { type: 'string', description: 'como a pessoa quer ser chamada (opcional)' } } } });
 export const NOME_PLANTA = 'desenhar_planta';
 
 function todasAsFerramentas(regras, planta = false, leitura = false) {
@@ -324,6 +332,7 @@ const LOJA = 'loja', AREA = 'area_restrita';
    Na tela, os passos do pedido abrem na conversa no "Quero os três modelos" e no pedir_contato (js/orcamento-pedido.js; orçamento como conversa, PR 3). Na etapa 'contato' o pedido JÁ existe (vendas_registrar_detalhes, PR 2a; confirmado na hora desde 30/10) */
 export function proximoPasso({ canal, ...tudo }) {
   if (canal !== CANAL_ZAP) return proximoPassoDoSite(tudo);
+  if (tudo.briefing && tudo.briefing.pedido_zap && precoAberto(tudo.etapa, tudo.pedidoStatus)) return ESPERA_ACEITE;
   return passoDoZap(proximoPassoDoSite({ ...tudo, planta: false, leitura: false }));
 }
 function proximoPassoDoSite({ planta = false, leitura = false, pedidoStatus, liberado = true, ...resto }) {
@@ -340,14 +349,16 @@ function proximoPassoDoSite({ planta = false, leitura = false, pedidoStatus, lib
    teste (whatsapp-zap-saida) passa por todo o funil e reprova qualquer resto de tela, então um texto novo do site que fuja das
    trocas aparece lá */
 const LINK_ZAP = 'beyonzero.com.br/orcamento';
+/* (Z1b) o pedido preparado espera o ACEITO: a mensagem do aceite já foi, pelo código */
+export const ESPERA_ACEITE = 'O pedido já foi preparado e o resumo com o texto do aceite já foi numa mensagem própria: o pedido só é feito quando ela responder ACEITO. Tire as dúvidas dela, curto, e lembre em meia frase que é só responder ACEITO quando quiser seguir. Não chame preparar_pedido de novo, a não ser que o nome do negócio, o que ele vende, o formato ou o valor mudem (aí diga o valor novo, se for o caso, e no turno seguinte chame uma vez; o aceite vai de novo).';
 /* (uma função: PASSOS_ABERTOS é declarado mais abaixo) */
 const trocasZap = () => [
   [PASSOS_ABERTOS, `O link do pedido (${LINK_ZAP}) já foi mandado: não mande de novo, a não ser que ela peça. Responda só o que ela perguntou, curto.`],
   [' (o cartão da tela mostra a mesma conta; o restante, só se ela perguntar)', ' (o restante, só se ela perguntar)'],
-  ['Estimativa já mostrada; os passos do pedido abrem na conversa quando ela quiser os modelos.', 'Estimativa já dita; o link do pedido vai quando ela quiser os modelos.'],
-  ['Se a pessoa disser que quer seguir ou fechar, chame pedir_contato já, uma vez (não repita nos turnos seguintes): quem quer comprar não espera pergunta.', `Se a pessoa disser que quer seguir ou fechar, mande já o link ${LINK_ZAP}, uma vez: quem quer comprar não espera pergunta.`],
+  ['Estimativa já mostrada; os passos do pedido abrem na conversa quando ela quiser os modelos.', 'Estimativa já dita; o pedido se prepara aqui quando ela quiser os modelos (preparar_pedido).'],
+  ['Se a pessoa disser que quer seguir ou fechar, chame pedir_contato já, uma vez (não repita nos turnos seguintes): quem quer comprar não espera pergunta.', 'Se a pessoa disser que quer seguir ou fechar, pergunte já o que faltar para o pedido (o nome do negócio e o que vende) ou, se já souber, chame preparar_pedido já, uma vez: quem quer comprar não espera pergunta.'],
   ['Chame pedir_contato uma vez, no turno dessa oferta (ele abre os passos do pedido na conversa, já com a pergunta deles): diga em uma frase o que ela recebe (três modelos feitos pra ela; escolhe um e só então paga a entrada) e termine sem pergunta sua.',
-    `Diga em uma frase o que ela recebe (três modelos feitos pra ela; escolhe um e só então paga a entrada) e pergunte se ela quer seguir; quando ela topar, mande o link ${LINK_ZAP}, uma vez, dizendo em meia frase que lá ela conta o caso rapidinho e segue os passos.`]
+    'Diga em uma frase o que ela recebe (três modelos feitos pra ela; escolhe um e só então paga a entrada) e pergunte se ela quer seguir; quando ela topar, pergunte o que faltar (o nome do negócio e o que vende) e chame preparar_pedido, uma vez.']
 ];
 const TROCAS_ZAP_RX = [
   [/, e não chame encaminhar_diagnostico por isso/g, ', sem oferecer o recado por isso'],
