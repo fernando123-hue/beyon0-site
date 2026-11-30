@@ -12,7 +12,8 @@ const MUTACOES = [
   ['o prompt explica também o que está em preparo', 'api/_vendas/consultor.mjs', ".filter(([k, a]) => !a.fora_do_automatico && a.em_preparo !== true && typeof FRASE_DO_EXTRA[k] === 'string')", ".filter(([k, a]) => !a.fora_do_automatico && typeof FRASE_DO_EXTRA[k] === 'string')"],
   ['a fala do valor volta a levar o aviso', 'api/_vendas/consultor.mjs', 'nesta fala não fale do conselho nem diga "informativo": o aviso do conselho', 'nesta fala fale do conselho dentro da frase do formato: o aviso do conselho'],
   /* (rede de segurança, revisão de segurança) */
-  ['a rede do turno do modelo some', 'api/_vendas/agente.mjs', "  resposta = garantirAvisoDoConselho(resposta, { nicho: nichoFinal, ditoAntes, abrePedido: !!(pedirContato || prepararPedido) }).texto;", ''],
+  ['a rede do turno do modelo some', 'api/_vendas/agente.mjs', "  resposta = garantirAvisoDoConselho(resposta, { nicho: nichoFinal, ditoAntes, abrePedido: !estimativa && !!(pedirContato || prepararPedido) }).texto;", ''],
+  ['o turno que deu o valor com o recado junto volta a levar o aviso', 'api/_vendas/agente.mjs', 'abrePedido: !estimativa && !!(pedirContato', 'abrePedido: !!(pedirContato'],
   ['o detector volta a aceitar pedaço do aviso', 'api/_vendas/zero.mjs', String.raw`(?=[\s\S]*\binformativ)(?=[\s\S]*\bregras de propaganda\b)(?=[\s\S]*\bconfer)`, String.raw`\bregras de propaganda\b`],
   ['a rede da resposta fixa some', 'api/_vendas/agente.mjs', 'return avisoFixa.acrescentou ? { ...fixa, resposta: avisoFixa.texto } : fixa;', 'return fixa;'],
   ['o pedido abrindo não vale como valor dito', 'api/_vendas/zero.mjs', "(ditoAntes.includes('valor_dito') || abrePedido)", "ditoAntes.includes('valor_dito')"],

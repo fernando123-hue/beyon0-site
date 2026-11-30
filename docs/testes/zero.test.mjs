@@ -742,7 +742,7 @@ test('já dito: o código lê as falas do Zero guardadas (até as 60 que o banco
     m('agente', 'Se quiser, toque em DEIXAR UM RECADO aqui embaixo. O site fica R$ 2.900.'),
     m('agente', 'Vale conferir o nome de quem recebe antes de confirmar. As regras de propaganda do conselho não deixam.')
   ];
-  assert.deepEqual(jaDito(conversa).sort(), ['aviso_de_ia', 'aviso_do_conselho', 'modelos_em_24_horas', 'nome_no_pix', 'porque_da_recusa_em_saude', 'recado_oferecido', 'sete_dias_para_desistir', 'tres_modelos_antes_de_pagar', 'valor_dito']);
+  assert.deepEqual(jaDito(conversa).sort(), ['aviso_de_ia', 'modelos_em_24_horas', 'nome_no_pix', 'porque_da_recusa_em_saude', 'recado_oferecido', 'sete_dias_para_desistir', 'tres_modelos_antes_de_pagar', 'valor_dito']);
   assert.ok(!JSON.stringify(jaDito(conversa)).includes('ana@exemplo'), 'nada do que o visitante escreveu entra na lista');
   /* a fala do VISITANTE não conta como dita pelo Zero, e papel desconhecido também não (lista branca: só 'agente') */
   assert.deepEqual(jaDito([m('visitante', 'tenho 7 dias para desistir? deixar um recado? sou uma IA? R$ 5')]), []);

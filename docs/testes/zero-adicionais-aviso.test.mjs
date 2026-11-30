@@ -176,3 +176,15 @@ test('tela: o cartão que abre o pedido mostra o aviso_conselho do servidor (tex
   const css = fs.readFileSync(new URL('../../css/orcamento.css', import.meta.url), 'utf8');
   assert.match(css, /\.orc-aceite__aviso \{/);
 });
+
+test('rede: estimar e pedir_contato no MESMO turno do primeiro preço: o aviso não vai nesse turno (opção a)', async () => {
+  const chamadas = [{ id: 't1', nome: 'estimar', entrada: { formato: 'institucional', adicionais: {} } }, { id: 't2', nome: 'pedir_contato', entrada: {} }];
+  let i = 0;
+  const ia = { mensagem: async () => i++ === 0
+    ? { texto: '', chamadas, conteudo: chamadas.map(c => ({ type: 'tool_use', id: c.id, name: c.nome, input: c.entrada })), parada: 'ferramenta', custo_usd: 0 }
+    : { texto: 'Fica [[total]], com entrada de [[sinal]]. Que caso chega mais?', chamadas: [], conteudo: [{ type: 'text', text: 'Fica [[total]], com entrada de [[sinal]]. Que caso chega mais?' }], parada: 'fim', custo_usd: 0 } };
+  const conversa = { etapa: 'descoberta', briefing: { fluxo_conversa: true, negocio: { segmento: 'advocacia' }, objetivos: ['clientes'], projeto: { formato: 'institucional' }, situacao_atual: { como_chegam: 'Indicação' } }, mensagens: [], estimativa: null };
+  const r = await executarTurno({ ia, regras: REGRAS_DO_TESTE, conversa, mensagem: 'Quanto fica o site?', direcoes: 'manual' });
+  assert.ok(r.estimativa && r.pedir_contato, 'o valor e o recado saíram juntos');
+  assert.ok(!r.resposta.includes('regras de propaganda'), 'turno do valor sem aviso: ' + r.resposta);
+});

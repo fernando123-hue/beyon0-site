@@ -314,7 +314,7 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   const regulado = garantirRegulado(resposta, { nicho: nichoFinal, pediuAgora, insistencia });
   resposta = regulado.texto;
   /* (revisão de segurança, ALTO) a rede: valor já dito (ou o pedido abrindo neste turno) e o aviso do conselho ainda por dizer: o código põe a frase fixa */
-  resposta = garantirAvisoDoConselho(resposta, { nicho: nichoFinal, ditoAntes, abrePedido: !!(pedirContato || prepararPedido) }).texto;
+  resposta = garantirAvisoDoConselho(resposta, { nicho: nichoFinal, ditoAntes, abrePedido: !estimativa && !!(pedirContato || prepararPedido) }).texto;   /* o turno que acabou de dar o valor nunca leva o aviso, mesmo com o recado junto (opção a) */
   if (nichoFinal) briefing = briefingSemProibidos(briefing);
   /* o pacote completo (dono, 2026-11-21): a referência só vai no turno em que o Zero ainda não disse valor nenhum, e nunca a quem já orçou
      o próprio pacote completo ou mais; fora disso a frase que a cita sai (comMarcadores). A mesma regra do ESTADO, mas com a estimativa
