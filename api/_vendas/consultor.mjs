@@ -353,6 +353,8 @@ const TROCAS_ZAP_RX = [
   [/, e não chame encaminhar_diagnostico por isso/g, ', sem oferecer o recado por isso'],
   [/chame encaminhar_diagnostico(?:, se ainda não chamou,)? e explique em uma frase/g, `explique em uma frase e diga que esse caso é com o dono, pelo recado do site (${LINK_ZAP})`],
   [/\(encaminhar_diagnostico\)/g, `(o recado do site, ${LINK_ZAP})`],
+  /* (etapa contato, pedido parado: no Zap não há bloco na tela; suíte de 307a5c73) */
+  [/Indique o bloco da tela que aparecer ou ofereça/g, 'Ofereça'],
   [/não chame (?:estimar nem pedir_contato|pedir_contato nem estimar)/g, 'não chame estimar']
 ];
 function passoDoZap(texto) {
