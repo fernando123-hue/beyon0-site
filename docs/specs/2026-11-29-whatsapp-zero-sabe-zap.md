@@ -23,11 +23,14 @@ não tem WhatsApp". No Zap nada disso existe. Este PR faz o Zero saber onde est�
    existe, então uma linha curta na primeira resposta de cada conversa nova): o responder põe a linha fixa antes da 1ª fala
    do Zero numa conversa nova. O Zero não repete o aviso (regra 1: só quando perguntam).
 
-## Fechar o pedido (decisão do dono em aberto)
+## Fechar o pedido (decisão do dono: tudo pelo Zap)
 
-Pergunta feita em 29/11: (a) link do site com a conversa (retomada; o Zap daquela conversa perde o acesso e a próxima mensagem
-abre outra), (b) link do site sem a conversa, (c) tudo pelo Zap. Recomendação: (a). **Até a resposta, o bloco usa (b)** (o
-link do /orcamento, a pessoa conta o caso rapidinho de novo): o canal segue desligado, nada vai ao público antes da decisão.
+Resposta do dono em 29/11, à pergunta (a) link do site com a conversa, (b) sem a conversa, (c) tudo pelo Zap: **(c)**. O Zero
+fecha a venda inteira pelo WhatsApp, entende áudio, manda a chave Pix pela conversa e o pagamento é registrado no sistema
+sozinho, sem o cliente precisar saber de nada. Depois das primeiras vendas: mandar áudio e ligar/atender ligação.
+
+**Neste PR (2b) o bloco continua usando (b)** (o link do /orcamento) como ponte: o canal segue desligado. Fechar pelo Zap
+(pedido, escolha do modelo, Pix e confirmação) e entender áudio são PRs próprios, antes de ligar o canal.
 
 ## Pronto quando
 
@@ -54,3 +57,14 @@ As duas APROVARAM COM RESSALVAS (relatos no cofre, `00 Entrada/whatsapp-pr1-2026
   1ª resposta, com o aviso, foi entregue; senão fica o visitante e a próxima mensagem abre outra conversa, com o aviso.
 - Avaliador com IA real: `node docs/avaliacao/consultor.mjs --canal zap` roda 6 roteiros de Zap com duas regras a mais (sem tela,
   só o link da Beyon, pelo mesmo detector da saída).
+
+## Rodada 2 das revisões (segurança + técnica, 29/11): o que mudou
+
+- O detector de links era palavra a palavra com uma lista fechada de terminações: passavam `.cloud`, `.com.ar`, `.de`,
+  links dentro de `*...*`, `_..._`, `<...>`, `[x](...)`, colados em vírgula ou `=`, domínio com letra parecida (cirílico),
+  `hxxp://` e IP. Agora `saida.mjs` varre o texto (NFKC; `。．｡` contam como ponto): é link o que tem `esquema://`, ou
+  `rótulo.rótulo` com a última parte só de letras, ou letra fora do ASCII / `xn--`, ou IP. O caminho do link da Beyon para
+  na pontuação. Só um link por mensagem. Aceito: frase colada sem espaço ("Ok.Valeu") vira o link da Beyon.
+- Os três textos fixos de pagamento do site ("o bloco aqui na tela") ganharam versão de Zap.
+- Avaliador: "botão de WhatsApp" (do site do cliente) não conta como tela.
+- Teste visto vermelho: os 25 casos e os textos de pagamento falham com o `saida.mjs` da rodada 1.

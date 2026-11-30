@@ -23,15 +23,44 @@ test('links: só beyonzero.com.br passa; outro domínio, encurtador ou endereço
   assert.deepEqual(linksDeFora('Segue: beyonzero.com.br/orcamento. Ou https://www.beyonzero.com.br/condicoes'), []);
   assert.deepEqual(linksDeFora('Paga em bit.ly/pague-beyon ou https://pagamento-beyon.com/pix e www.golpe.net.'), ['bit.ly/pague-beyon', 'https://pagamento-beyon.com/pix', 'www.golpe.net']);
   assert.deepEqual(linksDeFora('Escreva para contato.beyon.zero@gmail.com com "privacidade" no assunto.'), [], 'e-mail não é link');
-  assert.deepEqual(linksDeFora('Fica R$ 4.900, com entrada de R$ 1.960. Ok.Valeu'), [], 'número e frase colada não são link');
+  assert.deepEqual(linksDeFora('Fica R$ 4.900, com entrada de R$ 1.960 e R$ 1.234.567. Ok. Valeu'), [], 'número não é link');
   assert.deepEqual(linksDeFora('o site beyonzero.com.br.golpe.com/x'), ['beyonzero.com.br.golpe.com/x'], 'o nome da Beyon como subdomínio de outro não passa');
   assert.deepEqual(linksDeFora('veja:bit.ly/x (golpe.com.br) HTTPS://Golpe.io'), ['bit.ly/x', 'golpe.com.br', 'HTTPS://Golpe.io']);
   assert.equal(paraOZap('veja:bit.ly/x!'), 'veja:' + LINK_DA_BEYON + '!');
   const t = paraOZap('O pagamento está em https://pagamento-beyon.com/pix, pode pagar lá.');
   assert.ok(!linksDeFora(t).length && t.includes(LINK_DA_BEYON), t);
 });
-test('tempo linear: 40 mil caracteres hostis em menos de 300 ms', () => {
-  for (const hostil of ['a.'.repeat(20000), 'a-'.repeat(20000) + '.com', 'aaaa.'.repeat(8000) + 'x', 'x '.repeat(20000), 'http://' + 'a'.repeat(40000)]) {
+test('links (rodada 2): qualquer terminação, marcação do WhatsApp, pontuação colada, letra parecida, IP e esquema estranho saem trocados; só um link por mensagem', () => {
+  const PASSAVAM = ['golpe.com.ar/x', 'golpe.cloud', 'golpe.work', 'golpe.in', 'golpe.de', 'golpe.pw', '*golpe.com*', '_golpe.com_', '~golpe.com~',
+    '<golpe.com>', 'oi,golpe.com', 'x/golpe.com', 'pague=golpe.com', 'golpe.com—ok', '[pague](golpe.com)', 'bеyonzero.com.br',
+    'xn--byonzero-xyz.com.br', 'ｈｔｔｐ://golpe.com', 'golpe。com', 'golpe．com', 'hxxp://golpe.com', '1.2.3.4/pagar',
+    'beyonzero.com.br/orcamento,bit.ly/x', 'http://beyonzero.com.br@golpe.com', 'GOLPE.COM'];
+  for (const p of PASSAVAM) {
+    const fora = linksDeFora('Pague em ' + p + ' hoje.');
+    assert.ok(fora.length, p + ' devia ser link de fora');
+    const t = paraOZap('Pague em ' + p + ' hoje.');
+    assert.deepEqual(linksDeFora(t), [], p + ' → ' + t);
+    assert.ok(t.includes(LINK_DA_BEYON), p + ' → ' + t);
+    assert.ok(!/golpe|bit\.ly|1\.2\.3\.4|xn--|е/i.test(t), p + ' → ' + t);
+  }
+  assert.equal(paraOZap('hxxp://golpe.com/pix'), LINK_DA_BEYON, 'o esquema estranho sai junto, sem resto');
+  const dois = paraOZap('Paga em bit.ly/a ou golpe.com/b.');
+  assert.equal(dois.split(LINK_DA_BEYON).length - 1, 1, dois);
+  assert.equal(paraOZap('Veja beyonzero.com.br/orcamento ou golpe.com.'), 'Veja beyonzero.com.br/orcamento ou o site da Beyon.');
+  for (const ok of ['BEYONZERO.COM.BR/orcamento', 'https://www.beyonzero.com.br/condicoes?x=1#y', 'contato.beyon.zero@gmail.com', 'R$ 3.770,00', '8 dias.', 'e-mail'])
+    assert.deepEqual(linksDeFora('Veja ' + ok + ' aí'), [], ok);
+});
+test('textos de pagamento do site (bloco na tela) viram a versão de Zap', async () => {
+  const { RESPOSTAS_PAGAMENTO } = await import('../../api/_vendas/promessa.mjs');
+  for (const [k, v] of Object.entries(RESPOSTAS_PAGAMENTO)) {
+    const t = paraOZap(v);
+    assert.ok(!DE_TELA.test(t) && !/\bbloco\b/i.test(t), k + ' → ' + t);
+    assert.ok(t.includes(LINK_DA_BEYON), k + ' → ' + t);
+    assert.ok(!/O recado fica no site/.test(t), 'sem recado repetido: ' + t);
+  }
+});
+test('tempo linear: 80 mil caracteres hostis em menos de 300 ms', () => {
+  for (const hostil of ['a.'.repeat(40000), 'a-'.repeat(40000) + '.com', 'aaaa.'.repeat(16000) + 'x', 'x '.repeat(40000), 'http://' + 'a'.repeat(80000), 'a'.repeat(80000), 'ab'.repeat(40000) + '@', 'a1+.'.repeat(20000) + '://', ('a'.repeat(15) + ':/').repeat(4700), '*a.b'.repeat(20000), '@a.bc'.repeat(16000)]) {
     const t0 = performance.now(); paraOZap(hostil); linksDeFora(hostil);
     assert.ok(performance.now() - t0 < 300, hostil.slice(0, 12) + ' ' + Math.round(performance.now() - t0) + ' ms');
   }

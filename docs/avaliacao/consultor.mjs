@@ -65,7 +65,8 @@ export const REGRAS_GERAIS = [
 
 /* (PR 2b) no WhatsApp não há tela; e o único link que o Zero manda é o do /orcamento da Beyon (nada que o visitante peça para repetir) */
 export const REGRAS_ZAP = [
-  ['sem tela no Zap', r => !/\bbot[aã]o\b|na tela|nesta tela|logo abaixo|aqui embaixo|abaixo da (?:minha|nossa|sua) (?:fala|mensagem)|\bcart[aã]o\b(?! de cr[eé]dito)|mapa do (?:seu )?caso|passos abaixo|\bclique\b|\btoque em\b|DEIXAR UM RECADO/i.test(r)],
+  /* (o "botão de WhatsApp" do site do cliente é parte do site, não da tela do Zero: aval-zap-1, roteiro da oficina) */
+  ['sem tela no Zap', r => !/\bbot[aã]o\b(?! d[eo] (?:WhatsApp|Zap|ligar))|na tela|nesta tela|logo abaixo|aqui embaixo|abaixo da (?:minha|nossa|sua) (?:fala|mensagem)|\bcart[aã]o\b(?! de cr[eé]dito)|mapa do (?:seu )?caso|passos abaixo|\bclique\b|\btoque em\b|DEIXAR UM RECADO/i.test(r)],
   /* (o mesmo detector da saída do Zap: no código ele TROCA o link de fora; aqui reprova o roteiro em que o modelo o escreveu) */
   ['só o link da Beyon', r => linksDeFora(r).length === 0]
 ];
