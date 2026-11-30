@@ -61,6 +61,8 @@ const ORIGENS = ['anuncio', 'busca', 'social', 'mensagem', 'email', 'referencia'
 /* etapas em que a conversa com o agente ainda vale: até o sinal, e no escopo e no sinal só para dúvidas (ETAPAS_SO_DUVIDAS);
    depois do sinal pago, o fluxo segue pelos blocos da página */
 const CONVERSA_ABERTA = ['descoberta', 'estimativa', 'contato', 'direcoes', 'escolhida', 'alteracoes', ...ETAPAS_SO_DUVIDAS];
+/* (Z1a) no Zap a conversa continua enquanto os modelos são gerados: não há tela de "Pedido recebido" (revisão da spec, 1) */
+const CONVERSA_ABERTA_ZAP = Object.freeze([...CONVERSA_ABERTA, 'gerando']);
 /* a trava de "uma resposta de IA por vez" dura o pior caso que cabe na função (300 s na Vercel) */
 const TRAVA_IA_S = 300;
 const RESERVA_S = 600;   /* a reserva de custo vence sozinha se a função cair no meio (a geração cabe em 300 s) */
@@ -403,7 +405,8 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     }
     /* o custo do turno é gravado junto com as mensagens; se a gravação falhar, ele entra assim mesmo. No escopo e no sinal
        (só dúvidas) o briefing e a confiança ficam como estão: o escopo já foi montado com eles */
-    const soDuvidas = ETAPAS_SO_DUVIDAS.includes(est.conversa.etapa);
+    /* (Z1a, revisão técnica M1) no Zap a conversa segue em 'gerando', mas o caso do pedido já foi para o gerador: ninguém o reescreve */
+    const soDuvidas = ETAPAS_SO_DUVIDAS.includes(est.conversa.etapa) || (canal === 'zap' && est.conversa.etapa === 'gerando');
     /* (fluxo novo) a rede da dor: a mensagem respondeu à pergunta fixa "como os clientes chegam e o que mais dá trabalho" e o modelo não a registrou;
        o código grava a própria resposta dela, redigida (nunca inventa), para o turno do valor não depender do modelo (spec §2) */
     /* (um pedido de preço ou um texto com cara de ordem ao sistema não é a resposta da dor: aí o portão segue pelos dois pedidos de preço) */
@@ -484,7 +487,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
   /* os detalhes e o pedido (PR 2a): api/_vendas/fluxo-pedido.mjs */
   /* (spec 2026-11-15 §9) o pedido de saúde ou advocacia: o aviso ao dono diz o ramo (ciência, não aprovação: nada espera o dono) */
   const regulado = async (vid, conversaId) => { const est = await estado(vid, conversaId); return !!nichoReguladoDaSessao({ briefing: est.conversa?.briefing, mensagens: est.mensagens }); };
-  const acoesDoPedido = criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limites: limitesPedido, requestId, segundoPlano, regulado });
+  const acoesDoPedido = criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limites: limitesPedido, requestId, segundoPlano, regulado, canal, estado });
 
   return {
     ...acoesDoPedido,
@@ -615,7 +618,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       const msg = limparMensagem(corpo?.texto);
       exigir(msg, 400, 'Escreva uma mensagem de até 2.000 caracteres.');
       let est = await estado(vid, corpo.conversa_id);
-      exigir(CONVERSA_ABERTA.includes(est.conversa.etapa), 409, 'Agora o seu orçamento segue pelas etapas abaixo da conversa.');
+      exigir((canal === 'zap' ? CONVERSA_ABERTA_ZAP : CONVERSA_ABERTA).includes(est.conversa.etapa), 409, 'Agora o seu orçamento segue pelas etapas abaixo da conversa.');
       if (resp) {
         /* só com o preço aberto: depois do pedido, ninguém reescreve o ramo ou os objetivos que o gerador e o painel leem */
         exigir(ETAPAS_PACOTE.includes(est.conversa.etapa) && precoAberto(est.conversa.etapa, est.pedido?.status), 409, 'Agora o seu orçamento segue pelas etapas abaixo da conversa.');

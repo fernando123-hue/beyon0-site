@@ -355,6 +355,9 @@ const TROCAS_ZAP_RX = [
   [/\(encaminhar_diagnostico\)/g, `(o recado do site, ${LINK_ZAP})`],
   /* (etapa contato, pedido parado: no Zap não há bloco na tela; suíte de 307a5c73) */
   [/Indique o bloco da tela que aparecer ou ofereça/g, 'Ofereça'],
+  /* (Z1a) o pedido feito pelo Zap: a conversa continua (revisão da spec, 1) e não há bloco "Pedido recebido" */
+  [/O pedido acabou de entrar na fila e a pessoa vê o bloco "Pedido recebido":[^.]*\.[\s\S]*$/,
+    'O pedido acabou de ser feito por aqui e entrou na fila: os três modelos estão sendo preparados e ela recebe aqui, nesta conversa, quando ficarem prontos. Não diga que já estão prontos nem prometa hora. Responda dúvidas em poucas frases; não chame estimar.'],
   [/não chame (?:estimar nem pedir_contato|pedir_contato nem estimar)/g, 'não chame estimar']
 ];
 function passoDoZap(texto) {
