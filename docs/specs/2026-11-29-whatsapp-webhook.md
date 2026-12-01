@@ -85,3 +85,29 @@ de outro corpo = 401 sem chamar `processar`; assinatura certa + mensagem de text
 `{id, de, texto, tipo, numeroId, conversaId, nova}`; evento de status = 200 ignorado; lote = 200 ignorado; repetido = 200 sem segundo
 `processar` (mesmo com outra `X-Idempotency-Key`); mensagem velha = 200 ignorado; erro no `processar` = 200 mesmo assim; log
 sem número e sem texto; e a rota pelo roteador do Worker (o `ctx` chega).
+
+## Ligar em produção (30/11, para o teste no sandbox da Kapso)
+
+Decisão do dono (30/11 ~10h20, `01 Empresa/Decisões.md`): testar PRIMEIRO no número sandbox da Kapso (grátis; ele só conversa
+com telefone cadastrado como teste); se o sandbox não entregar a mensagem ao webhook, o número real vira pergunta de gasto.
+
+- `wrangler.jsonc`: `"WHATSAPP_LIGADO": "ligado"` no bloco da PRODUÇÃO. No staging e nas prévias de branch, `"WHATSAPP_LIGADO": ""`
+  escrito (desligado): o webhook da Kapso aponta só para `https://beyonzero.com.br/api/whatsapp`; a prévia fica atrás do Access
+  (a Kapso não passaria); ela roda o código de qualquer ramo empurrado; e ela não tem os segredos da Kapso. Ligar lá não serve ao
+  teste e só abriria uma porta.
+- **Achado ao ligar:** o transporte de produção (`api/_vendas/transporte.mjs`, PostgREST) tinha uma lista fechada de prefixos sem
+  `whatsapp_`: toda função do Zap dava 22023 e a pessoa recebia só a frase fixa "Tive um problema". Os testes do Zap rodam no
+  PGlite, que não passa por essa lista. Corrigido aqui, com teste que chama, pelo transporte de produção e um fetch falso, cada
+  função que o código de `api/` pede ao banco. `desistencia_*` tem o mesmo defeito (outro fluxo, de dinheiro): PR próprio.
+- Continua valendo: sem `KAPSO_WEBHOOK_SEGREDO` (32+) a rota é 404 em todo método; assinatura errada = 401 sem ler o corpo; sem
+  `KAPSO_API_KEY` ou sem o banco, só anota no log; tetos de 30 respostas por número e 100 do canal em 24 h (o
+  `WHATSAPP_TETO_DIA` não está no arquivo: vale o padrão do código); só responde a mensagem que a pessoa mandou (o único envio é o
+  do responder do webhook; mensagem com mais de 15 min é ignorada): sempre dentro da janela de 24 h.
+- **Desligar:** trocar `"ligado"` por `""` no bloco da produção (PR de uma linha, promovido). Mais rápido, pelo dono: pausar o
+  webhook no painel da Kapso (a rota fica, mas nada chega). Rollback de versão na Cloudflare também desliga (a versão anterior
+  não tem a var), sem desfazer migration.
+- **O teste com o dono:** do celular cadastrado como teste no sandbox, ele manda "Oi, quero um site" ao número sandbox. Volta UMA
+  mensagem: a linha de identificação ("Oi! Eu sou o Zero, o assistente virtual da Beyon Zero. Pode falar comigo do jeito que
+  falaria com uma pessoa, eu entendo."), uma linha em branco e a resposta do Zero. A 2ª mensagem dele volta sem a linha. Se nada
+  voltar: no log do Worker `beyon-zero-site`, procurar `[whatsapp]` (`desligado: sem segredo`, `recusado: assinatura`,
+  `ignorado: formato` com o motivo, `receber falhou`, `sessão falhou`, `envio falhou`).

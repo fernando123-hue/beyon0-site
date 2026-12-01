@@ -25,7 +25,9 @@ export function criarTransporte(env = process.env) {
     const cab = { apikey: chave, 'content-type': 'application/json', 'content-profile': 'app', 'accept-profile': 'app',
       ...(chave.startsWith('eyJ') ? { authorization: 'Bearer ' + chave } : {}) };
     const rpc = async function rpc(nome, p) {
-      if (!/^(vendas|pagamentos|rotinas|atendente)_[a-z_]{2,40}$/.test(nome)) throw new ErroBanco('22023', 'função inválida');
+      /* lista FECHADA de prefixos (só as funções app.* que o backend chama). whatsapp_: o Zap (30/11, achado ao ligar: sem ele toda mensagem do Zap
+         virava a frase fixa "Tive um problema", e os testes, no PGlite sem esta lista, não viam; docs/testes/whatsapp.test.mjs, "LIGAR") */
+      if (!/^(vendas|pagamentos|rotinas|atendente|whatsapp)_[a-z_]{2,40}$/.test(nome)) throw new ErroBanco('22023', 'função inválida');
       let r;
       try { r = await fetch(base + nome, { method: 'POST', headers: cab, body: JSON.stringify({ p }), signal: AbortSignal.timeout(TEMPO_MAXIMO_MS) }); }
       catch (e) { throw new ErroBanco('08006', 'rpc ' + nome + ': banco indisponível'); }
