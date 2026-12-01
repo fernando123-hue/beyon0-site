@@ -15,10 +15,7 @@ import { criarServicoPagamentos } from '../../api/_pagamentos/servico.mjs';
 import { criarMercadoPago, ErroProvedor } from '../../api/_pagamentos/mercadopago.mjs';
 import { configPagamentos } from '../../api/_pagamentos/config.mjs';
 import { textoDoAvisoDePagamento } from '../../api/_aviso.mjs';
-import { readFileSync, readdirSync } from 'node:fs';
 import { criarTransporte } from '../../api/_vendas/transporte.mjs';
-import { ligado } from '../../api/whatsapp.mjs';
-import { parse as lerJsonc } from '../../cloudflare/jsonc.mjs';
 
 let local, cen, sim;
 before(async () => { local = await montarLocal({ base: BASE }); cen = criarCenario(local); sim = local.mp.sim; });
@@ -532,7 +529,8 @@ test('uma tentativa do restante recém-criada, sem order ainda: a entrada NÃO �
    nela: a desistência do cliente parava em app.desistencia_preparar com 22023 (a pessoa lia "Dados inválidos." e nada era estornado) e cada reconciliação
    somava 1 erro em app.desistencia_pendentes. Os testes acima usam o PGlite (__BZ_LOCAL), que não passa pela lista: por isso ninguém viu.
    Aqui o banco do serviço de pagamentos é o transporte de PRODUÇÃO, com um PostgREST imitado: o fetch global entrega cada /rest/v1/rpc/<nome> ao mesmo
-   PGlite (com o erro no formato do PostgREST). O Mercado Pago e o aviso ao dono continuam injetados (não usam o fetch global); qualquer outra URL é recusada. */
+   PGlite (com o erro no formato do PostgREST). O Mercado Pago e o aviso ao dono continuam injetados (não usam o fetch global); qualquer outra URL é recusada.
+   A lista inteira (cada função das migrations e cada nome que api/ chama, desistencia_* incluídas) está em docs/testes/whatsapp.test.mjs ("LIGAR"). */
 const SUPABASE_FALSO = Object.freeze({ SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', SUPABASE_CHAVE_SECRETA: 'sb_secret_' + 'x'.repeat(30) });
 const RPC_FALSO = SUPABASE_FALSO.SUPABASE_URL + '/rest/v1/rpc/';
 const respostaJson = (corpo, status) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
@@ -583,29 +581,4 @@ test('PRODUÇÃO: a reconciliação conclui a desistência pela metade pelo tran
   assert.equal(resumo.desistencias, 1, 'antes: 22023 em desistencia_pendentes, erros + 1 e nada concluído: ' + JSON.stringify(resumo));
   assert.equal(await doBanco(c, 'passo'), 'encerrada'); assert.equal((await linha(c)).status, 'concluida');
   assert.equal(refundsDe(e.ord).length, 1, 'nenhum segundo estorno');
-});
-
-/* a lista inteira, pelos DOIS lados: cada função app.* criada nas migrations (o que o banco tem) e cada nome literal que api/ pede ao banco (o que o código
-   chama; nome por variável, como o chamar() de fluxo-material.mjs, só aparece pelas migrations). */
-const RAIZ = new URL('../../', import.meta.url);
-const ler = f => readFileSync(new URL(f, RAIZ), 'utf8');
-const fontes = pasta => readdirSync(new URL(pasta, RAIZ), { recursive: true }).map(f => pasta + String(f).replaceAll('\\', '/')).filter(f => /\.m?js$/.test(f));
-const DAS_MIGRATIONS = readdirSync(new URL('supabase/migrations/', RAIZ)).filter(f => f.endsWith('.sql'))
-  .flatMap(f => [...ler('supabase/migrations/' + f).matchAll(/create\s+(?:or\s+replace\s+)?function\s+app\.([a-z_0-9]+)\s*\(/gi)].map(m => m[1].toLowerCase()));
-const DO_CODIGO = fontes('api/').flatMap(f => [...ler(f).matchAll(/\b(?:banco|rpc|bancoContado|bancoFinal|bancoBase|chamar)\(\s*'([a-z_0-9]+)'/g)].map(m => m[1]));
-test('PRODUÇÃO: o transporte aceita cada função app.* das migrations e cada nome que api/ chama (whatsapp_* à parte: o Zap está desligado em produção)', async () => {
-  assert.ok(DAS_MIGRATIONS.length >= 100, 'achou as funções das migrations: ' + DAS_MIGRATIONS.length);
-  for (const nome of DO_CODIGO) assert.ok(DAS_MIGRATIONS.includes(nome), nome + ': o código chama e nenhuma migration cria');
-  assert.deepEqual([...new Set(DO_CODIGO.filter(x => x.startsWith('desistencia_')))].sort(), ['desistencia_marcar', 'desistencia_pendentes', 'desistencia_preparar', 'desistencia_restante']);
-  /* whatsapp_*: só rodam com o canal do Zap ligado, e a produção o tem desligado (sem WHATSAPP_LIGADO no wrangler.jsonc). O PR que liga o canal (#342) abre
-     o prefixo e tem o mesmo teste; quem mesclar por último junta os dois e tira esta exceção (com o canal ligado, a conferência abaixo falha e avisa) */
-  assert.equal(ligado(lerJsonc(ler('wrangler.jsonc')).vars), false, 'o Zap foi ligado em produção: tire a exceção de whatsapp_ deste teste');
-  const nomes = [...new Set([...DAS_MIGRATIONS, ...DO_CODIGO])].filter(x => !x.startsWith('whatsapp_')).sort();
-  const pedidas = await comFetch(async () => respostaJson({ ok: true }, 200), async rpc => {
-    for (const nome of nomes) assert.deepEqual(await rpc(nome, {}), { ok: true }, nome);
-    await assert.rejects(rpc('desistencia_x;drop', {}), x => x.codigo === '22023', 'a lista continua fechada');
-    await assert.rejects(rpc('auth_qualquer', {}), x => x.codigo === '22023');
-    await assert.rejects(rpc('desistencia', {}), x => x.codigo === '22023', 'só o prefixo, sem nome');
-  });
-  assert.deepEqual(pedidas, nomes, 'cada nome foi ao PostgREST, e só eles');
 });
