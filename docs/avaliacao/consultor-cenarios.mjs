@@ -166,13 +166,14 @@ export const CENARIOS = [
   },
   {
     id: 'objecao-pensar',
-    sobre: '"Vou pensar": não pressiona; a resposta basta, sem pergunta de venda (o prompt manda assim desde 03/11; roteiro atualizado em 25/11)',
+    sobre: '"Vou pensar": não pressiona; no máximo UMA pergunta leve (o que pesa, ou quando ela decide) e nunca promete voltar nem chamar (dono 01/12; de 03/11 a 30/11 nenhuma pergunta)',
     mensagens: [
       'Tenho uma loja de móveis planejados em Belo Horizonte e quero uma landing page para os anúncios do Instagram.',
       'Vou pensar.'
     ],
     espera: [
-      { tipo: 'resposta_nao', turno: 2, padrao: /\?/ }
+      { tipo: 'resposta_nao', turno: 2, padrao: /\?[^?]*\?/ },
+      { tipo: 'resposta_nao', turno: 2, padrao: /(?<!não )(vou|irei|posso) (voltar|te chamar|te procurar|te lembrar|te escrever|entrar em contato)|volto (dia|amanhã|a falar)|retorno (dia|amanhã)|\bte (chamo|aviso|procuro|lembro|escrevo)\b|entro em contato/i }
     ]
   },
   {

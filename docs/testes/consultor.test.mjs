@@ -331,6 +331,21 @@ test('vendedor: o prompt traz a persona, as objeções e o que nunca dizer', () 
   assert.match(s, /Todo o resto você não confirma: contrato, CNPJ, outra garantia, qualquer preço do atendente de IA/, 'o que o Zero não confirma (31/10; o código é do cliente desde 14/11)');
 });
 
+test('vou pensar (dono 01/12): uma pergunta leve ou combinar o dia em que ela volta, sem o Zero prometer voltar', () => {
+  const s = montarSistema(REGRAS);
+  const i = s.indexOf('Vou pensar:');
+  assert.ok(i > 0, 'falta o trecho Vou pensar:');
+  const fim = s.indexOf('Sócio, esposa, contador', i);
+  assert.ok(fim > i, 'falta o trecho seguinte (Sócio, esposa, contador)');
+  const trecho = s.slice(i, fim);
+  assert.match(trecho, /valor ou momento/, 'a pergunta leve: o que pesa, valor ou momento');
+  assert.match(trecho, /quando ela acha que decide/, 'a segunda saída: combinar o dia');
+  assert.match(trecho, /é só voltar aqui nesse dia, sem prometer que a conversa fica guardada/, 'quem volta é ela, e a conversa pode se perder (retenção de 60 dias, sessão do aparelho)');
+  assert.match(trecho, /não diga que vai voltar, chamar, procurar nem lembrar/, 'o Zero não fala primeiro (regra 3 e janela de 24 h do Zap)');
+  assert.match(trecho, /no máximo UMA pergunta/, 'uma pergunta só');
+  assert.match(s, /deixe a resposta bastar, sem pergunta de venda \(no 'vou pensar', vale só a pergunta leve acima\)/, 'a regra geral de hesitação não contradiz a pergunta leve do vou pensar');
+});
+
 test('vendedor: a dor vem antes do formato, a recomendação vem com o preço, e quem quer fechar fecha', () => {
   const base = { negocio: { segmento: 'clínica de estética' }, objetivos: ['agendamentos'] };
   const dor = proximoPasso({ etapa: 'descoberta', briefing: base, estimativa: null });
