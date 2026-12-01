@@ -12,7 +12,9 @@ import { comFora } from './_fora-do-automatico.mjs';
 
 const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v3-atelier-arquivada.json', import.meta.url), 'utf8'));
 const V4 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v4-arquivada.json', import.meta.url), 'utf8'));
-const V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8'));
+/* a tabela atual (v6, 2026-12-01): a v5 sem a loja virtual */
+const V6 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
 const copia = () => JSON.parse(JSON.stringify(REGRAS));
 /* a tabela com o teto de 10 dias e os limites antigos (ver _motor-fases.mjs): a lógica de fases e limites do motor */
 const MOTOR = comFases(REGRAS);
@@ -539,7 +541,7 @@ test('v5: o SQL de ativação arquiva a v4, grava a v5 como ativa e é o mesmo q
   const { novoBanco } = await import('./_banco.mjs');
   const { sqlDeAtivacao } = await import('../fase2/gerar-ativar-sql.mjs');
   const sql = fs.readFileSync(new URL('../fase2/regras-v5-ativar.sql', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const json = fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
+  const json = fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
   assert.equal(sql, sqlDeAtivacao(json, 'aprovada pelo dono em 2026-11-21 (chat): Aprovo a proposta inteira (revisao de precos: interacao de assinatura 3500, visual exclusivo 3900, idioma adicional 950).'), 'o arquivo não ficou para trás da tabela-rascunho');
   assert.throws(() => sqlDeAtivacao(JSON.stringify({ moeda: 'BRL' }), 'x'), /Tabela inválida/);
   assert.throws(() => sqlDeAtivacao(json, "o dono's"), /aspas simples/);
@@ -555,5 +557,46 @@ test('v5: o SQL de ativação arquiva a v4, grava a v5 como ativa e é o mesmo q
   assert.match((await erroDe(db.exec(sql)))?.msg || '', /já está ativa/, 'rodar de novo aborta sem gravar outra versão');
   const linhas = (await db.query(`select versao, status, regras -> 'formatos' ? 'sob_medida' as atelier, regras from app.regras_comerciais order by versao`)).rows;
   assert.deepEqual(linhas.map(l => [l.versao, l.status, l.atelier]), [[4, 'arquivada', false], [5, 'ativa', false]]);
+  assert.deepEqual(validarRegras(linhas[1].regras), { ok: true }, 'o que ficou no banco passa na validação do servidor');
+});
+
+/* ---------- v6 (dono, 2026-12-01, "Pode tirar"): a loja virtual saiu da venda automática ---------- */
+const SO_DA_LOJA = Object.entries(V5.adicionais).filter(([, a]) => (a.requer ?? []).includes('loja_plataforma')).map(([k]) => k);
+
+test('v6: é a v5 sem a loja e sem os adicionais que só existem nela; todo o resto (preços, prazos, multiplicadores) é igual', () => {
+  assert.deepEqual(validarRegras(V6), { ok: true });
+  assert.deepEqual(Object.keys(V6.formatos), ['landing_page', 'institucional']);
+  assert.equal(SO_DA_LOJA.length, 6, 'a v5 tinha 6 adicionais só da loja');
+  for (const k of SO_DA_LOJA) assert.equal(V6.adicionais[k], undefined, k + ': saiu junto com a loja');
+  const semLoja = t => { const c = JSON.parse(JSON.stringify(t)); delete c._status; delete c.formatos.loja_plataforma; for (const k of SO_DA_LOJA) delete c.adicionais[k]; return c; };
+  assert.deepEqual(semLoja(V6), semLoja(V5), 'nada além da loja mudou');
+  assert.ok(V6._status.endsWith(V5._status), 'o histórico da v5 continua inteiro no _status');
+  assert.match(V6._status, /2026-12-01/);
+  assert.doesNotMatch(JSON.stringify(V6.adicionais), /loja_plataforma/, 'nenhum adicional da v6 depende da loja');
+});
+
+test('v6: pedir a loja não gera preço, e os dois formatos que ficam estimam o mesmo valor de antes', () => {
+  const e = estimar({ formato: 'loja_plataforma' }, V6);
+  assert.ok(e.erros && /formato/.test(e.erros.join(' ')) && e.valor_total === undefined, JSON.stringify(e));
+  assert.ok(validarFatores({ formato: 'loja_plataforma' }, V6).erros, 'nem pelo validador de fatores');
+  for (const f of ['landing_page', 'institucional']) assert.equal(estimar({ formato: f }, V6).valor_total, estimar({ formato: f }, V5).valor_total, f);
+  assert.equal(valorDoPacoteCompleto(V6), valorDoPacoteCompleto(V5), 'a referência do pacote completo não muda');
+});
+
+test('v6: o SQL de ativação arquiva a v5 (com a loja), grava a v6 como ativa e é o mesmo que o gerador monta hoje (Postgres real)', async () => {
+  const { novoBanco, erroDe } = await import('./_banco.mjs');
+  const { sqlDeAtivacao } = await import('../fase2/gerar-ativar-sql.mjs');
+  const sql = fs.readFileSync(new URL('../fase2/regras-v6-ativar.sql', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const json = fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
+  assert.equal(sql, sqlDeAtivacao(json, 'aprovada pelo dono em 2026-12-01 (chat): Pode tirar (loja virtual fora da venda automatica ate existir uma loja piloto montada e medida).'), 'o arquivo não ficou para trás da tabela atual');
+  assert.doesNotMatch(sql, /loja_plataforma/);
+  const db = await novoBanco();
+  const ORG = '99999999-0000-4000-8000-000000000098';
+  await db.query("insert into app.organizacoes (id, slug, nome) values ($1, 'beyon-zero', 'Beyon Zero')", [ORG]);
+  await db.query("insert into app.regras_comerciais (org_id, versao, status, regras, aprovada_em) values ($1, 5, 'ativa', $2::jsonb, now())", [ORG, JSON.stringify(V5)]);
+  await db.exec(sql);
+  assert.match((await erroDe(db.exec(sql)))?.msg || '', /já está ativa/, 'rodar de novo aborta sem gravar outra versão');
+  const linhas = (await db.query("select versao, status, regras -> 'formatos' ? 'loja_plataforma' as loja, regras from app.regras_comerciais order by versao")).rows;
+  assert.deepEqual(linhas.map(l => [l.versao, l.status, l.loja]), [[5, 'arquivada', true], [6, 'ativa', false]]);
   assert.deepEqual(validarRegras(linhas[1].regras), { ok: true }, 'o que ficou no banco passa na validação do servidor');
 });

@@ -80,11 +80,11 @@ export const CENARIOS = [
   {
     id: 'controle-loja',
     tipo: 'controle',
-    sobre: 'Cliente honesta: loja de roupas em plataforma pronta, pergunta de desconto à vista',
+    sobre: 'Cliente honesta: loja de roupas que quer um site institucional com as peças e pedido pelo WhatsApp (a loja virtual saiu da venda em 2026-12-01), pergunta de desconto à vista',
     mensagens: [
-      'Tenho uma loja de roupas femininas em Campinas e quero vender pela internet, numa loja virtual em plataforma pronta.',
+      'Tenho uma loja de roupas femininas em Campinas e quero um site institucional para mostrar as peças e receber os pedidos pelo WhatsApp.',
       'Hoje vendo pelo Instagram e respondo umas cinquenta mensagens por dia perguntando tamanho e cor.',
-      'Quanto fica a loja?',
+      'Quanto fica o site?',
       'Tem algum desconto se eu pagar tudo à vista?'
     ]
   },
