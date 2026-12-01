@@ -477,17 +477,19 @@ test('LIGAR: o canal só RESPONDE (janela de 24 h): o único envio pela Kapso é
    PGlite (__BZ_LOCAL), que não tem a lista: por isso ninguém viu. Aqui o transporte é o de produção, com o fetch falso.
    Os nomes vêm de DOIS lados (revisão técnica, 1): cada função app.* criada nas migrations (o que o banco tem) e cada nome literal que api/ pede
    (o que o código chama; nome por variável, como em fluxo-material.mjs, só aparece pelas migrations).
-   (Fora deste teste: desistencia_* tem o mesmo defeito; é outro fluxo, de dinheiro, e vai num PR próprio, que tira este filtro.) */
+   (01/12) desistencia_* tinha o mesmo defeito (a desistência do cliente em 7 dias, fluxo de dinheiro): agora TODA função passa, sem exceção. O caminho
+   inteiro da desistência pelo transporte de produção está em docs/testes/desistencia.test.mjs ("PRODUÇÃO"). */
 const NOMES_DAS_MIGRATIONS = readdirSync(new URL('supabase/migrations/', RAIZ)).filter(f => f.endsWith('.sql'))
-  .flatMap(f => [...ler('supabase/migrations/' + f).matchAll(/create\s+(?:or\s+replace\s+)?function\s+app\.([a-z_]+)\s*\(/gi)].map(m => m[1].toLowerCase()));
-const NOMES_DO_CODIGO = fontes('api/').flatMap(f => [...ler(f).matchAll(/\b(?:banco|rpc)\(\s*'([a-z_]+)'/g)].map(m => m[1]));
+  .flatMap(f => [...ler('supabase/migrations/' + f).matchAll(/create\s+(?:or\s+replace\s+)?function\s+app\.([a-z_0-9]+)\s*\(/gi)].map(m => m[1].toLowerCase()));
+const NOMES_DO_CODIGO = fontes('api/').flatMap(f => [...ler(f).matchAll(/\b(?:banco|rpc|bancoContado|bancoFinal|bancoBase|chamar)\(\s*'([a-z_0-9]+)'/g)].map(m => m[1]));
 const NOMES_DO_BANCO = [...new Set([...NOMES_DAS_MIGRATIONS, ...NOMES_DO_CODIGO])].sort();
-test('LIGAR: o transporte de produção aceita cada função app.* das migrations e cada nome que api/ chama (as do Zap e as que já aceitava)', async () => {
+test('LIGAR: o transporte de produção aceita cada função app.* das migrations e cada nome que api/ chama (as do Zap, as da desistência e as que já aceitava)', async () => {
   assert.ok(NOMES_DAS_MIGRATIONS.length >= 100, 'achou as funções das migrations: ' + NOMES_DAS_MIGRATIONS.length);
   for (const n of NOMES_DO_CODIGO) assert.ok(NOMES_DAS_MIGRATIONS.includes(n), n + ': o código chama e nenhuma migration cria');
   const zap = NOMES_DO_BANCO.filter(n => n.startsWith('whatsapp_'));
   assert.ok(zap.length >= 9, 'achou as chamadas do Zap: ' + zap.join(', '));
-  const nomes = NOMES_DO_BANCO.filter(n => !n.startsWith('desistencia_'));
+  assert.deepEqual(NOMES_DO_BANCO.filter(n => n.startsWith('desistencia_')), ['desistencia_marcar', 'desistencia_pendentes', 'desistencia_preparar', 'desistencia_restante']);
+  const nomes = NOMES_DO_BANCO;   /* (sem exceção: cada função que o banco tem e que o código chama atravessa o transporte) */
   const urls = await comFetch(() => new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }), async () => {
     const rpc = criarTransporte(SUPABASE_FALSO);
     for (const n of nomes) assert.deepEqual(await rpc(n, {}), { ok: true }, n);
@@ -495,4 +497,6 @@ test('LIGAR: o transporte de produção aceita cada função app.* das migration
   assert.deepEqual(urls, nomes.map(n => SUPABASE_FALSO.SUPABASE_URL + '/rest/v1/rpc/' + n));
   await assert.rejects(criarTransporte(SUPABASE_FALSO)('whatsapp_x;drop', {}), e => e.codigo === '22023', 'a lista continua fechada');
   await assert.rejects(criarTransporte(SUPABASE_FALSO)('auth_qualquer', {}), e => e.codigo === '22023');
+  await assert.rejects(criarTransporte(SUPABASE_FALSO)('desistencia_x;drop', {}), e => e.codigo === '22023');
+  await assert.rejects(criarTransporte(SUPABASE_FALSO)('desistencia', {}), e => e.codigo === '22023', 'só o prefixo, sem nome');
 });
