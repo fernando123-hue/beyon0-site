@@ -4,7 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, createHash } from 'node:crypto';
-import { receber, LIMITE_BYTES } from '../../api/whatsapp.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { receber, LIMITE_BYTES, ligado } from '../../api/whatsapp.mjs';
+import { parse as lerJsonc } from '../../cloudflare/jsonc.mjs';
+import { criarTransporte } from '../../api/_vendas/transporte.mjs';
+import { TETO_CANAL_PADRAO, TETO_NUMERO } from '../../api/_whatsapp/responder.mjs';
 import { assinaturaValida, lerMensagem, criarRepetidos, IDADE_MAX_MS, FUTURO_MAX_MS } from '../../api/_whatsapp/entrada.mjs';
 import { criarRoteador, ROTAS } from '../../cloudflare/rotas.mjs';
 
@@ -380,4 +384,108 @@ test('ligada SEM segredo, pelo roteador: oculta em qualquer método (sem 405 com
   const { oculta } = await import('../../api/whatsapp.mjs');
   assert.equal(oculta({ WHATSAPP_LIGADO: 'ligado', KAPSO_WEBHOOK_SEGREDO: SEGREDO }, l => linhas.push(l)), false, 'ligada e com segredo: aparece');
   assert.equal(oculta({}, l => linhas.push(l)), true);
+});
+
+/* ---- LIGAR em produção (01/12; dono 30/11 ~10h20: testar primeiro no número sandbox da Kapso). O interruptor mora no wrangler.jsonc
+   (versão e revisão; valor posto no painel da Cloudflare é sobrescrito a cada publicação). Desligar = "" no bloco da produção (PR de uma linha) ---- */
+const WRANGLER = lerJsonc(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
+const BLOCOS_PREVIA = [['staging (env.previa)', WRANGLER.env.previa.vars], ['prévias de branch (env.previa.previews)', WRANGLER.env.previa.previews.vars]];
+const SUPABASE_FALSO = { SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', SUPABASE_CHAVE_SECRETA: 'sb_secret_' + 'x'.repeat(30) };
+const RAIZ = new URL('../../', import.meta.url);
+const fontes = pasta => readdirSync(new URL(pasta, RAIZ), { recursive: true }).map(f => pasta + String(f).replaceAll('\\', '/')).filter(f => /\.m?js$/.test(f));
+const ler = f => readFileSync(new URL(f, RAIZ), 'utf8');
+/* troca o fetch global por um falso durante fn (o transporte e a Kapso usam o global) e devolve as URLs pedidas */
+async function comFetch(falso, fn) {
+  const original = globalThis.fetch, urls = [];
+  globalThis.fetch = async (u, init) => { urls.push(String(u)); return falso(String(u), init); };
+  try { await fn(urls); } finally { globalThis.fetch = original; }
+  return urls;
+}
+
+test('LIGAR: a produção liga o canal com a palavra exata (WHATSAPP_LIGADO = "ligado")', () => {
+  assert.equal(WRANGLER.vars.WHATSAPP_LIGADO, 'ligado');
+  assert.equal(ligado(WRANGLER.vars), true);
+});
+test('LIGAR: o staging e as prévias de branch ficam DESLIGADOS, com a var vazia escrita (a Kapso aponta só para a produção)', () => {
+  for (const [nome, vars] of BLOCOS_PREVIA) {
+    assert.equal(vars.WHATSAPP_LIGADO, '', nome);
+    assert.equal(ligado(vars), false, nome);
+  }
+});
+test('LIGAR: só a palavra exata liga; caixa, espaço, sinônimo ou outro tipo = desligado', () => {
+  for (const v of [undefined, null, '', ' ', 'Ligado', 'LIGADO', ' ligado', 'ligado ', 'ligado\n', 'ligada', '1', 'true', 'sim', 'on', true, 1, ['ligado'], { toString: () => 'ligado' }]) {
+    assert.equal(ligado({ WHATSAPP_LIGADO: v }), false, JSON.stringify(String(v)));
+  }
+  assert.equal(ligado(null), false);
+  assert.equal(ligado(undefined), false);
+  assert.equal(ligado({ WHATSAPP_LIGADO: 'ligado' }), true);
+});
+test('LIGAR: nenhum segredo da Kapso em vars de bloco nenhum (são segredos do Worker) e o teto do canal fica no padrão do código', () => {
+  for (const vars of [WRANGLER.vars, ...BLOCOS_PREVIA.map(b => b[1])]) {
+    for (const k of ['KAPSO_API_KEY', 'KAPSO_WEBHOOK_SEGREDO', 'WHATSAPP_TETO_DIA']) assert.ok(!(k in vars), k + ' em vars');
+  }
+  assert.equal(TETO_CANAL_PADRAO, 100, 'respostas do canal em 24 h (~US$ 0,05 cada)');
+  assert.equal(TETO_NUMERO, 30, 'respostas por número em 24 h');
+});
+test('LIGAR: com as vars REAIS da produção e SEM o segredo do webhook, a rota some (404 em todo método, sem allow) e nada roda', async () => {
+  const rotear = criarRoteador(ROTAS);
+  for (const segredo of [undefined, '', 'curto'.repeat(6)]) {
+    const env = { ...WRANGLER.vars, ...(segredo === undefined ? {} : { KAPSO_WEBHOOK_SEGREDO: segredo }) };
+    for (const metodo of ['GET', 'POST', 'OPTIONS', 'PUT']) {
+      const r = await rotear(pedido({ metodo }), env, ctxFalso());
+      assert.equal(r.status, 404, metodo + ' ' + JSON.stringify(segredo));
+      assert.equal(r.headers.get('allow'), null, metodo);
+    }
+    const c = await chamar(pedido(), env);
+    assert.equal(c.resp.status, 404);
+    assert.equal(c.vistas.length, 0);
+  }
+});
+test('LIGAR: com as vars reais + o segredo, assinatura ausente, errada ou feita com outro segredo = 401 e nada roda', async () => {
+  const env = { ...WRANGLER.vars, KAPSO_WEBHOOK_SEGREDO: SEGREDO };
+  const cru = JSON.stringify(corpoDe());
+  const trocada = assinar(cru).slice(0, -1) + (assinar(cru).endsWith('0') ? '1' : '0');   /* (maiúsculas são o mesmo hex: aceitar é certo) */
+  for (const assinatura of [null, '', '0'.repeat(64), assinar('{}'), assinar(cru, 'x'.repeat(40)), trocada, assinar(cru) + '00']) {
+    const c = await chamar(pedido({ cru, assinatura }), env);
+    assert.equal(c.resp.status, 401, JSON.stringify(assinatura));
+    assert.equal(c.vistas.length, 0);
+  }
+  const certo = await chamar(pedido(), env);
+  assert.equal(certo.resp.status, 200);
+  assert.equal(certo.vistas.length, 1, 'assinada certa: segue para o processar');
+});
+test('LIGAR: com as vars reais + o segredo mas SEM a chave da Kapso ou SEM o banco, ninguém recebe resposta (só anota no log, sem rede)', async () => {
+  for (const extra of [{}, { KAPSO_API_KEY: 'k'.repeat(32) }, SUPABASE_FALSO]) {
+    const urls = await comFetch(() => { throw new Error('rede proibida aqui'); }, async () => {
+      const c = await chamar(pedido(), { ...WRANGLER.vars, KAPSO_WEBHOOK_SEGREDO: SEGREDO, ...extra }, { processar: undefined });
+      assert.equal(c.resp.status, 200);
+      assert.ok(c.linhas.some(l => /^recebida/.test(l)), c.linhas.join('\n'));
+    });
+    assert.deepEqual(urls, [], Object.keys(extra).join(','));
+  }
+});
+test('LIGAR: o canal só RESPONDE (janela de 24 h): o único envio pela Kapso é o do responder do webhook; nenhuma rotina, cron ou outra rota envia', () => {
+  const codigo = [...fontes('api/'), ...fontes('cloudflare/')];
+  assert.deepEqual(codigo.filter(f => /\.enviarTexto\s*\(/.test(ler(f))), ['api/_whatsapp/responder.mjs']);
+  assert.deepEqual(codigo.filter(f => /kapso\.mjs['"]|api\.kapso\.ai/.test(ler(f))).sort(), ['api/_whatsapp/kapso.mjs', 'api/_whatsapp/responder.mjs', 'api/whatsapp.mjs']);
+  assert.deepEqual(codigo.filter(f => /_whatsapp\/responder\.mjs['"]/.test(ler(f))), ['api/whatsapp.mjs'], 'o responder só nasce no webhook (mensagem que a pessoa mandou)');
+  assert.ok(IDADE_MAX_MS <= 15 * 60e3, 'mensagem com mais de 15 min não é respondida');
+});
+
+/* (achado ao ligar, 01/12) o transporte de PRODUÇÃO (PostgREST, api/_vendas/transporte.mjs) só aceitava vendas_, pagamentos_, rotinas_ e atendente_:
+   as funções do Zap (whatsapp_*) davam 22023 "função inválida" e TODA mensagem virava a frase fixa "Tive um problema". Os testes do Zap rodam no
+   PGlite (__BZ_LOCAL), que não tem a lista: por isso ninguém viu. Aqui o transporte é o de produção, com o fetch falso.
+   (Fora deste teste: desistencia_* tem o mesmo defeito; é outro fluxo, de dinheiro, e vai num PR próprio.) */
+const NOMES_DO_BANCO = [...new Set(fontes('api/').flatMap(f => [...ler(f).matchAll(/\b(?:banco|rpc)\(\s*'([a-z_]+)'/g)].map(m => m[1])))].sort();
+test('LIGAR: o transporte de produção aceita cada função do banco que o Zap chama (e as que já aceitava)', async () => {
+  const zap = NOMES_DO_BANCO.filter(n => n.startsWith('whatsapp_'));
+  assert.ok(zap.length >= 9, 'achou as chamadas do Zap: ' + zap.join(', '));
+  const nomes = NOMES_DO_BANCO.filter(n => !n.startsWith('desistencia_'));
+  const urls = await comFetch(() => new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }), async () => {
+    const rpc = criarTransporte(SUPABASE_FALSO);
+    for (const n of nomes) assert.deepEqual(await rpc(n, {}), { ok: true }, n);
+  });
+  assert.deepEqual(urls, nomes.map(n => SUPABASE_FALSO.SUPABASE_URL + '/rest/v1/rpc/' + n));
+  await assert.rejects(criarTransporte(SUPABASE_FALSO)('whatsapp_x;drop', {}), e => e.codigo === '22023', 'a lista continua fechada');
+  await assert.rejects(criarTransporte(SUPABASE_FALSO)('auth_qualquer', {}), e => e.codigo === '22023');
 });
