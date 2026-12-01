@@ -52,8 +52,8 @@ html.js .planta:not(.is-viva) :is(.planta__formatos, .planta__frase, .planta__re
 .planta:not(.is-viva) .planta__moldura { transform: translate(-50%, -50%) scale(.28); }
 @media (max-width: 720px) { .planta:not(.is-viva) .planta__moldura { transform: translate(-50%, -50%) scale(.19); } }
 
-/* ---------- o tipo de site: três abas sobre uma linha só; a escolhida acende a luz embaixo ---------- */
-/* (eram quatro até 2026-11-08, com a experiência digital/Atelier; com três, a linha só cabe em todo tamanho de cartão) */
+/* ---------- o tipo de site: duas abas sobre uma linha só; a escolhida acende a luz embaixo ---------- */
+/* (eram quatro até 2026-11-08, com a experiência digital/Atelier, e três até 2026-12-01, com a loja; com duas, a linha cabe em todo tamanho de cartão) */
 .planta__formatos { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 14px; border-bottom: 1px solid var(--line-2); }
 .planta__formato {
   position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 4px;

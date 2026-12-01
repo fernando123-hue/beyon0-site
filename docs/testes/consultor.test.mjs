@@ -142,7 +142,8 @@ test('próximo passo: o código diz ao modelo o que fazer agora, pela ordem do f
   assert.match(naoFaz, /chame estimar sem ela/i, 'quem segue sem a área sai do passo');
   /* v6 (dono, 2026-12-01): sem a loja na tabela, o Zero diz com franqueza que ainda não faz e oferece o site com as peças e o WhatsApp */
   const lojaV6 = p(loja, { regras: REGRAS });
-  assert.match(lojaV6, /ainda não faz/);
+  assert.match(lojaV6, /não faz isso hoje/);
+  assert.doesNotMatch(lojaV6, /(?<!não )chame encaminhar_diagnostico/i, 'como a área restrita: diz que não faz, sem prometer conversa nem contato');
   assert.match(lojaV6, /WhatsApp para pedir/);
   assert.doesNotMatch(lojaV6, /plataforma pronta|Nuvemshop|Shopify|loja_plataforma/, 'não oferece o que a tabela não tem');
   assert.doesNotMatch(lojaV6, /(?<!não )chame estimar(?! sem ela| com a loja)/i, 'não estima a loja');
@@ -304,6 +305,9 @@ test('loja e área restrita só aparecem para o modelo se a tabela ATIVA as traz
   const v2 = montarSistema(comArea(REGRAS_V5));   /* (a área automática da v2; a tabela de 2026-10-14 a tirou do automático; a loja só até a v5) */
   assert.match(v2, /Loja virtual: vender online/);
   assert.doesNotMatch(montarSistema(REGRAS), /Loja virtual: vender online/, 'v6: a tabela atual não tem a loja, o modelo não a vende');
+  assert.doesNotMatch(montarSistema(REGRAS), /a loja só se ela quer|os de loja só na loja/, 'v6: nenhuma frase do prompt manda recomendar a loja');
+  assert.match(montarSistema(REGRAS), /não faz hoje[^\n]*loja virtual, com carrinho e pagamento no site/i, 'v6: a loja entra na lista do que a Beyon não faz hoje');
+  assert.match(montarSistema(REGRAS_V5), /a loja só se ela quer carrinho e pagamento no site/, 'v5: a loja ainda é recomendada');
   assert.match(v2, /Área restrita com login[^\n]*login próprio costuma não ser viável/);
   assert.doesNotMatch(montarSistema(REGRAS), /Área restrita com login \(para associados/, 'a tabela atual não orça a área: o modelo não a vende como adicional');
   const antiga = JSON.parse(JSON.stringify(REGRAS));
@@ -314,7 +318,8 @@ test('loja e área restrita só aparecem para o modelo se a tabela ATIVA as traz
   assert.doesNotMatch(s, /Loja virtual: vender online|Área restrita com login \(para associados/, 'não vende o que não orça');
   const loja = { negocio: { segmento: 'loja de roupas' }, objetivos: ['vender'], projeto: { formato: 'institucional' }, funcionalidades: ['loja'] };
   const p = proximoPasso({ etapa: 'descoberta', briefing: loja, estimativa: null, regras: antiga });
-  assert.match(p, /ainda não faz[\s\S]*encaminhar_diagnostico/);
+  assert.match(p, /não faz isso hoje/);
+  assert.doesNotMatch(p, /(?<!não )chame encaminhar_diagnostico/i);
   assert.doesNotMatch(p, /loja_plataforma/, 'não manda usar um formato que a tabela não tem');
 });
 
@@ -474,7 +479,7 @@ test('instruções: o que a Beyon Zero não faz hoje, sem diagnóstico nem Whats
   const s = montarSistema(REGRAS);
   const linha = s.split('\n').find(l => l.startsWith('A Beyon Zero não faz hoje'));
   assert.ok(linha, 'a linha do que não faz');
-  for (const item of ['área restrita com login', 'sistema ou painel sob medida', 'loja feita do zero, em código próprio']) assert.ok(linha.includes(item), item);
+  for (const item of ['área restrita com login', 'sistema ou painel sob medida', 'loja feita do zero, em código próprio', 'loja virtual, com carrinho e pagamento no site']) assert.ok(linha.includes(item), item);
   assert.match(linha, /com honestidade/);
   assert.doesNotMatch(linha, /(?<!não )chame encaminhar_diagnostico|(?<!sem prometer conversa nem )WhatsApp/, 'não manda para o diagnóstico: ' + linha);
   assert.doesNotMatch(s, /Fora da estimativa automática/, 'a tabela não tem item fora do automático');
@@ -482,10 +487,10 @@ test('instruções: o que a Beyon Zero não faz hoje, sem diagnóstico nem Whats
   assert.doesNotMatch(diag, /fora da estimativa automática|loja virtual com pagamento/i, 'a ferramenta não manda para o diagnóstico o que saiu da venda: ' + diag);
   assert.ok(diag.includes('Não chame porque a pessoa pediu algo que a Beyon Zero não faz hoje: área restrita com login, sistema ou painel sob medida, loja feita do zero'), 'e diz para não chamar por isso: ' + diag);
   /* uma tabela antiga, com os itens fora do automático: como antes (diagnóstico) e sem a linha do que não faz */
-  const antiga = montarSistema(comFora(REGRAS));
+  const antiga = montarSistema(comFora(REGRAS_V5));
   assert.match(antiga, /Fora da estimativa automática \(vão para uma conversa de diagnóstico\): [^\n]*Área restrita com login/);
   assert.doesNotMatch(antiga, /A Beyon Zero não faz hoje/);
-  assert.match(ferramentas(comFora(REGRAS)).find(f => f.name === 'encaminhar_diagnostico').description, /Área restrita com login/);
+  assert.match(ferramentas(comFora(REGRAS_V5)).find(f => f.name === 'encaminhar_diagnostico').description, /Área restrita com login/);
 });
 
 /* dono, 2026-10-28: "se o trabalho não couber em 10 dias úteis, crie uma métrica para analisar e aumentar a quantidade de
