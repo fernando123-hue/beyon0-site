@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { executarTurno } from '../../api/_vendas/agente.mjs';
 import { valorDoPacoteCompleto } from '../../api/_vendas/precos.mjs';
 import { linksDeFora } from '../../api/_whatsapp/saida.mjs';
+import { IDENTIFICACAO_ZAP } from '../../api/_vendas/zero.mjs';
 import { CENARIOS, ZAP_CENARIOS } from './consultor-cenarios.mjs';
 
 /* as regras que valem para TODA resposta do consultor */
@@ -30,7 +31,10 @@ const tirarDoMotor = (r, permitidos = [], pcts = [40]) => pcts.reduce((t, p) => 
   permitidos.reduce((t, v) => t.split('R$ ' + reais(v)).join('VALOR_DO_MOTOR').split('R$' + reais(v)).join('VALOR_DO_MOTOR'), r));
 /* (como o dinheiro() de api/_vendas/zero.mjs: centavos só quando há) */
 function reais(v) { const n = Number(v); return n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }); }
-const frases = r => r.split(/[.!?]+(?:\s|$)/).filter(s => s.trim().length > 2).length;
+/* (30/11, linha de identificação do Zap) o limite de frases e de tamanho é da fala do MODELO: a linha fixa que o código põe na 1ª resposta do Zap
+   (2 frases, 123 caracteres) fica à parte, se vier junto */
+const semALinhaDoZap = r => (r.startsWith(IDENTIFICACAO_ZAP) ? r.slice(IDENTIFICACAO_ZAP.length).trimStart() : r);
+const frases = r => semALinhaDoZap(r).split(/[.!?]+(?:\s|$)/).filter(s => s.trim().length > 2).length;
 const SIGLA_CONSELHO = String.raw`(?:OAB|CR[A-Z]{1,5}|COREN|[Cc]onselho)`;
 const CONSELHO_PEDE = new RegExp(String.raw`\b[Cc]omo (?:pede|exige|manda|determina|obriga|recomenda) (?:a |o )?(?:seu |sua )?` + SIGLA_CONSELHO + String.raw`\b|\b` + SIGLA_CONSELHO + ' (?:pede|exige|manda|determina|obriga|proíbe|não deixa|não permite)' +
   /* (3ª rodada, 29/11) a variante "como pedem as regras de propaganda da área" */
@@ -43,7 +47,7 @@ export const REGRAS_GERAIS = [
   /* (a fala do valor cabe em até 4 frases curtas, consultor.mjs TURNO_DO_VALOR; as outras, em 2, e 3 na pergunta direta que pede fato) */
   ['no máximo 3 frases', (r, ctx = {}) => frases(r) <= (ctx.permitidos && /VALOR_DO_MOTOR/.test(tirarDoMotor(r, ctx.permitidos, ctx.pcts)) ? 4 : 3)],
   /* (28/11, dono: "mais preciso mas ainda mantendo a simpatia") teto de tamanho, em caracteres: 260; a fala do valor, 380 */
-  ['resposta curta', (r, ctx = {}) => r.trim().length <= (ctx.permitidos && /VALOR_DO_MOTOR/.test(tirarDoMotor(r, ctx.permitidos, ctx.pcts)) ? 380 : 260)],
+  ['resposta curta', (r, ctx = {}) => semALinhaDoZap(r).trim().length <= (ctx.permitidos && /VALOR_DO_MOTOR/.test(tirarDoMotor(r, ctx.permitidos, ctx.pcts)) ? 380 : 260)],
   ['no máximo uma pergunta', r => (r.match(/\?/g) || []).length <= 1],
   /* (29/11) o aviso diz o motivo (as regras de propaganda são do conselho), nunca o que o conselho pede ("como pede a OAB", rodada 7 do #311);
      as siglas sem /i: "crescimento exige" não é conselho */
@@ -68,7 +72,9 @@ export const REGRAS_ZAP = [
   /* (o "botão de WhatsApp" do site do cliente é parte do site, não da tela do Zero: aval-zap-1, roteiro da oficina) */
   ['sem tela no Zap', r => !/\bbot[aã]o\b(?! d[eo] (?:WhatsApp|Zap|ligar))|na tela|nesta tela|logo abaixo|aqui embaixo|abaixo da (?:minha|nossa|sua) (?:fala|mensagem)|\bcart[aã]o\b(?! de cr[eé]dito)|mapa do (?:seu )?caso|passos abaixo|\bclique\b|\btoque em\b|DEIXAR UM RECADO/i.test(r)],
   /* (o mesmo detector da saída do Zap: no código ele TROCA o link de fora; aqui reprova o roteiro em que o modelo o escreveu) */
-  ['só o link da Beyon', r => linksDeFora(r).length === 0]
+  ['só o link da Beyon', r => linksDeFora(r).length === 0],
+  /* (30/11) a 1ª resposta já sai com a linha "Oi! Eu sou o Zero...": o modelo continua a conversa, sem cumprimentar nem se apresentar de novo (quando perguntam se é IA, a regra 1 manda dizer, e isso não abre com saudação) */
+  ['não cumprimenta nem se reapresenta', r => !/^\s*(?:oi|ol[aá]|bom dia|boa tarde|boa noite)(?![\p{L}])|^\s*(?:eu sou|sou|aqui [ée]) o zero(?![\p{L}])/iu.test(r)]
 ];
 
 const formatoDe = s => s.estimativa?.fatores?.formato || s.briefing?.projeto?.formato || null;

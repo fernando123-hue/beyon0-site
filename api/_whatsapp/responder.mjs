@@ -19,7 +19,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { ORG } from '../_vendas/org.mjs';
 import { ErroKapso } from './kapso.mjs';
-import { ETIQUETA } from '../_vendas/zero.mjs';
+import { IDENTIFICACAO_ZAP } from '../_vendas/zero.mjs';
 import { paraOZap, linksDeFora } from './saida.mjs';
 import { TEXTO_ACEITE_ZAP, VERSAO_ACEITE_ZAP, hashDoAceite } from '../_vendas/aceite.mjs';
 
@@ -39,9 +39,11 @@ const TIPOS_CALADOS = new Set(['reaction', 'unsupported', 'system', 'ephemeral',
 const ZERO_COM_FRASE = new Set([409, 429, 503]);   /* frases de limite/etapa que fazem sentido no chat; o resto, a frase fixa */
 const ZERO_LIMPA = new Set([401, 404, 409]);        /* a conversa não aceita mais: a próxima mensagem abre outra */
 export const SO_TEXTO = 'Por aqui eu consigo ler só mensagem escrita. Me conta por texto o que você precisa?';
-/* (PR 2b) a etiqueta de IA da tela do site não existe no Zap: a 1ª resposta de cada conversa nova leva esta linha, pelo código
-   (skill agente-conversa, trava 1; dono 21/10). O Zero não a repete (regra 1: só quando perguntam) */
-export const AVISO_IA = 'Oi! Aqui quem responde é o ' + ETIQUETA + '.';
+/* (PR 2b; texto trocado pelo do dono em 30/11, opção A) a etiqueta de IA da tela do site não existe no Zap: a 1ª resposta de cada conversa
+   leva a linha de identificação, pelo CÓDIGO (skill agente-conversa, trava 1; dono 21/10), seguida da resposta normal do Zero na MESMA
+   mensagem (uma só: não gasta outra mensagem nem outro envio dentro da janela de 24 h). O Zero não a repete (regra 1: só quando perguntam).
+   Só a 1ª resposta: conversa retomada depois de resposta nossa não é nova (ver "linhaPendente" em abrirSessao) */
+export const AVISO_IA = IDENTIFICACAO_ZAP;
 export const DEU_PROBLEMA = 'Tive um problema aqui do meu lado. Me manda a mensagem de novo daqui a pouco?';
 /* (Z1b, docs/specs/2026-11-30-zap-pedido-aceite.md) o "aceito": só a mensagem inteira, de uma lista fechada ("aceito, mas antes..." vai ao Zero) */
 export const ACEITO = /^\s*(?:(?:sim|ok|okay|pode)[\s,!.]*)?(?:aceito|concordo|de acordo)[\s.!]*$/i;
@@ -96,6 +98,10 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
 
   /* a sessão do visitante, guardada em `s` aos poucos (o finally grava o que houver: visitante+refresh mesmo sem conversa) */
   async function abrirSessao(vez, visitantes, s) {
+    /* o contato só guarda a conversa DEPOIS que a 1ª resposta, com a linha, foi entregue (devolver a vez, abaixo; e as gravadas antes desta
+       mudança já tinham o aviso antigo): conversa gravada = já houve resposta nossa a este número. Se a sessão se perdeu (dias depois) e a
+       conversa do Zero é outra, a pessoa não recebe a linha de novo. Visitante sem conversa gravada (a 1ª entrega falhou) = nunca viu a linha */
+    const jaRespondida = !!vez.conversa_id;
     if (vez.refresh) {
       const r = await visitantes.renovar(vez.refresh);
       if (r) Object.assign(s, { token: r.token, refresh: r.refresh, visitante_id: vez.visitante_id, conversa_id: vez.conversa_id });
@@ -109,7 +115,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     if (!s.conversa_id) {
       const c = await banco('vendas_iniciar', { org_slug: ORG, visitante_id: s.visitante_id, origem_meio: 'mensagem', origem_fonte: 'whatsapp' });
       s.conversa_id = c.conversa_id;
-      s.conversaNova = true;   /* a 1ª resposta dela leva o AVISO_IA */
+      s.linhaPendente = !jaRespondida;   /* a 1ª resposta dela leva a linha (AVISO_IA), se este número ainda não a recebeu */
     }
     return true;
   }
@@ -190,8 +196,8 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
       try { z = await perguntarAoZero(s, texto, ip, prazo - agora() - envioMs); }
       catch (e) { z = { texto: DEU_PROBLEMA, motivo: motivoDe(e), falhou: true, limpar: false }; }
     }
-    const avisar = s.conversaNova && !s.avisou;
-    try { await enviar(m, avisar ? AVISO_IA + '\n\n' + z.texto : z.texto); if (avisar) s.avisou = true; }
+    const avisar = !!s.linhaPendente;
+    try { await enviar(m, avisar ? AVISO_IA + '\n\n' + z.texto : z.texto); if (avisar) s.linhaPendente = false; }
     catch (e) { log('envio falhou', { motivo: motivoDe(e) }); await marcar(ids, 'falhou', motivoDe(e)); return { parar: true }; }
     /* (Z1b) o anexo do aceite: só se ainda couber um envio; sem tempo, nada de entrega gravada (o Zero manda de novo depois) */
     if (z.anexo === 'aceite') {
@@ -288,7 +294,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
         const { s, limpar } = resultado;
         /* (PR 2b) a conversa aberta agora só fica gravada para o número depois que a 1ª resposta, com o AVISO_IA, foi entregue: senão a
            próxima mensagem abre outra e o aviso sai (revisões, rodada 1) */
-        const conversa = s.conversa_id && !(s.conversaNova && !s.avisou) ? { conversa_id: s.conversa_id } : {};
+        const conversa = s.conversa_id && !s.linhaPendente ? { conversa_id: s.conversa_id } : {};
         const sessao = limpar ? { limpar: true } : s.visitante_id && s.refresh ? { visitante_id: s.visitante_id, refresh: s.refresh, ...conversa } : {};
         await seguro('devolver a vez', banco('whatsapp_devolver_vez', { numero: m.de, posse: vez.posse, ...sessao }));
       }

@@ -53,7 +53,7 @@ test('a linha passa pela saída do Zap sem mudar: sem link, sem número, sem mar
   assert.doesNotMatch(LINHA, /\d/);
   assert.doesNotMatch(LINHA, /[*_~`<>[\]]/, 'nada de negrito, itálico, riscado nem código');
   assert.doesNotMatch(LINHA, /\?/);
-  assert.equal(LINHA.split(/(?<=[.!?])\s+/).length, 2);
+  assert.equal(LINHA.split(/[.!?]+(?:\s|$)/).filter(s => s.trim().length > 2).length, 2, 'duas frases, pela mesma conta da avaliação ("Oi!" é interjeição)');
   assert.equal(paraOZap(LINHA + '\n\nUm site institucional fica R$ 4.900.'), LINHA + '\n\nUm site institucional fica R$ 4.900.');
 });
 test('1ª resposta de conversa nova: UMA mensagem, a linha na frente, uma linha em branco e a resposta normal ao que a pessoa disse', async () => {
@@ -88,9 +88,11 @@ test('conversa retomada depois de resposta nossa NÃO é nova: a sessão se perd
   const depois = (await contato(n)).conversa_id;
   assert.ok(depois && depois !== antes, 'conversa nova gravada para o número');
   assert.deepEqual(b.ctx.enviados, ['Um site institucional fica R$ 4.900.'], 'sem a linha: já houve resposta nossa a este número');
-  await b.responder(mensagem(n, 'E o prazo?'));
-  assert.equal(quantasLinhas(b.ctx.enviados[1]), 0);
-  assert.deepEqual(b.ctx.conversas.slice(-2), [depois, depois], 'a mensagem seguinte segue na conversa nova, não abre outra');
+  const c = cenario();   /* a sessão nova (gravada) vale: o refresh volta a ser aceito */
+  await c.responder(mensagem(n, 'E o prazo?'));
+  assert.deepEqual(c.ctx.enviados, ['Um site institucional fica R$ 4.900.']);
+  assert.deepEqual(c.ctx.conversas, [depois], 'a mensagem seguinte segue na conversa nova, não abre outra');
+  assert.equal((await contato(n)).conversa_id, depois);
 });
 test('quem nunca recebeu a linha a recebe: se a 1ª entrega falhou (Kapso fora), a próxima resposta leva a linha e só então a conversa fica gravada', async () => {
   const n = numero();
@@ -137,7 +139,7 @@ test('o limite de frases da avaliação conta a linha à parte: linha + 3 frases
   const quatro = 'Uma oficina ganha com o Google. Dá para mostrar os serviços. Dá para mostrar o endereço. Qual serviço dá retorno?';
   assert.ok(falhas(LINHA + '\n\n' + quatro).includes('no máximo 3 frases'));
   assert.ok(falhas(quatro).includes('no máximo 3 frases'));
-  assert.ok(falhas(LINHA + '\n\n' + quatro + ' ' + quatro).includes('resposta curta'));
+  assert.ok(falhas(LINHA + '\n\n' + [quatro, quatro, quatro].join(' ')).includes('resposta curta'));
   assert.ok(falhas(LINHA + '\n\nQual o negócio? E o público?').includes('no máximo uma pergunta'));
 });
 test('a avaliação com IA real reprova o modelo que cumprimenta de novo na fala depois da linha', async () => {
@@ -151,7 +153,8 @@ test('a avaliação com IA real reprova o modelo que cumprimenta de novo na fala
 });
 test('o texto a2 do aceite e o hash NÃO mudaram com a linha (a prova do consentimento é a de antes)', async () => {
   assert.equal(VERSAO_ACEITE_ZAP, 'a2');
-  assert.match(await hashDoAceite(VERSAO_ACEITE_ZAP), /^[0-9a-f]{64}$/);   /* TODO: fixar o hash literal de origin/main (b3936309) antes do PR */
+  assert.equal(await hashDoAceite(VERSAO_ACEITE_ZAP), '5f28036da03989110a3826b32cdeb99155b76fca6d31a4d8061e86d409a18d56', 'o hash que a main (b3936309) já grava nos pedidos');
+  assert.equal(TEXTO_ACEITE_ZAP.length, 554);
   assert.ok(!TEXTO_ACEITE_ZAP.includes('assistente virtual'));
   assert.ok(mensagemDoAceite(null).endsWith(TEXTO_ACEITE_ZAP));
   assert.equal(quantasLinhas(mensagemDoAceite({ negocio: 'Padaria Sol', vende: 'pães' })), 0, 'o aceite não leva a linha');
