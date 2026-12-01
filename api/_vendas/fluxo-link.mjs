@@ -18,9 +18,9 @@ import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
 
 export const FRASES = Object.freeze({
   conversaInvalida: 'Conversa inválida.',
-  invalido: 'Este link não vale mais. Se você gerou um link novo, use o mais recente; se não, deixe um recado para a equipe.',
-  incompleto: 'Link inválido. Confira se ele chegou inteiro ou peça um novo deixando um recado para a equipe.',
-  freio: 'Você já gerou links demais hoje. Use o que você guardou ou deixe um recado para a equipe.',
+  invalido: 'Este link não vale mais. Se você gerou um link novo, use o mais recente; se não, deixe um recado.',
+  incompleto: 'Link inválido. Confira se ele chegou inteiro ou peça um novo deixando um recado.',
+  freio: 'Você já gerou links demais hoje. Use o que você guardou ou deixe um recado.',
   indisponivel: 'Esta etapa ainda não está disponível.'
 });
 const soCom = (corpo, chaves) => !!corpo && typeof corpo === 'object' && !Array.isArray(corpo) && Object.keys(corpo).every(k => chaves.includes(k));

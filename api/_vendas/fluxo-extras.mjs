@@ -35,10 +35,10 @@ export const FRASES = Object.freeze({
   incluirInvalido: 'Diga se quer incluir ou tirar o extra.',
   muitos: 'Muitos toques seguidos. Espere um pouco ou deixe um recado.',
   tabelaMudou: 'A tabela de valores mudou enquanto você montava o orçamento. Confira o valor novo.',
-  emAtualizacao: 'A tabela de valores está em atualização. Deixe um recado para a equipe.',
+  emAtualizacao: 'A tabela de valores está em atualização. Deixe um recado.',
   depoisDoPedido: 'O pedido já foi feito; os extras ficaram como estavam.',
-  tetoDoBanco: 'Você já mexeu bastante nos extras deste orçamento. Para mudar mais, deixe um recado para a equipe.',
-  precisaConversa: 'Esse pacote precisa de uma conversa. Deixe um recado para a equipe.'
+  tetoDoBanco: 'Você já mexeu bastante nos extras deste orçamento. Para mudar mais, deixe um recado.',
+  precisaConversa: 'Esse pacote precisa de uma conversa. Deixe um recado.'
 });
 const exigir = (cond, status, msg, extra) => { if (!cond) throw new Recusa(status, msg, extra); };
 const valida = e => !!e && !e.erros && !e.encaminhar_diagnostico;

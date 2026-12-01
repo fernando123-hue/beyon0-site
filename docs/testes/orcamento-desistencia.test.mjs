@@ -145,7 +145,7 @@ test('o 2º toque (confirmar) chama o servidor UMA vez, mesmo com toques repetid
 });
 
 test('se o servidor recusa ou falha: a frase humana dele aparece no painel (textContent), os botões voltam e o link do recado aparece quando ele manda o recado', async () => {
-  const falha = new Error('O prazo para cancelar por aqui já passou. Deixe um recado para a equipe: ela olha o seu caso.');
+  const falha = new Error('O prazo para cancelar por aqui já passou. Deixe um recado: ela olha o seu caso.');
   falha.dados = { recado: true };
   let vez = 0;
   const m = montar({ desistir: async () => { if (!vez++) throw falha; return { ok: true, encerrado: true }; } });

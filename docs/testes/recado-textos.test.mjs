@@ -41,7 +41,7 @@ test('o consultor oferece o recado onde antes oferecia o dono ou o WhatsApp, e n
 });
 
 test('o consultor simulado também oferece o recado (e não o WhatsApp)', () => {
-  assert.match(sem(ler('api/_ia/simulado.mjs')), /Quer deixar um recado para a equipe/);
+  assert.match(sem(ler('api/_ia/simulado.mjs')), /Quer deixar um recado\?/);
   assert.ok(!/levar para o WhatsApp/.test(ler('api/_ia/simulado.mjs')));
   assert.ok(criarSimulada());
 });

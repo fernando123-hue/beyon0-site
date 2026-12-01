@@ -30,7 +30,7 @@
 
   var T = {
     titulo: 'Deixe um recado',
-    intro: 'Escreva o que você precisa. A equipe da Beyon Zero lê e responde.',
+    intro: 'Escreva o que você precisa. A Beyon Zero lê e responde.',
     rotuloTexto: 'O seu recado',
     rotuloContato: 'Seu WhatsApp ou e-mail, para a resposta (opcional)',
     dicaContato: 'Se quiser resposta, deixe um dos dois.',

@@ -29,7 +29,7 @@ export const FRASES = Object.freeze({
   logoGrande: 'Logo grande demais (até 5 MB).',
   limiteFotos: 'Você chegou ao limite de 20 fotos.',
   limiteLogo: 'Já há uma logo. Tire a atual para trocar.',
-  limiteReservas: 'Você chegou ao limite de arquivos deste pedido. Se precisar de mais, deixe um recado para a equipe.',
+  limiteReservas: 'Você chegou ao limite de arquivos deste pedido. Se precisar de mais, deixe um recado.',
   limitePedido: 'O total das fotos passou de 150 MB. Tire alguma ou mande menores.',
   balde: 'Recebemos muitos arquivos agora. Tente de novo amanhã.',
   freio: 'Muitos envios seguidos. Espere um pouco e tente de novo.',

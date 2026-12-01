@@ -87,7 +87,7 @@
     /* celular baixo: o botão (ou o último da fila) fica abaixo da dobra? rola até a seção, esperando a passagem como as outras etapas */
     function aVista(botaoDeBaixo) { if (botaoDeBaixo.getBoundingClientRect().bottom > window.innerHeight) ajuda.rolarAte(bloco); }
 
-    if (!codigo) { semSaida('Este link chegou incompleto. Peça um novo deixando um recado para a equipe.'); return; }
+    if (!codigo) { semSaida('Este link chegou incompleto. Peça um novo deixando um recado.'); return; }
     botao.addEventListener('click', async function () {
       if (botao.getAttribute('aria-disabled') === 'true') return;
       botao.setAttribute('aria-disabled', 'true');

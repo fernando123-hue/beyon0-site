@@ -37,7 +37,7 @@
 
   /* O limite de 30: com pedidos escritos sobrando, a saída é escrever; sem eles, só o recado (nunca manda escrever o que não dá) */
   function textoDoLimite(livresRestantes) {
-    return 'Você chegou ao limite de 30 ajustes neste pedido. Para mudar mais, ' + (livresRestantes > 0 ? 'escreva o seu pedido abaixo ou ' : '') + 'deixe um recado para a equipe.';
+    return 'Você chegou ao limite de 30 ajustes neste pedido. Para mudar mais, ' + (livresRestantes > 0 ? 'escreva o seu pedido abaixo ou ' : '') + 'deixe um recado.';
   }
 
   /* Quantas alterações cada ação já deixou no estado. Uma chamada que dá erro de rede ou de tempo pode ter entrado no servidor:

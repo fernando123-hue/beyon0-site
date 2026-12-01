@@ -12,7 +12,7 @@
   var MAX_TEXTO = String(MAX_LISTA).replace(/\B(?=(\d{3})+(?!\d))/g, '.');   /* "1.500", das frases geradas aqui (o maxlength do HTML é conferido por teste) */
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   var FALHA_AJUSTES = 'Não consegui mandar agora. Tente de novo.', FALHA_APROVAR = 'Não consegui aprovar agora. Tente de novo.';
-  var DUVIDA_PADRAO = { lead: 'Outra dúvida? ', link: 'Deixe um recado para a equipe' }, DUVIDA_NAO_ABRIU = { lead: 'Não conseguiu abrir? ', link: 'Deixe um recado para a equipe' };
+  var DUVIDA_PADRAO = { lead: 'Outra dúvida? ', link: 'Deixe um recado' }, DUVIDA_NAO_ABRIU = { lead: 'Não conseguiu abrir? ', link: 'Deixe um recado' };
   var $ = function (id) { return document.getElementById(id); };
   var nada = function () { /* a releitura é de fundo: se falhar, a próxima volta à aba lê de novo */ };
 

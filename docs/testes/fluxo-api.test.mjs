@@ -326,7 +326,7 @@ test('gerar só com o pedido CONFIRMADO: conversa antiga em contato (sem pedido)
 /* (revisão final do PR 2a, M1) "Descartar encerra o pedido e para o que faltava fazer" (regra do dono): com o pedido
    descartado, o SERVIDOR recusa cada ação seguinte do visitante com a frase do encerramento e o WhatsApp, sem gravar
    nada. Arquivado (resolvido por fora) não bloqueia, mas também não gera de novo; e o "gerar" diz o porquê de cada caso */
-const ENCERRADO = /^Este pedido foi encerrado. Deixe um recado para a equipe.$/;
+const ENCERRADO = /^Este pedido foi encerrado. Deixe um recado.$/;
 const mudarPedido = (conversa_id, acao) => local.rpc('vendas_mudar_pedido', { org_slug: 'beyon-zero', conversa_id, acao });
 async function rastroDa(c) {
   const n = async sql => Number((await local.db.query(sql, [c])).rows[0].n);
@@ -380,7 +380,7 @@ test('descartado com a geração em andamento (as direções viram "falhou"): ge
   assert.deepEqual(await rastroDa(c), antes);
 });
 
-test('gerar responde uma frase por situação do pedido: arquivado (segue com a equipe)', async () => {
+test('gerar responde uma frase por situação do pedido: arquivado (segue com a Beyon Zero)', async () => {
   const ate = async () => {
     const n = navegador();
     const c = (await n.iniciar()).conversa_id;
@@ -394,7 +394,7 @@ test('gerar responde uma frase por situação do pedido: arquivado (segue com a 
   await mudarPedido(q.c, 'arquivar');
   const arquivado = await q.n.chamar('POST', 'gerar', { conversa_id: q.c });
   assert.equal(arquivado.status, 409);
-  assert.match(arquivado.corpo.erro, /segue com a equipe da Beyon Zero/);
+  assert.match(arquivado.corpo.erro, /segue com a Beyon Zero/);
   assert.equal(arquivado.corpo.recado, true);
 });
 
