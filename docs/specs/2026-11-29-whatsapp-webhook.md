@@ -86,7 +86,7 @@ de outro corpo = 401 sem chamar `processar`; assinatura certa + mensagem de text
 `processar` (mesmo com outra `X-Idempotency-Key`); mensagem velha = 200 ignorado; erro no `processar` = 200 mesmo assim; log
 sem número e sem texto; e a rota pelo roteador do Worker (o `ctx` chega).
 
-## Ligar em produção (01/12, para o teste no sandbox da Kapso)
+## Ligar em produção (30/11, para o teste no sandbox da Kapso)
 
 Decisão do dono (30/11 ~10h20, `01 Empresa/Decisões.md`): testar PRIMEIRO no número sandbox da Kapso (grátis; ele só conversa
 com telefone cadastrado como teste); se o sandbox não entregar a mensagem ao webhook, o número real vira pergunta de gasto.

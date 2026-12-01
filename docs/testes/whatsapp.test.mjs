@@ -386,7 +386,7 @@ test('ligada SEM segredo, pelo roteador: oculta em qualquer método (sem 405 com
   assert.equal(oculta({}, l => linhas.push(l)), true);
 });
 
-/* ---- LIGAR em produção (01/12; dono 30/11 ~10h20: testar primeiro no número sandbox da Kapso). O interruptor mora no wrangler.jsonc
+/* ---- LIGAR em produção (30/11; dono 30/11 ~10h20: testar primeiro no número sandbox da Kapso). O interruptor mora no wrangler.jsonc
    (versão e revisão; valor posto no painel da Cloudflare é sobrescrito a cada publicação). Desligar = "" no bloco da produção (PR de uma linha) ---- */
 const WRANGLER = lerJsonc(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'));
 const BLOCOS_PREVIA = [['staging (env.previa)', WRANGLER.env.previa.vars], ['prévias de branch (env.previa.previews)', WRANGLER.env.previa.previews.vars]];
@@ -472,12 +472,19 @@ test('LIGAR: o canal só RESPONDE (janela de 24 h): o único envio pela Kapso é
   assert.ok(IDADE_MAX_MS <= 15 * 60e3, 'mensagem com mais de 15 min não é respondida');
 });
 
-/* (achado ao ligar, 01/12) o transporte de PRODUÇÃO (PostgREST, api/_vendas/transporte.mjs) só aceitava vendas_, pagamentos_, rotinas_ e atendente_:
+/* (achado ao ligar, 30/11) o transporte de PRODUÇÃO (PostgREST, api/_vendas/transporte.mjs) só aceitava vendas_, pagamentos_, rotinas_ e atendente_:
    as funções do Zap (whatsapp_*) davam 22023 "função inválida" e TODA mensagem virava a frase fixa "Tive um problema". Os testes do Zap rodam no
    PGlite (__BZ_LOCAL), que não tem a lista: por isso ninguém viu. Aqui o transporte é o de produção, com o fetch falso.
-   (Fora deste teste: desistencia_* tem o mesmo defeito; é outro fluxo, de dinheiro, e vai num PR próprio.) */
-const NOMES_DO_BANCO = [...new Set(fontes('api/').flatMap(f => [...ler(f).matchAll(/\b(?:banco|rpc)\(\s*'([a-z_]+)'/g)].map(m => m[1])))].sort();
-test('LIGAR: o transporte de produção aceita cada função do banco que o Zap chama (e as que já aceitava)', async () => {
+   Os nomes vêm de DOIS lados (revisão técnica, 1): cada função app.* criada nas migrations (o que o banco tem) e cada nome literal que api/ pede
+   (o que o código chama; nome por variável, como em fluxo-material.mjs, só aparece pelas migrations).
+   (Fora deste teste: desistencia_* tem o mesmo defeito; é outro fluxo, de dinheiro, e vai num PR próprio, que tira este filtro.) */
+const NOMES_DAS_MIGRATIONS = readdirSync(new URL('supabase/migrations/', RAIZ)).filter(f => f.endsWith('.sql'))
+  .flatMap(f => [...ler('supabase/migrations/' + f).matchAll(/create\s+(?:or\s+replace\s+)?function\s+app\.([a-z_]+)\s*\(/gi)].map(m => m[1].toLowerCase()));
+const NOMES_DO_CODIGO = fontes('api/').flatMap(f => [...ler(f).matchAll(/\b(?:banco|rpc)\(\s*'([a-z_]+)'/g)].map(m => m[1]));
+const NOMES_DO_BANCO = [...new Set([...NOMES_DAS_MIGRATIONS, ...NOMES_DO_CODIGO])].sort();
+test('LIGAR: o transporte de produção aceita cada função app.* das migrations e cada nome que api/ chama (as do Zap e as que já aceitava)', async () => {
+  assert.ok(NOMES_DAS_MIGRATIONS.length >= 100, 'achou as funções das migrations: ' + NOMES_DAS_MIGRATIONS.length);
+  for (const n of NOMES_DO_CODIGO) assert.ok(NOMES_DAS_MIGRATIONS.includes(n), n + ': o código chama e nenhuma migration cria');
   const zap = NOMES_DO_BANCO.filter(n => n.startsWith('whatsapp_'));
   assert.ok(zap.length >= 9, 'achou as chamadas do Zap: ' + zap.join(', '));
   const nomes = NOMES_DO_BANCO.filter(n => !n.startsWith('desistencia_'));
