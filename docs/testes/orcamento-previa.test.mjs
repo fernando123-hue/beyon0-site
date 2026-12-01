@@ -125,7 +125,7 @@ test('a seção #o-previa: aprovar num <dialog> (nunca confirm), o campo único 
   assert.match(s, /maxlength="1500"/);
   assert.match(s, /<textarea id="o-prv-lista"[^>]*autocomplete="off"/, 'Info 3: o navegador não repõe a lista que ainda não foi enviada depois de um F5');
   assert.equal([...s.matchAll(/data-recado-abrir/g)].length, 1, 'D3: o único canal é a "Outra dúvida?" (o recado)'); assert.ok(!/wa\.me|data-wa/.test(s), 'sem WhatsApp da Beyon');
-  assert.match(texto(s), /Outra dúvida\? Deixe um recado para a equipe/);
+  assert.match(texto(s), /Outra dúvida\? Deixe um recado/);
   assert.ok(!/\sstyle="|<style/.test(s), 'CSP: nada de estilo embutido');
   assert.doesNotMatch(texto(s), /aprovad[ao]? (sozinh|automátic)|dias? para responder|prazo para (aprovar|responder)/i, 'D5: nenhuma aprovação automática nem prazo para responder');
   for (const id of ['o-prv-erro', 'o-prv-erro-form']) assert.match(s, new RegExp('<p class="orc-erro" id="' + id + '" role="alert"></p>'), id + ': a região de aviso nasce vazia e presente (sem hidden)');
@@ -288,7 +288,7 @@ test('criar: 409 "a prévia mudou" -> recarrega ANTES e a frase aparece FORA do 
   assert.equal(t.el['o-prv-lista-n'].textContent.startsWith('Esta é a lista 2 de 2.'), true);
   /* 409 com a saída pelo recado (passo errado) */
   const u = montar(); u.P.atualizar(estado()); await u.el['o-prv-ajustes'].disparar('click'); preencher(u);
-  u.ctx.falhaDaAcao = falha(409, 'As duas listas de ajuste já foram usadas. O que passar disso é orçado à parte: deixe um recado para a equipe.', { recado: true });
+  u.ctx.falhaDaAcao = falha(409, 'As duas listas de ajuste já foram usadas. O que passar disso é orçado à parte: deixe um recado.', { recado: true });
   u.ctx.proximo = estado('previa', { usadas: 2, max: 2 }); await u.el['o-prv-form'].disparar('submit');
   assert.match(u.el['o-prv-erro'].textContent, /duas listas/); assert.equal(u.el['o-prv-duvida'].hidden, false);
 });
@@ -342,13 +342,13 @@ test('rodadas ausente na entrega: a tela não quebra, trata como a 1ª lista e a
   assert.deepEqual(t.ctx.chamadas, [['aprovar', 0]]);
 });
 
-test('"Outra dúvida?" acompanha a fase: sem endereço que abra diz "Não conseguiu abrir? Deixe um recado para a equipe."; nas outras, a frase de sempre; sempre UM link', () => {
+test('"Outra dúvida?" acompanha a fase: sem endereço que abra diz "Não conseguiu abrir? Deixe um recado."; nas outras, a frase de sempre; sempre UM link', () => {
   const t = montar(); t.P.atualizar(estado('previa', { usadas: 0, max: 2 }, 'https://evil.com'));
   assert.equal(t.el['o-prv-duvida'].hidden, false);
-  assert.equal(t.el['o-prv-duvida-lead'].textContent, 'Não conseguiu abrir? '); assert.equal(t.el['o-prv-duvida-wa'].textContent, 'Deixe um recado para a equipe');
+  assert.equal(t.el['o-prv-duvida-lead'].textContent, 'Não conseguiu abrir? '); assert.equal(t.el['o-prv-duvida-wa'].textContent, 'Deixe um recado');
   t.P.atualizar(estado('previa', { usadas: 2, max: 2 }));
   assert.equal(t.el['o-prv-duvida'].hidden, false);
-  assert.equal(t.el['o-prv-duvida-lead'].textContent, 'Outra dúvida? '); assert.equal(t.el['o-prv-duvida-wa'].textContent, 'Deixe um recado para a equipe');
+  assert.equal(t.el['o-prv-duvida-lead'].textContent, 'Outra dúvida? '); assert.equal(t.el['o-prv-duvida-wa'].textContent, 'Deixe um recado');
   assert.match(SECAO, /<span id="o-prv-duvida-lead">Outra dúvida\? <\/span><a id="o-prv-duvida-wa"/, 'o HTML nasce com a frase de sempre');
   assert.equal([...SECAO.matchAll(/data-recado-abrir/g)].length, 1, 'continua um link de recado só');
 });
@@ -383,7 +383,7 @@ test('criar: aprovar chama a API uma vez, fecha o dialog, recarrega e leva o foc
   assert.equal(t.el['o-prv-titulo'].textContent, 'Prévia aprovada');
   /* erro: 409 do servidor (passo mudou) com a saída pelo recado */
   const u = montar(); u.P.atualizar(estado()); await u.el['o-prv-aprovar'].disparar('click');
-  u.ctx.falhaDaAcao = falha(409, 'Esta etapa não está disponível agora. Se precisar, deixe um recado para a equipe.', { recado: true });
+  u.ctx.falhaDaAcao = falha(409, 'Esta etapa não está disponível agora. Se precisar, deixe um recado.', { recado: true });
   u.ctx.proximo = estado('previa'); await u.el['o-prv-confirmar'].disparar('click');
   assert.equal(u.el['o-prv-dialogo'].open, false); assert.match(u.el['o-prv-erro'].textContent, /não está disponível/); assert.equal(u.el['o-prv-duvida'].hidden, false);
   assert.equal(u.el['o-prv-confirmar'].atributos['aria-disabled'], undefined);

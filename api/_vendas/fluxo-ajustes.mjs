@@ -30,13 +30,13 @@ export const FRASES = Object.freeze({
   modeloIndisponivel: 'Esse modelo não está disponível para este ajuste.',
   secaoDeFora: 'Essa seção não existe nos outros modelos.',
   secoesNoMaximo: 'O site já tem o máximo de seções. Tire uma antes.',
-  limiteAjustes: 'Você chegou ao limite de 30 ajustes neste pedido. Para mudar mais, deixe um recado para a equipe.',
+  limiteAjustes: 'Você chegou ao limite de 30 ajustes neste pedido. Para mudar mais, deixe um recado.',
   versaoMudou: 'Sua versão mudou enquanto você ajustava (outra aba ou a Beyon Zero). Confira e tente de novo.',
   nadaADesfazer: 'Não há ajuste para desfazer.',
   ultimoDoDono: 'O último ajuste foi da Beyon Zero; escreva um pedido.',
   livreTamanho: 'Escreva o pedido em até 300 caracteres.',
-  limiteLivres: 'Você já fez os 3 pedidos escritos deste orçamento. Para mais, deixe um recado para a equipe.',
-  livreFora: 'Este pedido segue com a equipe da Beyon Zero: deixe um recado com o que quer mudar.'
+  limiteLivres: 'Você já fez os 3 pedidos escritos deste orçamento. Para mais, deixe um recado.',
+  livreFora: 'Este pedido segue com a Beyon Zero: deixe um recado com o que quer mudar.'
 });
 /* o corpo só com estas chaves (qualquer outra é 400, antes de tocar no banco) */
 const soCom = (corpo, chaves) => !!corpo && typeof corpo === 'object' && !Array.isArray(corpo) && Object.keys(corpo).every(k => chaves.includes(k));

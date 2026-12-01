@@ -122,7 +122,7 @@ export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
   if (!deps && acao === 'mensagem' && d.banco) d.sombra = sombraDoAmbiente(env, { banco: d.banco });
   const segundoPlano = (deps && deps.segundoPlano) || (ctx && typeof ctx.waitUntil === 'function' ? p => ctx.waitUntil(p) : undefined);
   if (!d.banco || !d.visitantes) { log('erro', { request_id: requestId, evento: 'banco ou autenticação não configurados' }); return responder({ erro: 'Serviço indisponível.' }, 503); }
-  if (PRECISA_IA.has(acao) && !d.ia) { log('erro', { request_id: requestId, evento: 'IA não configurada (ANTHROPIC_API_KEY)' }); return responder({ erro: 'O consultor está indisponível agora. Deixe um recado para a equipe.', recado: true }, 503); }
+  if (PRECISA_IA.has(acao) && !d.ia) { log('erro', { request_id: requestId, evento: 'IA não configurada (ANTHROPIC_API_KEY)' }); return responder({ erro: 'O consultor está indisponível agora. Deixe um recado.', recado: true }, 503); }
 
   /* o microfone: sem JSON, sem Turnstile (quem grava já tem sessão, que passou pelo anti-robô) */
   if (acao === 'transcrever') {
@@ -139,7 +139,7 @@ export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
       if (humano.motivo === 'nao_configurado' || humano.motivo === 'indisponivel') {
         /* (o recado não aponta para si mesmo: sem a verificação, ele só pede para tentar de novo) */
         return responder(acao === 'recado' ? { erro: 'Não consegui receber o recado agora. Tente de novo em instantes.' }
-          : { erro: 'O orçamento está indisponível agora. Deixe um recado para a equipe.', recado: true }, 503);
+          : { erro: 'O orçamento está indisponível agora. Deixe um recado.', recado: true }, 503);
       }
       return responder({ erro: 'Não foi possível confirmar que você não é um robô. Recarregue a página e tente de novo.' }, 403);
     }

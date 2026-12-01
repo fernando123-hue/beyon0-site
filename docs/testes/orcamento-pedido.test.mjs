@@ -266,7 +266,7 @@ test('409 com a versão velha do aceite: pede para recarregar e o cartão fica (
 });
 
 test('outro 409 (o pedido já entrou por outra aba): o cartão sai, o Zero diz o motivo e a página relê o estado', async () => {
-  const p = montar({ detalhes: async () => { throw Object.assign(new Error('Os detalhes vêm depois do preço e só uma vez. Se precisar mudar algo, deixe um recado para a equipe.'), { status: 409 }); } });
+  const p = montar({ detalhes: async () => { throw Object.assign(new Error('Os detalhes vêm depois do preço e só uma vez. Se precisar mudar algo, deixe um recado.'), { status: 409 }); } });
   let relidas = 0;
   p.P.configurar({ sessaoTerminou: () => false, avisarSessao: () => {}, reler: () => { relidas++; } });
   ateCartao(p);

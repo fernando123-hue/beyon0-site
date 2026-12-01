@@ -20,7 +20,7 @@
   var CANCELADO = 'Pedido cancelado. A entrada volta pelo Pix; o prazo depende do seu banco.';
   var CANCELADO_FIM = 'A entrada volta pelo Pix; o prazo depende do seu banco. O material que você enviou é apagado em até um dia.';
   var TITULO_ENCERRADO = 'Este pedido foi encerrado';
-  var RESERVA = 'Não foi possível agora. Nada foi alterado no seu pedido. Tente de novo em alguns minutos ou deixe um recado para a equipe.';
+  var RESERVA = 'Não foi possível agora. Nada foi alterado no seu pedido. Tente de novo em alguns minutos ou deixe um recado.';
   var $ = function (id) { return document.getElementById(id); };
 
   /* o servidor manda; a tela só obedece (e só com o booleano verdadeiro, nunca "truthy") */

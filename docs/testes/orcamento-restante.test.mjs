@@ -88,7 +88,7 @@ test('as seções: #o-noar com "Abrir o site" seguro e a frase do contrato; #o-f
   for (const id of ['o-noar', 'o-fim']) assert.match(HTML, new RegExp('<section[^>]*id="' + id + '"[^>]*\\shidden>'), id + ' nasce escondida');
   assert.match(texto(FIM), /Pedido concluído/); assert.match(texto(FIM), /Este pedido foi encerrado/);
   assert.match(texto(FIM), /Qualquer mudança depois que o site for entregue é orçada à parte\./);
-  assert.match(texto(FIM), /Outra dúvida\? Deixe um recado para a equipe/);
+  assert.match(texto(FIM), /Outra dúvida\? Deixe um recado/);
   assert.equal([...FIM.matchAll(/data-recado-abrir/g)].length, 1, 'D3: um recado só, o de "Outra dúvida?"');
   assert.equal([...NOAR.matchAll(/wa\.me|data-recado-abrir/g)].length, 0, 'o canal do passo 4 é o "Problema com o pagamento?" do próprio componente do Pix');
   assert.ok(!/\?text=/.test(NOAR + FIM));

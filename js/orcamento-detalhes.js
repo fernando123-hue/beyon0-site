@@ -26,8 +26,8 @@
   var CAMPOS = ['o-d-negocio', 'o-d-vende', 'o-tel', 'o-nome', 'o-d-publico', 'o-d-diferencial', 'o-d-admira', 'o-d-redes-ok', 'o-aceite']
     .concat(Object.keys(REDES).map(function (k) { return REDES[k]; }));
   var FIM = {
-    expirado: 'Este pedido saiu da fila. Faça um orçamento novo ou deixe um recado para a equipe.',
-    descartado: 'Este pedido foi encerrado. Se quiser seguir, faça um orçamento novo ou deixe um recado para a equipe.'
+    expirado: 'Este pedido saiu da fila. Faça um orçamento novo ou deixe um recado.',
+    descartado: 'Este pedido foi encerrado. Se quiser seguir, faça um orçamento novo ou deixe um recado.'
   };
   var segmentoVisto = null;
   /* a sessão recusada de vez (401): a página avisa "Sua sessão terminou" e oferece recomeçar, como no contato antigo */
@@ -116,7 +116,7 @@
     } catch (e) {
       if (ganchos.sessaoTerminou(e)) { ganchos.avisarSessao(); return; }
       if (e && e.dados && e.dados.fila_cheia) { $('o-fila-cheia').hidden = false; form.hidden = true; $('o-fila-cheia').focus(); return; }   /* (o foco não se perde com o formulário escondido) */
-      var m = (e && e.message) || 'Não consegui guardar agora. Tente de novo ou deixe um recado para a equipe.';
+      var m = (e && e.message) || 'Não consegui guardar agora. Tente de novo ou deixe um recado.';
       marcarErro(e && e.status === 400 ? campoDaMensagem(m) : null, m);
     } finally { form.removeAttribute('aria-busy'); }
   });

@@ -15,12 +15,12 @@ import { retratoDe, ErroProvedor } from './mercadopago.mjs';
 import { ErroPagamento, ORG } from './servico.mjs';
 import { SemOrcamento } from '../_orcamento.mjs';
 
-const FALAR_COM_A_EQUIPE = 'Não foi possível cancelar por aqui. Deixe um recado para a equipe: ela resolve com você.';
+const FALAR_COM_O_DONO = 'Não foi possível cancelar por aqui. Deixe um recado: a gente resolve com você.';
 const FRASES = Object.freeze({
-  prazo: 'O prazo para cancelar por aqui já passou. Deixe um recado para a equipe: ela olha o seu caso.',
+  prazo: 'O prazo para cancelar por aqui já passou. Deixe um recado: a gente olha o seu caso.',
   em_andamento: 'Já estamos cuidando do seu cancelamento. Aguarde alguns instantes, sem precisar tocar de novo.',
   ja_desistiu: 'Este pedido já foi cancelado.',
-  falha: 'Não consegui concluir agora. Nada foi alterado no seu pedido. Tente de novo em alguns minutos ou deixe um recado para a equipe.',
+  falha: 'Não consegui concluir agora. Nada foi alterado no seu pedido. Tente de novo em alguns minutos ou deixe um recado.',
   aguardando: 'Recebemos o seu cancelamento e estamos confirmando com o Mercado Pago. Você não precisa fazer mais nada.'
 });
 const centavos = v => { const n = Number(v); return Number.isFinite(n) ? n.toFixed(2) : null; };
@@ -35,7 +35,7 @@ export function criarDesistencia({ banco, mp, cfg, nucleo }) {
     if (motivo === 'prazo') return new ErroPagamento(409, FRASES.prazo, { recado: true });
     if (motivo === 'em_andamento') return new ErroPagamento(409, FRASES.em_andamento, { aguarde: true });
     if (motivo === 'ja_desistiu') return new ErroPagamento(409, FRASES.ja_desistiu);
-    return new ErroPagamento(409, FALAR_COM_A_EQUIPE, { recado: true });
+    return new ErroPagamento(409, FALAR_COM_O_DONO, { recado: true });
   };
   const aguardando = () => ({ ok: true, encerrado: false, aguardando: true, mensagem: FRASES.aguardando });
 

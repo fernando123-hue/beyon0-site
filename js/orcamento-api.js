@@ -141,7 +141,7 @@
     try { t = await window.BZTurnstile.token(); }
     catch (e) {
       /* (o recado é a própria saída: sem a verificação ele só pede para tentar de novo, sem apontar para si mesmo) */
-      if (e && e.tipo === 'carga') throw new Falha(503, semSaida ? { erro: 'A verificação de segurança não carregou. Tente de novo em instantes.' } : { erro: 'A verificação de segurança não carregou. Tente de novo em instantes ou deixe um recado para a equipe.', recado: true });
+      if (e && e.tipo === 'carga') throw new Falha(503, semSaida ? { erro: 'A verificação de segurança não carregou. Tente de novo em instantes.' } : { erro: 'A verificação de segurança não carregou. Tente de novo em instantes ou deixe um recado.', recado: true });
       throw new Falha(403, { erro: 'Não foi possível confirmar que você não é um robô. Recarregue a página e tente de novo.' });
     }
     return t ? Object.assign({}, corpo, { turnstile: t }) : corpo;

@@ -25,7 +25,7 @@
   ];
   var MENSAGEM_DO_CAMPO = [[/whatsapp|telefone/i, 'telefone'], [/autoriza|redes?|instagram|facebook|tiktok|youtube|linkedin/i, 'redes'], [/diferencia/i, 'diferencial'],
     [/para quem/i, 'publico'], [/chamado/i, 'nome'], [/admira/i, 'admira'], [/vende/i, 'vende'], [/neg[óo]cio/i, 'negocio']];
-  var FALHA = 'Não consegui guardar agora. Tente de novo ou deixe um recado para a equipe.';
+  var FALHA = 'Não consegui guardar agora. Tente de novo ou deixe um recado.';
 
   var p = null;   /* o pedido em andamento, só em memória: { d: os dados, corrigindo, enviando } */
   var enviado = false;   /* o pedido desta página já entrou: nada de outro até a página mudar (a releitura do estado mostra o pedido recebido) */
@@ -152,7 +152,7 @@
   }
   function passoTelefone() {
     campo({ chave: 'telefone', tipo: 'tel', inputmode: 'tel', autocomplete: 'tel', max: 25, valor: p.d.telefone,
-      pergunta: 'Qual WhatsApp eu passo para a equipe te avisar quando os modelos ficarem prontos?',
+      pergunta: 'Qual WhatsApp eu uso para te avisar quando os modelos ficarem prontos?',
       validar: function (v) { return digitos(v).length < 10 ? 'Informe o seu WhatsApp com DDD: é o contato do seu pedido.' : null; },
       depois: function (v) { p.d.telefone = v; seguirOu(passoOpcionais)(); } });
   }

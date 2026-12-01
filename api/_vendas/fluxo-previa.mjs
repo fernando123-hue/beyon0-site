@@ -21,9 +21,9 @@ export const FRASES = Object.freeze({
   conversaInvalida: 'Conversa inválida.',
   cpf: 'Não escreva CPF, CNPJ nem números soltos de 11 ou 14 dígitos aqui. Telefone e e-mail do site vão nos campos próprios.',
   texto: 'Escreva a lista de ajustes (de 1 a 1.500 caracteres).',
-  passo: 'Esta etapa não está disponível agora. Se precisar, deixe um recado para a equipe.',
+  passo: 'Esta etapa não está disponível agora. Se precisar, deixe um recado.',
   mudou: 'A prévia mudou enquanto você escrevia (outra aba?). Confira e tente de novo.',
-  rodadas: 'As duas listas de ajuste já foram usadas. O que passar disso é orçado à parte: deixe um recado para a equipe.',
+  rodadas: 'As duas listas de ajuste já foram usadas. O que passar disso é orçado à parte: deixe um recado.',
   whatsapp: 'O WhatsApp ou telefone do site não parece certo. Use o DDD e o número (ex.: (21) 99999-0001).',
   email: 'O e-mail do site não parece certo. Confira (ex.: contato@seusite.com.br).',
   autorizacao: 'Para trocar o telefone ou o e-mail do site, marque a autorização de uso.'
