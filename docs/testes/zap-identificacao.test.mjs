@@ -175,6 +175,7 @@ test('o prompt do Zap: traz a linha, manda continuar sem cumprimentar nem se rea
   assert.ok(BLOCO_ZAP.includes(IDENTIFICACAO_ZAP));
   assert.match(BLOCO_ZAP, /Ela não conta nas suas frases/);
   assert.match(BLOCO_ZAP, /não cumprimente de novo, não se apresente/);
+  assert.match(BLOCO_ZAP, /sem devolver o oi, o bom dia ou a boa tarde dela/, 'IA real (30/11): o modelo devolvia "Boa tarde!" quando a pessoa cumprimentava, logo depois da linha');
   assert.match(BLOCO_ZAP, /no máximo 3 frases e uma pergunta só/, 'o limite do modelo segue o de antes');
   assert.match(BLOCO_ZAP, /a regra 1 continua valendo/);
   assert.match(montarSistema(REGRAS), /1\. Você é uma IA e diz isso quando perguntarem/);
