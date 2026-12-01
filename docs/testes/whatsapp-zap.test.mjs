@@ -104,7 +104,10 @@ test('o WhatsApp chama o Zero com OPCOES_ZAP (a ligação em api/whatsapp.mjs)',
   assert.deepEqual(OPCOES_ZAP, { canal: 'zap' });
   assert.ok(Object.isFrozen(OPCOES_ZAP));
 });
-test('o aviso de IA: curto, diz que é IA e o nome da Beyon Zero', () => {
-  assert.match(AVISO_IA, /assistente virtual \(IA\) da Beyon Zero/);
-  assert.ok(AVISO_IA.length <= 90, String(AVISO_IA.length));
+test('a linha de identificação: curta, diz que é o assistente virtual e o nome da Beyon Zero', () => {
+  assert.match(AVISO_IA, /^Oi! Eu sou o Zero, o assistente virtual da Beyon Zero\./);
+  /* 90 -> 130 em 30/11: o dono trocou a linha de uma frase (79 caracteres) por duas frases fixas, "Oi! Eu sou o Zero, o assistente virtual da
+     Beyon Zero. Pode falar comigo do jeito que falaria com uma pessoa, eu entendo." (123). Segue curta: cabe numa bolha do WhatsApp com a resposta
+     do Zero junto (a fala do modelo continua com o teto próprio: 3 frases, 260 caracteres, o valor 380) e o limite de frases não a conta */
+  assert.ok(AVISO_IA.length <= 130, String(AVISO_IA.length));
 });
