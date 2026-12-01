@@ -52,9 +52,9 @@ html.js .planta:not(.is-viva) :is(.planta__formatos, .planta__frase, .planta__re
 .planta:not(.is-viva) .planta__moldura { transform: translate(-50%, -50%) scale(.28); }
 @media (max-width: 720px) { .planta:not(.is-viva) .planta__moldura { transform: translate(-50%, -50%) scale(.19); } }
 
-/* ---------- o tipo de site: três abas sobre uma linha só; a escolhida acende a luz embaixo ---------- */
-/* (eram quatro até 2026-11-08, com a experiência digital/Atelier; com três, a linha só cabe em todo tamanho de cartão) */
-.planta__formatos { display: grid; grid-template-columns: repeat(3, max-content); column-gap: 14px; border-bottom: 1px solid var(--line-2); }
+/* ---------- o tipo de site: duas abas sobre uma linha só; a escolhida acende a luz embaixo ---------- */
+/* (eram quatro até 2026-11-08, com a experiência digital/Atelier, e três até 2026-12-01, com a loja; com duas, a linha cabe em todo tamanho de cartão) */
+.planta__formatos { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 14px; border-bottom: 1px solid var(--line-2); }
 .planta__formato {
   position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 4px;
   min-height: 44px; padding: 2px 0 9px; border: 0; background: none; cursor: pointer;
@@ -69,10 +69,10 @@ html.js .planta:not(.is-viva) :is(.planta__formatos, .planta__frase, .planta__re
 .planta__formato[aria-pressed="true"] b { color: var(--t1); }
 .planta__formato[aria-pressed="true"]::after { transform: scaleX(1); }
 .planta__formato:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; border-radius: var(--raio-s); }
-/* cartão estreito (celular): cada aba do tamanho do próprio nome, espalhadas na largura; se faltar lugar, "Landing page" e
-   "Loja virtual" quebram em duas linhas (em colunas iguais, "Institucional" encostava em "Landing" a 320 px) */
+/* cartão estreito (celular): cada aba do tamanho do próprio nome, espalhadas na largura; se faltar lugar, "Landing page"
+   quebra em duas linhas (em colunas iguais, "Institucional" encostava em "Landing" a 320 px) */
 @container planta-ui (max-width: 379px) {
-  .planta__formatos { grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 12px; }
+  .planta__formatos { grid-template-columns: repeat(2, auto); justify-content: space-between; column-gap: 12px; }
 }
 /* a frase do tipo: duas linhas reservadas (trocar de tipo não sacode a peça) */
 .planta-cartao p.planta__frase { max-width: none; min-height: calc(2 * 1.45em); margin: 0; font-size: var(--fs-s); line-height: 1.45; color: var(--t2); text-wrap: pretty; }

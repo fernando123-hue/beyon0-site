@@ -40,10 +40,10 @@ test('o navegador não manda preço nem complexidade: valores do corpo são igno
   assert.equal(s.corpo.estimativa.valor_total, 8350);
   const alta = await n.chamar('POST', 'simular', { conversa_id: c, respostas: RESP, fatores: { complexidade: 'alta' } });
   assert.equal(alta.corpo.estimativa.valor_total, 8350, 'complexidade nunca vem do corpo');
-  /* (um extra da loja num site institucional; a área restrita, que tinha dependentes, saiu do automático em 2026-10-14) */
+  /* (um extra da loja num site institucional: desde 2026-12-01 a loja saiu da tabela e o extra dela junto, então o servidor o recusa como desconhecido) */
   const dep = await n.chamar('POST', 'simular', { conversa_id: c, respostas: RESP, extras: { frete_transportadora: 1 } });
-  assert.equal(dep.status, 400, 'dependente sem o item de que depende: recusado com motivo');
-  assert.match(dep.corpo.erro, /loja virtual/i);
+  assert.equal(dep.status, 400, 'extra da loja: recusado com motivo');
+  assert.match(dep.corpo.erro, /frete_transportadora|desconhecid/i);
   /* 2026-10-28 (dono): o sistema sob medida saiu da venda; a tabela real não o tem */
   const saiu = await n.chamar('POST', 'simular', { conversa_id: c, respostas: RESP, extras: { sistema_sob_medida: 1 } });
   assert.equal(saiu.status, 400, JSON.stringify(saiu.corpo));
@@ -182,13 +182,15 @@ test('o catálogo da landing oferece no máximo 2 páginas extras; o do instituc
   assert.equal((await pagina('institucional')).max, TABELA.adicionais.pagina_extra.max);
 });
 
-/* revisão de segurança do PR 37: o filtro do corpo não aceitava dígito e "mais 25 produtos" sumia em silêncio do preço */
-test('extra com dígito na chave (produtos_lote_25) entra no preço', async () => {
+/* dono, 2026-12-01 ("Pode tirar"): a loja virtual saiu da venda automática. Antes (revisão de segurança do PR 37) este teste provava que o filtro do
+   corpo aceitava dígito na chave ("mais 25 produtos"); agora o servidor tem de recusar, sem preço, a loja e o extra dela */
+test('loja virtual e extra com dígito na chave (produtos_lote_25): recusados, sem preço (a tabela atual não tem a loja)', async () => {
   const n = navegador(), c = await n.iniciar();
-  const s = await n.chamar('POST', 'simular', { conversa_id: c, respostas: RESP, formato: 'loja_plataforma', extras: { produtos_lote_25: 1 } });
-  assert.equal(s.status, 200, JSON.stringify(s.corpo));
-  const todos = s.corpo.estimativa.itens.concat(s.corpo.estimativa.fase_seguinte?.itens || []);
-  assert.ok(todos.some(i => i.chave === 'produtos_lote_25'), 'o lote de produtos está no pacote: ' + JSON.stringify(todos));
+  const loja = await n.chamar('POST', 'simular', { conversa_id: c, respostas: RESP, formato: 'loja_plataforma', extras: { produtos_lote_25: 1 } });
+  assert.equal(loja.status, 400, JSON.stringify(loja.corpo));
+  assert.equal(loja.corpo.estimativa, undefined, 'sem estimativa');
+  const extra = await n.chamar('POST', 'simular', { conversa_id: c, respostas: RESP, extras: { produtos_lote_25: 1 } });
+  assert.equal(extra.status, 400, JSON.stringify(extra.corpo));
 });
 
 test('os itens do cartão trazem a chave do extra (a tela casa pela chave, não pelo nome)', async () => {

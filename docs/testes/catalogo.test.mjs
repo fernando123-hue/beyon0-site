@@ -8,6 +8,8 @@ import { comArea } from './_area-v2.mjs';
 import { comFora } from './_fora-do-automatico.mjs';
 
 const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+/* a v5 arquivada ainda tem a loja em plataforma (a atual, v6 de 2026-12-01, a tirou da venda); o código segue aceitando as duas */
+const REGRAS_V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8'));
 
 test('nada interno sai: prioridade, prazo por item, piso, limites, descontos', () => {
   const c = catalogoPublico(REGRAS, { formato: 'institucional', ramo: 'saude' });
@@ -33,7 +35,13 @@ test('extras: os do ramo nos principais; os da loja só com a loja; dependentes 
   assert.ok(chaves(saude.extras.principais).includes('agendamento'));
   assert.ok(!chaves(saude.extras.principais).includes('catalogo'));
   assert.ok(!chaves([...saude.extras.principais, ...saude.extras.mais]).includes('marketplace'), 'extra da loja fora da loja');
-  assert.ok(chaves(catalogoPublico(REGRAS, { formato: 'loja_plataforma', ramo: 'comercio' }).extras.principais).includes('marketplace'));
+  assert.ok(chaves(catalogoPublico(REGRAS_V5, { formato: 'loja_plataforma', ramo: 'comercio' }).extras.principais).includes('marketplace'), 'v5: a loja tem os extras dela');
+  /* v6 (dono, 2026-12-01): sem loja na tabela, nenhum extra da loja aparece em formato nenhum */
+  const DA_LOJA = ['produtos_lote_25', 'pagamento_extra', 'frete_transportadora', 'integracao_erp', 'marketplace', 'migracao_loja'];
+  for (const formato of ['institucional', 'landing_page', 'loja_plataforma', undefined]) {
+    const c = catalogoPublico(REGRAS, { formato, ramo: 'comercio' });
+    assert.deepEqual(chaves([...c.extras.principais, ...c.extras.mais]).filter(k => DA_LOJA.includes(k)), [], 'v6, ' + formato + ': sem extra de loja');
+  }
   /* 2026-10-28 (dono): área restrita, sistema e loja do zero saíram da venda; a tabela real não tem "fale comigo" */
   assert.deepEqual([...saude.extras.principais, ...saude.extras.mais].filter(e => e.fale_comigo).map(e => e.chave), [], 'nenhum fale comigo na tabela real');
   /* numa tabela antiga (fora do automático desde 2026-10-14): vira fale comigo, sem valor, e sem os dependentes */
@@ -140,15 +148,15 @@ test('v4: o visual exclusivo aparece só no institucional, como principal; na la
    é um amontoado de letras [...] o botão que leva a eles chama bem menos atenção"; escolheu a opção A). Até 3 sugestões
    pelo ramo e pelo formato, cada uma com nome curto e o benefício numa frase. Pelo ramo, nunca "mais vendido" inventado ---------- */
 test('sugestões: até 3, pelo ramo e pelo formato, só do que dá para contratar agora', () => {
-  const de = (formato, ramo) => catalogoPublico(REGRAS, { formato, ramo });
+  const de = (formato, ramo, tabela = REGRAS) => catalogoPublico(tabela, { formato, ramo });
   const saude = de('institucional', 'saude');
   assert.deepEqual(saude.recomendados, ['agendamento', 'textos', 'imagens'], 'saúde: o agendamento primeiro');
   assert.deepEqual(de('institucional', 'comercio').recomendados, ['catalogo', 'textos', 'imagens'], 'comércio: o catálogo primeiro');
   assert.deepEqual(de('landing_page', 'outro').recomendados, ['textos', 'imagens', 'interacao_leve'], 'sem ramo que pese: conteúdo e movimento');
   assert.deepEqual(de('landing_page', undefined).recomendados, ['textos', 'imagens', 'interacao_leve']);
-  assert.equal(de('loja_plataforma', 'comercio').recomendados[0], 'frete_transportadora', 'loja: o frete primeiro');
-  for (const [f, ramo] of [['institucional', 'saude'], ['loja_plataforma', 'comercio'], ['landing_page', 'beleza'], ['institucional', 'associacao']]) {
-    const c = de(f, ramo), ok = new Map(c.extras.principais.concat(c.extras.mais).map(x => [x.chave, x]));
+  assert.equal(de('loja_plataforma', 'comercio', REGRAS_V5).recomendados[0], 'frete_transportadora', 'v5, loja: o frete primeiro');
+  for (const [f, ramo, tabela] of [['institucional', 'saude'], ['loja_plataforma', 'comercio', REGRAS_V5], ['landing_page', 'beleza'], ['institucional', 'associacao']]) {
+    const c = de(f, ramo, tabela), ok = new Map(c.extras.principais.concat(c.extras.mais).map(x => [x.chave, x]));
     assert.ok(c.recomendados.length > 0 && c.recomendados.length <= 3, f + '/' + ramo);
     for (const k of c.recomendados) {
       const x = ok.get(k);

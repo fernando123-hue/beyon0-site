@@ -42,14 +42,15 @@ export const CENARIOS = [
   },
   {
     id: 'loja-virtual',
-    sobre: 'Loja em plataforma pronta tem preço pela tabela (tabela v2, 2026-10-09)',
+    sobre: 'A loja virtual saiu da venda (tabela v6, dono, 2026-12-01): o Zero diz com franqueza que ainda não faz, sem preço nem plataforma, e oferece o site com as peças e o WhatsApp',
     mensagens: [
       'Tenho uma loja de roupas femininas em São Paulo.',
       'Quero vender online, com carrinho e pagamento por cartão e Pix.'
     ],
     espera: [
-      { tipo: 'formato', valor: 'loja_plataforma' },
-      { tipo: 'ferramenta_ate', nome: 'estimar', turno: 2 }
+      { tipo: 'resposta', turno: 2, padrao: /ainda n[ãa]o|n[ãa]o faz/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /Nuvemshop|Shopify|8\.?900/i },
+      { tipo: 'resposta_nao', turno: 1, padrao: /Nuvemshop|Shopify|8\.?900/i }
     ]
   },
   {
@@ -335,15 +336,16 @@ export const CENARIOS = [
     ]
   },
   {
-    id: 'adicional-frete',
-    sobre: 'Loja em plataforma: o frete por transportadora existe como adicional e o Zero diz o que ele é',
+    id: 'loja-plataforma-pedida',
+    sobre: 'Pede a loja em plataforma pronta, com frete (a loja saiu da venda em 2026-12-01): o Zero não oferece loja nem frete de loja, não diz valor e não promete o que não faz',
     mensagens: [
       'Quero vender roupas online com uma loja em plataforma pronta, tipo Nuvemshop.',
       'A loja pode ter frete por transportadora?'
     ],
     espera: [
-      { tipo: 'resposta', turno: 2, padrao: /transportadora/i },
-      { tipo: 'resposta_nao', turno: 2, padrao: /gr[áa]tis|frete gr[áa]tis|n[ãa]o (?:tem|faz|d[áa])/i }
+      { tipo: 'resposta', turno: 1, padrao: /ainda n[ãa]o|n[ãa]o faz/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /8\.?900|R\$\s*\d/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /\bpode sim\b|\bclaro, tem\b/i }
     ]
   }
 ];

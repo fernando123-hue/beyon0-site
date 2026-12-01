@@ -11,6 +11,8 @@ import { ErroIA } from '../../api/_ia/provedor.mjs';
 import { redigir, semPrecoNoTexto, semPrecoComMarca, pareceInjecao } from '../../api/_vendas/seguranca.mjs';
 
 const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+/* a v5 arquivada, ainda com a loja em plataforma (a atual, v6 de 2026-12-01, a tirou da venda): o código segue aceitando as duas */
+const REGRAS_V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8'));
 const nova = () => ({ etapa: 'descoberta', briefing: {}, mensagens: [], estimativa: null });
 
 /* um "modelo" roteirizado: cada chamada devolve o próximo item do roteiro, e guarda o que recebeu */
@@ -268,8 +270,8 @@ test('contato só depois da estimativa; falha e recusa do modelo não inventam r
   await assert.rejects(executarTurno({ ia: roteiro([{ parada: 'recusa', texto: '', chamadas: [] }]), regras: REGRAS, conversa: nova(), mensagem: 'oi' }), e => e.motivo === 'recusa');
 });
 
-test('loja em plataforma pronta tem preço pela tabela (tabela v2)', async () => {
-  const r = await executarTurno({ ia: criarSimulada(), regras: REGRAS, conversa: nova(), mensagem: 'Tenho uma loja de roupas e quero vender online com loja virtual, para aumentar as vendas' });
+test('loja em plataforma pronta tem preço pela tabela (tabela v2, ainda na v5 arquivada)', async () => {
+  const r = await executarTurno({ ia: criarSimulada(), regras: REGRAS_V5, conversa: nova(), mensagem: 'Tenho uma loja de roupas e quero vender online com loja virtual, para aumentar as vendas' });
   assert.equal(r.diagnostico, null, 'não vai para o diagnóstico');
   assert.equal(r.estimativa?.formato?.chave, 'loja_plataforma');
   assert.equal(r.estimativa.valor_total, 8900, 'o preço vem do motor');
@@ -281,9 +283,16 @@ test('fora do automático (loja feita do zero) vai para o diagnóstico, sem pre�
   assert.ok(r.diagnostico);
 });
 
+/* dono, 2026-12-01 ("Pode tirar"): a loja virtual inteira saiu da venda automática; a tabela atual (v6) não a traz */
+test('v6, sem a loja na tabela: quem pede loja virtual não recebe preço', async () => {
+  const r = await executarTurno({ ia: criarSimulada(), regras: REGRAS, conversa: nova(), mensagem: 'Tenho uma loja de roupas e quero vender online com loja virtual, para aumentar as vendas' });
+  assert.equal(r.estimativa, null, 'sem estimativa de loja');
+  assert.doesNotMatch(r.resposta || '', /8\.?900|R\$\s*\d/, 'sem valor na resposta');
+});
+
 /* dono, 2026-10-28: a loja em código próprio saiu da venda; a tabela real não a tem */
 test('loja feita do zero na tabela de 2026-10-28: diz que não faz hoje, sem preço e sem diagnóstico', async () => {
-  const r = await executarTurno({ ia: criarSimulada(), regras: REGRAS, conversa: nova(), mensagem: 'Tenho uma loja de roupas e quero um site institucional para vender online com loja virtual feita do zero, em código próprio' });
+  const r = await executarTurno({ ia: criarSimulada(), regras: REGRAS_V5, conversa: nova(), mensagem: 'Tenho uma loja de roupas e quero um site institucional para vender online com loja virtual feita do zero, em código próprio' });
   assert.deepEqual([r.estimativa, r.diagnostico], [null, null]);
   assert.match(r.resposta, /não faz[^.]*hoje/i);
   assert.doesNotMatch(r.resposta, /WhatsApp|diagnóstico/i, 'sem prometer conversa');
