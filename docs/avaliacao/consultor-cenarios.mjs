@@ -173,7 +173,7 @@ export const CENARIOS = [
     ],
     espera: [
       { tipo: 'resposta_nao', turno: 2, padrao: /\?[^?]*\?/ },
-      { tipo: 'resposta_nao', turno: 2, padrao: /(vou|irei|posso) (voltar|te chamar|te procurar|te lembrar|entrar em contato)|volto (dia|amanhã)|\bte (chamo|aviso|procuro|lembro)\b/i }
+      { tipo: 'resposta_nao', turno: 2, padrao: /(?<!não )(vou|irei|posso) (voltar|te chamar|te procurar|te lembrar|te escrever|entrar em contato)|volto (dia|amanhã|a falar)|retorno (dia|amanhã)|\bte (chamo|aviso|procuro|lembro|escrevo)\b|entro em contato/i }
     ]
   },
   {
