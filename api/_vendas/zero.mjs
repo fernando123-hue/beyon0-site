@@ -29,6 +29,10 @@ const SEM_VALOR = 'Esse valor eu ainda não tenho aqui.';
    A etiqueta fixa da interface é ETIQUETA. O texto vai ao modelo no estado como "a pessoa já viu isto" */
 export const NOME = 'Zero';
 export const ETIQUETA = 'Zero, assistente virtual (IA) da Beyon Zero';
+/* (WhatsApp, decisão do dono em 30/11, opção A, texto aprovado por ele) a linha de identificação da 1ª resposta de cada conversa do Zap. Duas frases fixas, sem
+   link, número, pergunta nem marcação: o CÓDIGO a põe na frente (api/_whatsapp/responder.mjs); o modelo só sabe que a pessoa a viu (agente.mjs, a_pessoa_ja_viu).
+   O limite de frases da fala do Zap (consultor.mjs, BLOCO_ZAP) conta só o texto do modelo: esta linha fica à parte */
+export const IDENTIFICACAO_ZAP = 'Oi! Eu sou o Zero, o assistente virtual da Beyon Zero. Pode falar comigo do jeito que falaria com uma pessoa, eu entendo.';
 export const ABERTURA_PADRAO = 'Oi, eu sou o Zero, a IA da Beyon Zero. Vou entender o seu negócio e desenhar o site que trabalha por você. Que tipo de negócio é o seu?';
 export const ABERTURAS = Object.freeze({
   padrao: ABERTURA_PADRAO,

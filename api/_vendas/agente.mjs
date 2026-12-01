@@ -37,7 +37,7 @@ export function dadosDoPreparo(entrada) {
   return { dados };
 }
 import {
-  ABERTURA_PADRAO, ETIQUETA, pedeValor, semPromessaDeRecado, semPerguntaRepetida, semAberturaDeMolde, nichoRegulado, ramoSemProfissao, NICHO_GENERICO, pedeItemProibido, garantirRegulado, garantirAvisoDoConselho, briefingSemProibidos, avisoRegulado, comMarcadores, marcadorSemValor, semNotacaoInterna, garantirValor, cortarEmFrase, semPromessaDeDesconto, jaDito, CHAVES_DE_SAUDE } from './zero.mjs';
+  ABERTURA_PADRAO, IDENTIFICACAO_ZAP, pedeValor, semPromessaDeRecado, semPerguntaRepetida, semAberturaDeMolde, nichoRegulado, ramoSemProfissao, NICHO_GENERICO, pedeItemProibido, garantirRegulado, garantirAvisoDoConselho, briefingSemProibidos, avisoRegulado, comMarcadores, marcadorSemValor, semNotacaoInterna, garantirValor, cortarEmFrase, semPromessaDeDesconto, jaDito, CHAVES_DE_SAUDE } from './zero.mjs';
 import { semPromessaDeSuporte, semMensalidadeDoAtendente } from './travas-promessa.mjs';
 import { semPromessaDeResultado, semGarantia } from './travas-resultado.mjs';
 import { semNegarSerIA, IDENTIDADE_FIXO } from './travas-identidade.mjs';
@@ -85,8 +85,8 @@ export function estadoParaModelo({ briefing, estimativa, etapa, regras, metodos,
   const funil = ETAPAS_SO_DUVIDAS.includes(etapa) ? {} : { confianca, ainda_falta: faltam.slice(0, 4) };
   return 'ESTADO ATUAL (do código da Beyon Zero)\n' + JSON.stringify({
     etapa, proximo_passo: proximoPasso({ etapa, briefing, estimativa, regras, metodos, planta, leitura, pedidoStatus, liberado, canal }), ...funil,
-    /* (PR 2b) no Zap ela viu a linha do aviso de IA (api/_whatsapp/responder.mjs, AVISO_IA), não a abertura da tela */
-    a_pessoa_ja_viu: canal === CANAL_ZAP ? 'Oi! Aqui quem responde é o ' + ETIQUETA + '.' : ABERTURA_PADRAO,   /* (a primeira fala é fixa e a tela a mostra sem chamar o modelo: o Zero não se reapresenta) */
+    /* (PR 2b) no Zap ela viu a linha de identificação (api/_whatsapp/responder.mjs, AVISO_IA = IDENTIFICACAO_ZAP), não a abertura da tela */
+    a_pessoa_ja_viu: canal === CANAL_ZAP ? IDENTIFICACAO_ZAP : ABERTURA_PADRAO,   /* (a primeira fala é fixa e a tela a mostra sem chamar o modelo: o Zero não se reapresenta) */
     /* (mapa vivo, Fase 3, PR 3b) o que a tela mostrou em esboço antes desta resposta: só dica de texto, com o título da tabela (api/_vendas/rascunho.mjs) */
     /* (revisão técnica 1) só onde o desenhar_planta existe: fora do escopo/sinal e com o preço aberto; nas outras etapas, o ESTADO de hoje */
     ...(planta && rascunho && !ETAPAS_SO_DUVIDAS.includes(etapa) && precoAberto(etapa, pedidoStatus) ? { rascunho_na_tela: dicaDoRascunho(rascunho) } : {}),
