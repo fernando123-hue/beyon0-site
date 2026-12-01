@@ -107,6 +107,56 @@ test('quem nunca recebeu a linha a recebe: se a 1ª entrega falhou (Kapso fora),
   await b.responder(mensagem(n, 'ok'));
   assert.equal(quantasLinhas(b.ctx.enviados[1]), 0);
 });
+test('número já respondido, sessão perdida e a conversa nova NÃO abre (vendas_iniciar falha): o contato antigo fica como está e a linha não volta quando a conversa abrir depois', async () => {
+  const n = numero();
+  await cenario().responder(mensagem(n));
+  const antes = await contato(n);
+  let quebra = true;
+  const banco = async (nome, p) => { if (nome === 'vendas_iniciar' && quebra) throw Object.assign(new Error('x'), { codigo: 'XX000' }); return rpc(nome, p); };
+  const ctx = { enviados: [] };
+  const visitantes = { async criar() { return { token: 't', refresh: 'ref-novo', visitante_id: await novoUsuario() }; }, renovar: async () => null };
+  const montar = () => criarResponder({ banco, criarVisitantes: () => visitantes, log: () => {}, esperar: async () => {}, segredo: SEGREDO,
+    chamarZero: async () => new Response(JSON.stringify({ resposta: 'ok' }), { status: 200 }), kapso: { async enviarTexto(e) { ctx.enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
+  await montar()(mensagem(n, 'Voltei'));   /* a conversa nova não abriu: frase fixa de problema, sem a linha */
+  const meio = await contato(n);
+  assert.equal(meio.conversa_id, antes.conversa_id, 'o "já respondida" não se perde');
+  assert.equal(meio.refresh, antes.refresh);
+  quebra = false;
+  await montar()(mensagem(n, 'Voltei de novo'));
+  assert.ok(ctx.enviados.length >= 2);
+  assert.ok(ctx.enviados.every(t => quantasLinhas(t) === 0), 'a linha não voltou: ' + JSON.stringify(ctx.enviados));
+});
+test('LIMITE CONHECIDO: depois que o Zero encerra a conversa (409, 401, 404) o contato é limpo e a conversa seguinte leva a linha de novo (erra para o lado seguro; fechar pede coluna nova = migration, decisão do dono)', async () => {
+  for (const status of [409, 401, 404]) {
+    const n = numero();
+    await cenario().responder(mensagem(n));
+    let respostas = 0;
+    const visitantes = { async criar() { return { token: 't', refresh: 'r' + status, visitante_id: await novoUsuario() }; }, renovar: async r => ({ token: 't', refresh: r + '+' }) };
+    const enviados = [];
+    const montar = zero => criarResponder({ banco: rpc, criarVisitantes: () => visitantes, log: () => {}, esperar: async () => {}, segredo: SEGREDO, chamarZero: zero,
+      kapso: { async enviarTexto(e) { enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
+    await montar(async () => { respostas++; return new Response(JSON.stringify({ erro: 'Esta etapa ainda não está disponível.' }), { status }); })(mensagem(n, 'e agora?'));
+    assert.equal((await contato(n)).conversa_id, null, 'limpou: ' + status);
+    await montar(async () => new Response(JSON.stringify({ resposta: 'Claro.' }), { status: 200 }))(mensagem(n, 'oi de novo'));
+    assert.equal(quantasLinhas(enviados[0]), 0, 'a fala que encerrou a conversa não leva a linha (já houve resposta): ' + status);
+    assert.equal(quantasLinhas(enviados[1]), 1, 'a conversa seguinte leva (limite conhecido): ' + status);
+    assert.equal(respostas, 1);
+  }
+});
+test('1ª resposta que cai numa frase de limite do Zero (503) ou de problema: a linha sai junto, a conversa fica gravada e a próxima não repete', async () => {
+  const n = numero();
+  const enviados = [];
+  let status = 503;
+  const visitantes = { async criar() { return { token: 't', refresh: 'r503', visitante_id: await novoUsuario() }; }, renovar: async r => ({ token: 't', refresh: r + '+' }) };
+  const responder = criarResponder({ banco: rpc, criarVisitantes: () => visitantes, log: () => {}, esperar: async () => {}, segredo: SEGREDO,
+    chamarZero: async () => (status === 503 ? new Response(JSON.stringify({ erro: 'Estou com muita fila agora.' }), { status }) : new Response(JSON.stringify({ resposta: 'Pronto.' }), { status: 200 })),
+    kapso: { async enviarTexto(e) { enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
+  await responder(mensagem(n));
+  status = 200;
+  await responder(mensagem(n, 'tentando de novo'));
+  assert.deepEqual(enviados.map(quantasLinhas), [1, 0]);
+  assert.ok(enviados[0].startsWith(LINHA + '\n\nEstou com muita fila agora.'));
+});
 test('cabe na mensagem do WhatsApp: a linha + uma fala do valor no teto de 380 caracteres + o texto da saída ficam bem abaixo dos 4.096 e a linha nunca é a parte cortada', async () => {
   const longa = ('Fica R$ 4.900. ').repeat(25).trim().slice(0, 380);
   const { ctx, responder } = cenario({ resposta: longa });
@@ -146,10 +196,11 @@ test('a avaliação com IA real reprova o modelo que cumprimenta de novo na fala
   const { REGRAS_ZAP } = await import('../avaliacao/consultor.mjs');
   const falhas = r => REGRAS_ZAP.filter(([, ok]) => !ok(r)).map(([n]) => n);
   assert.deepEqual(falhas('Uma oficina ganha com o Google. Qual serviço mais dá retorno hoje?'), []);
-  for (const ruim of ['Oi! Uma oficina ganha com o Google.', 'Olá, tudo bem? Uma oficina ganha com o Google.', 'Bom dia! Uma oficina ganha com o Google.', 'Eu sou o Zero e posso ajudar. Qual o negócio?']) {
+  for (const ruim of ['Oi! Uma oficina ganha com o Google.', 'Olá, tudo bem? Uma oficina ganha com o Google.', 'Bom dia! Uma oficina ganha com o Google.', 'Boa noite. Uma oficina ganha com o Google.']) {
     assert.ok(falhas(ruim).includes('não cumprimenta nem se reapresenta'), ruim);
   }
   assert.deepEqual(falhas('Sou uma IA, sim, o Zero da Beyon Zero. Voltando ao seu caso: qual serviço dá mais retorno?'), [], 'quando perguntam, a resposta é direta');
+  assert.deepEqual(falhas('Sou o Zero, sim, uma IA da Beyon Zero. E o seu negócio, qual é?'), [], 'a resposta direta a "você é uma IA?" pode abrir assim (regra 1)');
 });
 test('o texto a2 do aceite e o hash NÃO mudaram com a linha (a prova do consentimento é a de antes)', async () => {
   assert.equal(VERSAO_ACEITE_ZAP, 'a2');

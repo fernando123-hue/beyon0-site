@@ -102,6 +102,10 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
        mudança já tinham o aviso antigo): conversa gravada = já houve resposta nossa a este número. Se a sessão se perdeu (dias depois) e a
        conversa do Zero é outra, a pessoa não recebe a linha de novo. Visitante sem conversa gravada (a 1ª entrega falhou) = nunca viu a linha */
     const jaRespondida = !!vez.conversa_id;
+    s.jaRespondida = jaRespondida;   /* o finally de responder() não troca este contato por um sem conversa (revisão técnica, M1) */
+    /* LIMITE CONHECIDO (revisão técnica M2, segurança B1): depois que o Zero encerra a conversa (401, 404 ou 409 → ZERO_LIMPA) o contato é limpo
+       inteiro e a conversa seguinte volta a levar a linha. Erra para o lado seguro (repete, nunca omite). Fechar de vez pede uma coluna "já
+       identificado" em whatsapp_contatos, ou seja, migration: fica para decisão do dono. Fixado em docs/testes/zap-identificacao.test.mjs */
     if (vez.refresh) {
       const r = await visitantes.renovar(vez.refresh);
       if (r) Object.assign(s, { token: r.token, refresh: r.refresh, visitante_id: vez.visitante_id, conversa_id: vez.conversa_id });
@@ -295,7 +299,10 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
         /* (PR 2b) a conversa aberta agora só fica gravada para o número depois que a 1ª resposta, com o AVISO_IA, foi entregue: senão a
            próxima mensagem abre outra e o aviso sai (revisões, rodada 1) */
         const conversa = s.conversa_id && !s.linhaPendente ? { conversa_id: s.conversa_id } : {};
-        const sessao = limpar ? { limpar: true } : s.visitante_id && s.refresh ? { visitante_id: s.visitante_id, refresh: s.refresh, ...conversa } : {};
+        /* (revisão técnica, M1) número já respondido cuja conversa nova não abriu (vendas_iniciar falhou ou estourou o prazo): não grava o visitante novo
+           sem conversa (a SQL zeraria o conversa_id antigo e a linha voltaria); o contato antigo fica como está, ao custo de um visitante órfão */
+        const semConversaNova = s.jaRespondida && !s.conversa_id;
+        const sessao = limpar ? { limpar: true } : s.visitante_id && s.refresh && !semConversaNova ? { visitante_id: s.visitante_id, refresh: s.refresh, ...conversa } : {};
         await seguro('devolver a vez', banco('whatsapp_devolver_vez', { numero: m.de, posse: vez.posse, ...sessao }));
       }
       if ((resultado.tentou && !resultado.respondeu) || resultado.sobrou) await avisarProblema(m);   /* a pessoa nunca fica sem resposta (revisão técnica, M3) */

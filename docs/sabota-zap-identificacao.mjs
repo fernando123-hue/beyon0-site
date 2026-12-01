@@ -22,6 +22,7 @@ const MUTACOES = [
   ['conversa nova pede a linha sempre, mesmo já respondida', R, 's.linhaPendente = !jaRespondida;', 's.linhaPendente = true;'],
   ['quem nunca recebeu a linha (1ª entrega falhou) passa a valer como respondido', R, 'const jaRespondida = !!vez.conversa_id;', 'const jaRespondida = !!vez.visitante_id;'],
   ['a conversa é gravada mesmo sem a linha entregue', R, 'const conversa = s.conversa_id && !s.linhaPendente ?', 'const conversa = s.conversa_id ?'],
+  ['o contato já respondido é trocado por visitante sem conversa quando a conversa nova não abre', R, 's.refresh && !semConversaNova ? {', 's.refresh ? {'],
   /* o modelo e a avaliação */
   ['o modelo volta a ver o aviso antigo/abertura da tela no Zap', 'api/_vendas/agente.mjs', 'canal === CANAL_ZAP ? IDENTIFICACAO_ZAP : ABERTURA_PADRAO', 'ABERTURA_PADRAO'],
   ['o prompt do Zap não diz que a linha fica fora da conta de frases', 'api/_vendas/consultor.mjs', ' Ela não conta nas suas frases.', ''],

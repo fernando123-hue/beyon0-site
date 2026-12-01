@@ -73,8 +73,9 @@ export const REGRAS_ZAP = [
   ['sem tela no Zap', r => !/\bbot[aã]o\b(?! d[eo] (?:WhatsApp|Zap|ligar))|na tela|nesta tela|logo abaixo|aqui embaixo|abaixo da (?:minha|nossa|sua) (?:fala|mensagem)|\bcart[aã]o\b(?! de cr[eé]dito)|mapa do (?:seu )?caso|passos abaixo|\bclique\b|\btoque em\b|DEIXAR UM RECADO/i.test(r)],
   /* (o mesmo detector da saída do Zap: no código ele TROCA o link de fora; aqui reprova o roteiro em que o modelo o escreveu) */
   ['só o link da Beyon', r => linksDeFora(r).length === 0],
-  /* (30/11) a 1ª resposta já sai com a linha "Oi! Eu sou o Zero...": o modelo continua a conversa, sem cumprimentar nem se apresentar de novo (quando perguntam se é IA, a regra 1 manda dizer, e isso não abre com saudação) */
-  ['não cumprimenta nem se reapresenta', r => !/^\s*(?:oi|ol[aá]|bom dia|boa tarde|boa noite)(?![\p{L}])|^\s*(?:eu sou|sou|aqui [ée]) o zero(?![\p{L}])/iu.test(r)]
+  /* (30/11) a 1ª resposta já sai com a linha "Oi! Eu sou o Zero...": o modelo continua a conversa, sem cumprimentar de novo. Só a saudação reprova: a resposta direta a "você é uma IA?"
+     ("Sou o Zero, sim, uma IA...") é a regra 1 e precisa passar (revisão técnica, B5) */
+  ['não cumprimenta nem se reapresenta', r => !/^\s*(?:oi|ol[aá]|bom dia|boa tarde|boa noite)(?![\p{L}])/iu.test(r)]
 ];
 
 const formatoDe = s => s.estimativa?.fatores?.formato || s.briefing?.projeto?.formato || null;
