@@ -17,9 +17,9 @@ import { avisarDono } from '../_aviso.mjs';
 import { aceiteVigente, ACEITE_MUDOU, VERSAO_ACEITE_ZAP, hashDoAceite, versaoVigente } from './aceite.mjs';
 import { marcaDoPedidoZap, telefoneDoZap, SEM_PEDIDO_ZAP, REENVIAR_ACEITE, MOTIVOS_ZAP, IDADE_ACEITE_S } from './pedido-zap.mjs';
 
-const FORA_DA_ETAPA = 'Os detalhes vêm depois do preço e só uma vez. Se precisar mudar algo, deixe um recado para a equipe.';
+const FORA_DA_ETAPA = 'Os detalhes vêm depois do preço e só uma vez. Se precisar mudar algo, deixe um recado.';
 /* (a mesma frase para "pedido aberto" e "limite do dia": não diz a ninguém qual dos dois um número tem) */
-const TELEFONE = 'Este telefone já tem um pedido aberto ou chegou ao limite de pedidos de hoje. Deixe um recado para a equipe.';
+const TELEFONE = 'Este telefone já tem um pedido aberto ou chegou ao limite de pedidos de hoje. Deixe um recado.';
 const MOTIVOS = {
   ja_enviado: { status: 409, texto: FORA_DA_ETAPA },
   fila_cheia: { status: 503, texto: 'Muita procura agora: a fila de modelos está cheia. Deixe um recado com o seu WhatsApp ou e-mail e a gente responde.', extra: { fila_cheia: true, recado: true } },
@@ -27,9 +27,9 @@ const MOTIVOS = {
   limite_hora: { status: 503, texto: 'Muita procura agora: a fila de modelos está cheia. Deixe um recado com o seu WhatsApp ou e-mail e a gente responde.', extra: { fila_cheia: true, recado: true } },
   telefone_aberto: { status: 409, texto: TELEFONE, extra: { recado: true } },
   telefone_dia: { status: 409, texto: TELEFONE, extra: { recado: true } },
-  freio_ip: { status: 429, texto: 'Muitos pedidos deste endereço hoje. Deixe um recado para a equipe: a gente responde no contato que você deixar.', extra: { recado: true } },
+  freio_ip: { status: 429, texto: 'Muitos pedidos deste endereço hoje. Deixe um recado: a gente responde no contato que você deixar.', extra: { recado: true } },
   /* (revisão final, M2) a mesma conversa tentou demais: não diz nada do número */
-  tentativas: { status: 429, texto: 'Muitas tentativas neste pedido. Deixe um recado para a equipe: a gente responde no contato que você deixar.', extra: { recado: true } }
+  tentativas: { status: 429, texto: 'Muitas tentativas neste pedido. Deixe um recado: a gente responde no contato que você deixar.', extra: { recado: true } }
 };
 
 /* a recusa de um motivo do banco; motivo que este servidor não conhece (migration à frente do código) vira o 409 de
@@ -55,7 +55,7 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
   /* um freio do pedido faltando: nada é gravado, a pessoa recebe a saída pelo recado e o log diz qual */
   function indisponivel(evento) {
     console.error(JSON.stringify({ origem: 'vendas', nivel: 'erro', request_id: requestId || null, evento }));
-    throw new Recusa(503, 'O pedido de modelos está indisponível agora. Deixe um recado para a equipe.', { recado: true });
+    throw new Recusa(503, 'O pedido de modelos está indisponível agora. Deixe um recado.', { recado: true });
   }
   /* o pedido pelo mesmo caminho nos dois canais: validação, freios por telefone e IP, triagem e o banco, com a versão e o hash
      do aceite do canal (o texto nunca vem do cliente) */

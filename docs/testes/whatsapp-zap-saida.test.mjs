@@ -84,7 +84,7 @@ test('textos fixos de tela viram texto de Zap (identidade, recado); a frase de l
     assert.ok(t.includes(LINK_DA_BEYON), t);
   }
   assert.match(paraOZap(IDENTIDADE_FIXO), /\bIA\b/, 'continua dizendo que é IA');
-  const limite = paraOZap('Esta conversa ficou longa. Deixe um recado para a equipe.');
+  const limite = paraOZap('Esta conversa ficou longa. Deixe um recado.');
   assert.ok(limite.includes(LINK_DA_BEYON), limite);
   assert.equal(paraOZap('Um site institucional fica R$ 4.900.'), 'Um site institucional fica R$ 4.900.', 'o resto passa igual');
 });

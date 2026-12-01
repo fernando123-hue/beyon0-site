@@ -182,7 +182,7 @@
     mostrar('o-est-cheio', false);
     $('o-est-vazio').textContent = SEM_VALOR;
     mostrar('o-est-vazio', true);
-    if (!jaAvisou) anunciar(SEM_VALOR + ' Deixe um recado para a equipe.');
+    if (!jaAvisou) anunciar(SEM_VALOR + ' Deixe um recado.');
   }
 
   /* o pacote foi gravado: a tela segue o servidor e os passos do pedido abrem na conversa */
@@ -250,7 +250,7 @@
        equipe achar o caso no log (F7) */
     if (e && e.status === 500) {
       var cod = e.dados && typeof e.dados.pedido === 'string' ? e.dados.pedido.slice(0, 8) : '';
-      return 'Não consegui concluir agora.' + (cod ? ' Código do erro: ' + cod + '.' : '') + ' Tente de novo em instantes ou deixe um recado para a equipe.';
+      return 'Não consegui concluir agora.' + (cod ? ' Código do erro: ' + cod + '.' : '') + ' Tente de novo em instantes ou deixe um recado.';
     }
     return (e && e.message) || RECUPERACAO;
   }
@@ -263,7 +263,7 @@
     vigia.parar();
     if (telaPagamento) telaPagamento.parar();
     /* (dono, 19/11) sem código para o cliente citar: o recado desta página leva sozinho a referência do pedido (js/orcamento-api.js, recado) */
-    avisar('Sua sessão terminou. Recomece o orçamento por aqui ou deixe um recado para a equipe: ele chega junto com o seu pedido.', recomecar, 'Recomeçar', quieto);
+    avisar('Sua sessão terminou. Recomece o orçamento por aqui ou deixe um recado: ele chega junto com o seu pedido.', recomecar, 'Recomeçar', quieto);
   }
   /* Recomeçar: esquece a sessão (nenhuma outra aba a grava de volta) e limpa os dados digitados antes de
      recarregar, para o navegador não os restaurar num aparelho compartilhado */
@@ -734,7 +734,7 @@
       var a = el('a', '', 'Deixe um recado');
       a.setAttribute('href', '#'); a.setAttribute('data-recado-abrir', '');
       p.appendChild(a);
-      p.appendChild(document.createTextNode(' e a equipe envia por aqui.'));
+      p.appendChild(document.createTextNode(' e a gente envia por aqui.'));
       corpo.appendChild(p);
     } else corpo.appendChild(el('p', 'dir__resumo', 'Pode sair: ao voltar a esta página, eles continuam sendo preparados.'));
     li.appendChild(mini);

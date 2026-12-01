@@ -180,7 +180,7 @@
     var saida = [], i;
     if (!sim) return saida;
     for (i = 0; i < sim.assumido.length; i++) if (proprio(ASSUMIDO, sim.assumido[i])) saida.push(ASSUMIDO[sim.assumido[i]]);
-    for (i = 0; i < sim.diagnostico.length; i++) if (typeof sim.diagnostico[i] === 'string') saida.push('Pede conversa com a equipe: ' + sim.diagnostico[i]);
+    for (i = 0; i < sim.diagnostico.length; i++) if (typeof sim.diagnostico[i] === 'string') saida.push('Pede uma conversa: ' + sim.diagnostico[i]);
     return saida;
   }
   /* só enquanto o preço está aberto nas perguntas (a tela tem os extras e a urgência) */

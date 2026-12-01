@@ -73,7 +73,7 @@ const RESERVA_S = 600;   /* a reserva de custo vence sozinha se a função cair 
 const POSSE_VIVA_S = 600;
 const POSSE_NUNCA_VENCE_S = 31536000;
 const USO_IP48_IA = 'ia48';   /* o "uso" da chave /48 do consultor em privado.freio_ip (o do pedido é 'pedido48': contadores separados) */
-const LIMITE_CONVERSA = 'Chegamos ao limite desta conversa por aqui. Deixe um recado para a equipe: o seu briefing já está salvo.';
+const LIMITE_CONVERSA = 'Chegamos ao limite desta conversa por aqui. Deixe um recado: o seu briefing já está salvo.';
 const ALARME_CUSTO_DIA = 0.8;
 const LIMITE_DIA = 'O consultor está com muita procura agora. Seu briefing está salvo; tente de novo mais tarde ou deixe um recado.';
 
@@ -118,7 +118,7 @@ const CACHE = { cache: true };
 const freioSimular = criarFreio({ max: 60, janelaMs: 60 * 60e3 });
 const freioConfirmar = criarFreio({ max: 20, janelaMs: 60 * 60e3 });
 const freioCatalogo = criarFreio({ max: 60, janelaMs: 60 * 60e3 });
-const PACOTE_FECHADO = 'O pacote já foi fechado. Para mudar, deixe um recado para a equipe.';
+const PACOTE_FECHADO = 'O pacote já foi fechado. Para mudar, deixe um recado.';
 const TABELA_MUDOU = 'A tabela de valores mudou enquanto você montava o orçamento. Confira o valor novo.';
 const ETAPAS_PACOTE = ['descoberta', 'estimativa'];
 /* (orçamento como conversa, spec 2026-11-13 §6.1) depois da 1ª mensagem do fluxo novo, as respostas que MUDAM o caso (ramo, objetivos, site, material)
@@ -168,21 +168,21 @@ function fundirRespostas(briefing, dados) {
   return { briefing: { ...b, fluxo_conversa: true, fluxo_toques: toques, ...(mudou ? { fluxo_mudancas: mudancasFeitas(antes) + 1 } : {}) }, mudou };
 }   /* = app.vendas_registrar_respostas: depois do contato o pacote não muda por aqui */
 const CONFIANCA_FORMULARIO = 0.4;   /* fixa: o formulário dá o começo do briefing; nunca vem do corpo */
-const TABELA_EM_ATUALIZACAO = 'A tabela de valores está em atualização. Deixe um recado para a equipe.';
+const TABELA_EM_ATUALIZACAO = 'A tabela de valores está em atualização. Deixe um recado.';
 
 /* (PR 2a, revisão final M1) a situação do pedido nas ações do visitante. Regra do dono: "Descartar encerra o pedido e
    para o que faltava fazer": descartado, NENHUMA ação seguinte passa (gerar, gerar-direcao, escolher, ajustar, desfazer, pedido-livre, escopo,
    pagar). Arquivado (resolvido por fora) não bloqueia; só não gera de novo, como todo pedido que não está confirmado */
-const PEDIDO_ENCERRADO = 'Este pedido foi encerrado. Deixe um recado para a equipe.';
+const PEDIDO_ENCERRADO = 'Este pedido foi encerrado. Deixe um recado.';
 const NAO_GERA = {
-  aguardando: ['O pedido ainda não está na fila. Deixe um recado para a equipe.', undefined],
+  aguardando: ['O pedido ainda não está na fila. Deixe um recado.', undefined],
   expirado: [PEDIDO_ENCERRADO, { recado: true }],
   descartado: [PEDIDO_ENCERRADO, { recado: true }],
-  arquivado: ['Este pedido segue com a equipe da Beyon Zero. Se precisar, deixe um recado.', { recado: true }]
+  arquivado: ['Este pedido segue com a Beyon Zero. Se precisar, deixe um recado.', { recado: true }]
 };
 /* (dono, 15/11) passou do teto de gerações (TETOS.geracoes_por_conversa; 1 na fila manual): mudar o modelo é nos ajustes. Sem
    contar as vezes na frase (o teto muda com o modo); o recado fica à mão para quem não tem nenhum modelo pronto */
-export const GERACOES_ESGOTADAS = 'Por aqui não dá para fazer os modelos de novo. Escolha o que chegou mais perto e peça as mudanças nos ajustes; se nenhum ficou pronto, deixe um recado que a equipe resolve com você.';
+export const GERACOES_ESGOTADAS = 'Por aqui não dá para fazer os modelos de novo. Escolha o que chegou mais perto e peça as mudanças nos ajustes; se nenhum ficou pronto, deixe um recado e a gente resolve com você.';
 const semMaisGeracoes = (e) => { if (e instanceof ErroBanco && e.codigo === '23514') throw new Recusa(409, GERACOES_ESGOTADAS, { recado: true }); throw e; };
 /* sem pedido (o fluxo antigo, contato direto) ou em situação desconhecida: a frase de sempre */
 const SEM_CONFIRMACAO = ['O pedido ainda não foi confirmado.', undefined];
@@ -340,7 +340,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     const r = await banco('vendas_reservar_ia', { conversa_id: conversaId, visitante_id: vid, max_turnos: TETOS.turnos_por_conversa, teto_usd: TETOS.conversa_usd,
       segundos: TRAVA_IA_S, chave_ip: request ? chaveDoIp(ip, segredoFreio, agora) : null, max_por_ip: TETOS.conversas_por_ip_dia,
       chave_ip48: request ? chaveDoIp48(ip, segredoFreio, agora, USO_IP48_IA) : null, max_por_ip48: TETOS.conversas_por_ip48_dia });
-    if (r && r.ok === false && r.freio_ip) throw new Recusa(429, 'Muitas conversas deste endereço hoje. Deixe um recado para a equipe: a gente responde no contato que você deixar.', { recado: true });
+    if (r && r.ok === false && r.freio_ip) throw new Recusa(429, 'Muitas conversas deste endereço hoje. Deixe um recado: a gente responde no contato que você deixar.', { recado: true });
   }
   /* RESERVA um valor REALISTA da chamada (RESERVA_USD em api/_ia/config.mjs) no teto antes de chamar o modelo
      (app.vendas_reservar_custo, numa transação que trava a organização): chamadas em paralelo não passam mais todas pela
@@ -601,7 +601,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
         ({ regras, rec, e, formato } = await pacote(corpo));
         if (corpo?.versao !== regras.id) throw new Recusa(409, TABELA_MUDOU, { versao_nova: regras.id });
       }
-      exigir(!e.encaminhar_diagnostico, 409, 'Esse pacote precisa de uma conversa. Deixe um recado para a equipe.');
+      exigir(!e.encaminhar_diagnostico, 409, 'Esse pacote precisa de uma conversa. Deixe um recado.');
       /* o mesmo pacote de novo (duplo toque, outra aba): nada a gravar (PR37-S3) */
       if (dono.estimativa && dono.estimativa.regras_id === regras.id && mesmoJson(dono.estimativa.fatores, e.fatores)) return { estimativa: cartao(e) };
       try {
@@ -643,10 +643,10 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       const respondeDor = !!(resp && resp.dados.responde === 'dor');
       /* (mapa vivo, Fase 3, PR 3b) o esboço firme que a tela mostrou: só { acao, peca } da tabela; qualquer outra coisa é ignorada (nunca vira plano) */
       const rascunho = rascunhoDoCorpo(corpo?.rascunho);
-      exigir(est.conversa.turnos < TETOS.turnos_por_conversa, 429, 'Esta conversa ficou longa. Deixe um recado para a equipe: seu briefing já está salvo.');
+      exigir(est.conversa.turnos < TETOS.turnos_por_conversa, 429, 'Esta conversa ficou longa. Deixe um recado: seu briefing já está salvo.');
       await dentroDoCusto(est);
       const regras = await regrasAtivas(banco);
-      exigir(regras, 503, 'A tabela de valores está em atualização. Seu briefing está salvo; deixe um recado para a equipe.');
+      exigir(regras, 503, 'A tabela de valores está em atualização. Seu briefing está salvo; deixe um recado.');
       if (pareceInjecao(msg)) await banco('vendas_registrar_evento', { conversa_id: corpo.conversa_id, visitante_id: vid, tipo: 'tentativa_bloqueada' }).catch(() => {});
       await reservarIa(corpo.conversa_id, vid, request);
       try {
@@ -762,7 +762,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       /* quem volta depois que a retenção de 2 meses apagou o resumo do caso e os pedidos de ajuste (o contato fica 12
          meses): o escopo sairia sem o que foi combinado; melhor recomeçar (revisão técnica do PR 35) */
       const apagado = !Object.keys(est.conversa.briefing || {}).length || (est.alteracoes || []).some(a => a.pedido === '[apagado]');
-      exigir(!apagado, 409, 'Este orçamento ficou parado por muito tempo e parte do que você contou foi apagada pelo nosso prazo de privacidade. Comece um novo orçamento ou deixe um recado para a equipe.');
+      exigir(!apagado, 409, 'Este orçamento ficou parado por muito tempo e parte do que você contou foi apagada pelo nosso prazo de privacidade. Comece um novo orçamento ou deixe um recado.');
       const aplicadas = est.alteracoes.filter(a => a.status === 'aplicada').flatMap(a => (a.mudancas || []).filter(m => m.aplicada));
       /* (PR 3a) dos pedidos livres o resumo recebe só a situação (o texto da pessoa fica fora do contrato: spec §7) */
       const pedidosLivres = est.alteracoes.filter(a => a.origem === 'livre').map(a => ({ status: a.status }));
@@ -784,12 +784,12 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     async pagar({ request, corpo }) {
       const vid = await visitante(request);
       exigir(ehUuid(corpo?.conversa_id), 400, 'Conversa inválida.');
-      exigir(pagamentos, 503, 'O pagamento online ainda não está disponível. Deixe um recado para a equipe, com o seu WhatsApp ou e-mail, que ela envia o link.');
+      exigir(pagamentos, 503, 'O pagamento online ainda não está disponível. Deixe um recado, com o seu WhatsApp ou e-mail, que a gente envia o link.');
       /* sem contato (ou com o contato anonimizado pela retenção de 12 meses), o cliente nasceria sem nome nem telefone */
       const est = await estado(vid, corpo.conversa_id);
       exigirNaoDescartado(est);
       exigirRestanteAberto(est, corpo, env);
-      if (!est.conversa.tem_contato) throw new Recusa(409, 'Antes de pagar, precisamos do seu contato de novo: deixe um recado para a equipe por aqui: ele chega junto com o seu pedido.', { recado: true });
+      if (!est.conversa.tem_contato) throw new Recusa(409, 'Antes de pagar, precisamos do seu contato de novo: deixe um recado por aqui: ele chega junto com o seu pedido.', { recado: true });
       try {
         return await pagamentos.iniciar({ conversa_id: corpo.conversa_id, visitante_id: vid, metodo: corpo?.metodo, pagador: corpo?.pagador, cartao: corpo?.cartao });
       } catch (e) {
@@ -807,7 +807,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       exigir(ehUuid(corpo?.conversa_id), 400, 'Conversa inválida.');
       if (!entregaLigada(env)) throw new Recusa(503, FRASE_DESLIGADA, { recado: true });   /* (o interruptor da entrega vale antes de qualquer outra frase, como nas outras ações do pedido) */
       exigir(corpo?.confirmo === true, 400, 'Confirme o cancelamento para continuar.');
-      exigir(pagamentos && typeof pagamentos.desistir === 'function', 503, 'O cancelamento por aqui não está disponível agora. Deixe um recado para a equipe.');
+      exigir(pagamentos && typeof pagamentos.desistir === 'function', 503, 'O cancelamento por aqui não está disponível agora. Deixe um recado.');
       return pagamentos.desistir({ conversa_id: corpo.conversa_id, visitante_id: vid });
     },
 
