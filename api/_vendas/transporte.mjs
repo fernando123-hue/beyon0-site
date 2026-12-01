@@ -25,7 +25,10 @@ export function criarTransporte(env = process.env) {
     const cab = { apikey: chave, 'content-type': 'application/json', 'content-profile': 'app', 'accept-profile': 'app',
       ...(chave.startsWith('eyJ') ? { authorization: 'Bearer ' + chave } : {}) };
     const rpc = async function rpc(nome, p) {
-      if (!/^(vendas|pagamentos|rotinas|atendente)_[a-z_]{2,40}$/.test(nome)) throw new ErroBanco('22023', 'função inválida');
+      /* lista FECHADA de prefixos (só as funções app.* que o backend chama). desistencia_: a desistência do cliente em 7 dias (01/12, bug de produção: sem ele
+         app.desistencia_preparar dava 22023 e a pessoa lia "Dados inválidos.", e cada reconciliação somava 1 erro em desistencia_pendentes; os testes, no
+         PGlite sem esta lista, não viam; docs/testes/desistencia.test.mjs, "PRODUÇÃO") */
+      if (!/^(vendas|pagamentos|rotinas|atendente|desistencia)_[a-z_]{2,40}$/.test(nome)) throw new ErroBanco('22023', 'função inválida');
       let r;
       try { r = await fetch(base + nome, { method: 'POST', headers: cab, body: JSON.stringify({ p }), signal: AbortSignal.timeout(TEMPO_MAXIMO_MS) }); }
       catch (e) { throw new ErroBanco('08006', 'rpc ' + nome + ': banco indisponível'); }
