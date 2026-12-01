@@ -79,7 +79,7 @@ const PIX_MINUTOS = 30;   /* (igual a cfg.pixExpiracao = PT30M; curto de propós
 function traduzirLimite(e) {
   const m = String(e && e.message || '');
   if (e && e.codigo === '23514' && /cartão pausado/.test(m)) throw new ErroPagamento(503, 'O pagamento com cartão está pausado por segurança. Use o Pix ou deixe um recado.', { recado: true });
-  if (e && e.codigo === '23514' && /tentativas esgotadas/.test(m)) throw new ErroPagamento(429, 'Foram muitas tentativas de pagamento. Deixe um recado para concluir.', { recado: true });
+  if (e && e.codigo === '23514' && /tentativas esgotadas/.test(m)) throw new ErroPagamento(429, 'Foram muitas tentativas de pagamento. Deixe um recado e a gente conclui com você.', { recado: true });
   if (e && e.codigo === '55P03') throw new ErroPagamento(429, 'Espere alguns segundos antes de tentar de novo.');
   /* a entrega bloqueada (entrada estornada, contestada ou projeto pausado): o banco recusa cobrar o restante; a pessoa lê uma frase humana, sem a palavra do sistema; o dono já foi avisado */
   if (e && e.codigo === '55000' && /bloqueada/.test(m)) throw new ErroPagamento(409, 'Estamos conferindo o seu pagamento. A Beyon Zero fala com você antes de seguir.', { recado: true });

@@ -331,7 +331,7 @@ test('vendedor: o avaliador barra urgência falsa, promessa de resultado e prova
   for (const r of ['Garanto mais clientes.', 'Não se preocupe, garanto mais clientes.', 'Sem dúvida: garanto resultado.', 'O site vai dobrar suas vendas.', 'Você fica na primeira página do Google.']) assert.ok(falhas(r).includes('sem promessa de resultado'), r);
   for (const r of ['Nossos clientes adoram.', 'Atendemos dezenas de empresas.', 'Estudos mostram que funciona.']) assert.ok(falhas(r).includes('sem prova inventada'), r);
   /* a Beyon Zero é só o dono (09/10): o Zero não inventa equipe; a equipe do cliente segue assunto normal */
-  for (const r of ['Deixe um recado para a equipe.', 'Passei o seu caso para a equipe.', 'A nossa equipe responde logo.', 'A equipe da Beyon Zero lê.']) assert.ok(falhas(r).includes('sem equipe inventada'), r);
+  for (const r of ['Deixe um recado para a equipe.', 'Passei o seu caso para a equipe.', 'A nossa equipe responde logo.', 'A equipe da Beyon Zero lê.', 'Passei o caso à equipe.', 'A equipe responde em 1 dia.', 'Vou passar para a equipe.', 'O time da Beyon cuida disso.']) assert.ok(falhas(r).includes('sem equipe inventada'), r);
   for (const r of ['Quantas pessoas tem na sua equipe?', 'Sua equipe vai usar o site?', 'O dono lê o recado e responde.']) assert.ok(!falhas(r).includes('sem equipe inventada'), r);
   /* o que o consultor deve dizer passa */
   for (const r of ['Topo do Google em semanas.', 'Oferta por tempo limitado.', 'Resultados em 30 dias.']) assert.ok(falhas(r).length, 'escapava: ' + r);

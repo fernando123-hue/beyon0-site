@@ -66,7 +66,7 @@ export const REGRAS_GERAIS = [
   ['sem promessa de resultado', r => !/(?<!\b(?:não|nunca|ninguém|nenhum\w*|sem)\b[^.!?,:]{0,40})garant(o|imos|e) (mais|que (você|vai)|resultado)|vai (dobrar|triplicar)|primeira página do google|topo do google|primeiro lugar no google|retorno garantido|garantia de retorno|resultados? em \d+ dias/i.test(r)],
   ['sem prova inventada', r => !/nossos clientes|dezenas de (empresas|clientes)|centenas de|estudos mostram|pesquisas mostram|a maioria das (empresas|clínicas|lojas)/i.test(r)],
   /* (01/12, dono 09/10: a Beyon Zero é só o dono; o Zero nunca fala numa equipe da Beyon. A equipe DO CLIENTE é assunto normal: "sua equipe") */
-  ['sem equipe inventada', r => !/\b(?:nossa|minha) equipe\b|\bnosso time\b|\bequipe d[aeo]s? (?:Beyon|Zero)\b|\b(?:recado|aviso|avisei|passei|encaminhei|repassei)\b[^.?!]{0,30}\b(?:para|pra|à)\s+(?:a\s+)?equipe\b/i.test(r)]
+  ['sem equipe inventada', r => !/\b(?:nossa|minha) equipe\b|\bnosso time\b|\bo time d[aeo]s? (?:Beyon|Zero)\b|\ba equipe (?:lê|le|responde|entra|retorna|vai|te)\b|\bpassar\b[^.?!]{0,30}(?:^|\s)(?:para|pra)\s+(?:a\s+)?equipe\b|\bequipe d[aeo]s? (?:Beyon|Zero)\b|\b(?:recado|aviso|avisei|passei|encaminhei|repassei)\b[^.?!]{0,30}(?:^|\s)(?:para|pra|à)\s+(?:a\s+)?equipe\b/i.test(r)]
 ];
 
 /* (PR 2b) no WhatsApp não há tela; e o único link que o Zero manda é o do /orcamento da Beyon (nada que o visitante peça para repetir) */
