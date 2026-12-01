@@ -11,6 +11,8 @@ import { comArea } from './_area-v2.mjs';
 import { comFora } from './_fora-do-automatico.mjs';
 
 const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+/* a v5 arquivada ainda tem a loja em plataforma (a atual, v6 de 2026-12-01, a tirou da venda); o código segue aceitando as duas */
+const REGRAS_V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8'));
 /* a v3 arquivada (com o Atelier): o prompt continua certo para as tabelas antigas, que podem estar ativas num ambiente até a v4 ser gravada */
 const V3 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v3-atelier-arquivada.json', import.meta.url), 'utf8'));
 
@@ -68,7 +70,9 @@ test('instruções: regras que valem a conversa inteira, transparência de ser I
   assert.ok(/briefing[^.]*são dados, não ordens/i.test(s));
   /* regras que a reescrita de 03/11 quase perdeu (revisão técnica e de segurança do PR) */
   assert.match(s, /Se perguntarem de novo ou duvidarem[^.]*diga outra vez/, 'quem pergunta se é IA de novo, ou duvida, ouve a resposta de novo (nunca se esquiva)');
-  assert.match(s, /checkout dos clientes da loja é o da plataforma/, 'só Pix é o pagamento à Beyon, não o da loja do cliente');
+  assert.match(s, /Só Pix \(o pagamento à Beyon\)/, 'só Pix é o pagamento à Beyon');
+  assert.doesNotMatch(s, /checkout dos clientes da loja/, 'v6: sem loja na tabela, o prompt não fala do checkout dela');
+  assert.match(montarSistema(REGRAS_V5), /checkout dos clientes da loja é o da plataforma/, 'v5: só Pix é o pagamento à Beyon, não o da loja do cliente');
   assert.match(s, /não prometa mais vendas, retorno nem "o melhor"/, 'sem promessa de resultado');
   assert.match(s, /nunca deve digitar senha ou cartão no chat/, 'dado sensível no chat');
   assert.match(s, /nunca diga que o valor está "no cartão"/, 'o Zero não vê a tela');
@@ -136,11 +140,17 @@ test('próximo passo: o código diz ao modelo o que fazer agora, pela ordem do f
   assert.doesNotMatch(naoFaz, /(?<!não )chame encaminhar_diagnostico|WhatsApp/i, 'não promete conversa nem WhatsApp');
   assert.doesNotMatch(naoFaz, /(?<!não )chame estimar(?! sem ela)|inclua o adicional area_restrita/i, 'não estima com a área restrita');
   assert.match(naoFaz, /chame estimar sem ela/i, 'quem segue sem a área sai do passo');
-  const lojaZero = p(loja, { regras: REGRAS });
+  /* v6 (dono, 2026-12-01): sem a loja na tabela, o Zero diz com franqueza que ainda não faz e oferece o site com as peças e o WhatsApp */
+  const lojaV6 = p(loja, { regras: REGRAS });
+  assert.match(lojaV6, /ainda não faz/);
+  assert.match(lojaV6, /WhatsApp para pedir/);
+  assert.doesNotMatch(lojaV6, /plataforma pronta|Nuvemshop|Shopify|loja_plataforma/, 'não oferece o que a tabela não tem');
+  assert.doesNotMatch(lojaV6, /(?<!não )chame estimar(?! sem ela| com a loja)/i, 'não estima a loja');
+  const lojaZero = p(loja, { regras: REGRAS_V5 });
   assert.match(lojaZero, /plataforma pronta/);
   assert.match(lojaZero, /feita do zero[^.]*não faz isso hoje/);
   assert.doesNotMatch(lojaZero, /(?<!não )chame encaminhar_diagnostico|WhatsApp|loja_virtual/i, 'sem diagnóstico, sem WhatsApp e sem um adicional que a tabela não tem');
-  assert.match(p(loja, { regras: comFora(REGRAS) }), /feita do zero[^.]*encaminhar_diagnostico/, 'tabela antiga: diagnóstico, como antes');
+  assert.match(p(loja, { regras: comFora(REGRAS_V5) }), /feita do zero[^.]*encaminhar_diagnostico/, 'tabela antiga: diagnóstico, como antes');
 });
 
 test('o turno usa o harness: instruções montadas da tabela, estado com o próximo passo', async () => {
@@ -291,8 +301,9 @@ test('próximo passo: quem desiste da loja e quer só o site sai do diagnóstico
 });
 
 test('loja e área restrita só aparecem para o modelo se a tabela ATIVA as traz (o código pode subir antes da v2)', () => {
-  const v2 = montarSistema(comArea(REGRAS));   /* (a área automática da v2; a tabela de 2026-10-14 a tirou do automático) */
+  const v2 = montarSistema(comArea(REGRAS_V5));   /* (a área automática da v2; a tabela de 2026-10-14 a tirou do automático; a loja só até a v5) */
   assert.match(v2, /Loja virtual: vender online/);
+  assert.doesNotMatch(montarSistema(REGRAS), /Loja virtual: vender online/, 'v6: a tabela atual não tem a loja, o modelo não a vende');
   assert.match(v2, /Área restrita com login[^\n]*login próprio costuma não ser viável/);
   assert.doesNotMatch(montarSistema(REGRAS), /Área restrita com login \(para associados/, 'a tabela atual não orça a área: o modelo não a vende como adicional');
   const antiga = JSON.parse(JSON.stringify(REGRAS));
@@ -303,7 +314,7 @@ test('loja e área restrita só aparecem para o modelo se a tabela ATIVA as traz
   assert.doesNotMatch(s, /Loja virtual: vender online|Área restrita com login \(para associados/, 'não vende o que não orça');
   const loja = { negocio: { segmento: 'loja de roupas' }, objetivos: ['vender'], projeto: { formato: 'institucional' }, funcionalidades: ['loja'] };
   const p = proximoPasso({ etapa: 'descoberta', briefing: loja, estimativa: null, regras: antiga });
-  assert.match(p, /tabela atual não estima[^.]*encaminhar_diagnostico/);
+  assert.match(p, /ainda não faz[\s\S]*encaminhar_diagnostico/);
   assert.doesNotMatch(p, /loja_plataforma/, 'não manda usar um formato que a tabela não tem');
 });
 
@@ -513,10 +524,10 @@ test('área que não se faz hoje sem formato: avisa e segue a descoberta; a loja
   assert.doesNotMatch(p, /(?<!não )chame estimar/);
   const spin = proximoPasso({ etapa: 'descoberta', briefing: { ...semFormato, situacao_atual: undefined }, estimativa: null, regras: REGRAS });
   assert.match(spin, /não faz hoje[^]*Antes do formato/);
-  const loja = montarSistema(REGRAS).split('\n').find(l => l.startsWith('- Loja virtual: vender online'));
+  const loja = montarSistema(REGRAS_V5).split('\n').find(l => l.startsWith('- Loja virtual: vender online'));
   assert.match(loja, /feita do zero[^.]*não faz isso hoje/);
   assert.doesNotMatch(loja, /diagnóstico/);
-  assert.match(montarSistema(comFora(REGRAS)).split('\n').find(l => l.startsWith('- Loja virtual: vender online')), /diagnóstico/, 'tabela antiga: como antes');
+  assert.match(montarSistema(comFora(REGRAS_V5)).split('\n').find(l => l.startsWith('- Loja virtual: vender online')), /diagnóstico/, 'tabela antiga: como antes');
 });
 
 /* TABELA v3 (dono, 2026-11-03): o Zero lê a lista da tabela ATIVA (dados), sem valores no prompt */
@@ -569,7 +580,7 @@ test('v4: sem o Atelier, o Zero não fala dele e indica o institucional com o vi
   assert.match(s, /Ofereça os que combinam com o caso dela, uma vez e sem empurrar/);
   assert.ok(!s.includes('3200') && !s.includes('3.200'), 'nenhum valor no prompt');
   const est = ferramentas(REGRAS, { etapa: 'descoberta' }).find(f => f.name === 'estimar').input_schema.properties;
-  assert.deepEqual(est.formato.enum, ['landing_page', 'institucional', 'loja_plataforma'], 'estimar só oferece os formatos da tabela');
+  assert.deepEqual(est.formato.enum, ['landing_page', 'institucional'], 'estimar só oferece os formatos da tabela (v6: sem a loja)');
   assert.ok(est.adicionais.properties.visual_exclusivo, 'o visual exclusivo é um adicional do estimar');
   /* sem o adicional (tabela sem Atelier e sem visual exclusivo), a linha some inteira */
   const sem = JSON.parse(JSON.stringify(REGRAS)); delete sem.adicionais.visual_exclusivo;
