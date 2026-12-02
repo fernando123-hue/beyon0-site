@@ -47,7 +47,7 @@ O código removido está no git (`git show 2a177f74:api/whatsapp.mjs`, e o mesmo
   só de propriedades próprias do corpo. O canal só responde: nenhuma rotina, cron ou outra rota envia, e vale a janela de
   24 h.
 - **A mensagem entregue ao responder:** `{ id, de, texto, tipo, numeroId, conversaId, nova, horario, semTexto }`. `de` só
-  com dígitos, sem `+`. `semTexto: true` para áudio, imagem e o que não for texto. **`horario` é obrigatório**, vem do
+  com dígitos, sem `+`, ou nulo quando o número não vem (o responder ignora e registra). `semTexto: true` para áudio, imagem e o que não for texto. **`horario` é obrigatório**, vem do
   corpo assinado e vai em milissegundos (a Meta manda segundos). Sem ele o responder usa a hora do processamento, e um
   "aceito" mandado antes de a pessoa receber o texto do aceite passa a valer. O PR que reabrir faz o responder recusar o
   "aceito" sem `horario` numérico, com teste.
@@ -71,8 +71,10 @@ O código removido está no git (`git show 2a177f74:api/whatsapp.mjs`, e o mesmo
 
 Nada é apagado por esta mudança. A faxina diária (`api/rotinas.mjs` → `rotinas_whatsapp`) continua: mensagens recebidas
 e marcas de aceite em 7 dias, contatos 60 dias depois da última mensagem. As conversas do Zero seguem o prazo do
-orçamento, e o mesmo vale para um pedido feito pelo WhatsApp (o telefone fica como contato) e o registro `aceite_zap`. O
-canal só foi ligado para teste, num número de teste restrito a telefone cadastrado.
+orçamento, e o mesmo vale para um pedido feito pelo WhatsApp (o telefone fica como contato). O registro `aceite_zap`
+(evento do funil, com os ids das duas mensagens) **não tem apagamento automático** que se confirme nas migrations: entra
+na contagem somente leitura antes de promover, e se houver alguém que não seja número de teste o apagamento é decidido à
+parte. O canal só foi ligado para teste, num número de teste restrito a telefone cadastrado.
 
 ## Verificação
 
