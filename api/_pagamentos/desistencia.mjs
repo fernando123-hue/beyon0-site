@@ -69,7 +69,7 @@ export function criarDesistencia({ banco, mp, cfg, nucleo }) {
   };
 
   /* o restante, ANTES de estornar a entrada: o Pix aberto é cancelado no provedor (ninguém o paga depois) e o banco confere de novo que o restante não foi pago.
-     Restante pago, ou Pix que não saiu do ar: nada é estornado (o dono é avisado e a pessoa tenta de novo ou fala com a equipe) */
+     Restante pago, ou Pix que não saiu do ar: nada é estornado (o dono é avisado e a pessoa tenta de novo ou fala com o dono) */
   async function restanteLivre(prep) {
     const antes = await banco('desistencia_restante', { desistencia_id: prep.desistencia_id });
     if (antes.restante_pago) return 'restante_pago';

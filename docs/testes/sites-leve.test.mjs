@@ -110,3 +110,13 @@ test('display:none antes do is-viva só sem JS (html:not(.js)): com JS nada some
   const semJs = regrasDormindo.filter(r => /html:not\(\.js\)/.test(r.sel) && /display:\s*none/.test(r.corpo));
   for (const c of CONTROLES) assert.ok(semJs.some(r => r.sel.includes(c)), c + ': sem JS os controles continuam fora (não fariam nada)');
 });
+
+/* a loja virtual saiu da venda automática (tabela v6, 2026-12-01): a planta do /sites não guarda o desenho, o CSS nem a frase dela
+   (a chave loja_plataforma continua valendo em api/_vendas e api/_classificador, que leem pedidos e tabelas antigos) */
+test('a planta do /sites não carrega o tipo loja_plataforma nem a grade de produtos (código morto)', () => {
+  const html = ler('sites.html');
+  assert.doesNotMatch(html, /pl-produtos?\b/, 'sites.html: sem o desenho dos produtos');
+  assert.doesNotMatch(html, /data-formato="loja_plataforma"/, 'sites.html: sem aba de loja');
+  assert.doesNotMatch(css, /loja_plataforma|\.pl-produtos?\b|\.pl-loja-pe|\.pl-preco|\.pl-mais/, 'css/peca-sites.css: sem regra da loja');
+  assert.doesNotMatch(semComentarios(js), /loja_plataforma/, 'js/peca-sites.js: FORMATOS sem a loja');
+});
