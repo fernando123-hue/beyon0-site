@@ -8,7 +8,6 @@ import * as pagamentos from '../../api/pagamentos.mjs';
 import * as leads from '../../api/leads.mjs';
 import * as painel from '../../api/painel.mjs';
 import * as atendente from '../../api/atendente.mjs';
-import * as whatsapp from '../../api/whatsapp.mjs';
 import { LIMITE_BYTES as LIMITE_EVENTO } from '../../api/_valida.mjs';
 
 const CF = { BZ_PLATAFORMA: 'cloudflare' };
@@ -74,7 +73,7 @@ test('HSTS também nas respostas de erro da API (404, 405, 403, 413, 500): um va
   }
 });
 test('limite do Worker ≥ 3 × o do handler, em toda rota (revisão M1)', () => {
-  const minimo = { vendas: vendas.LIMITE_BYTES, pagamentos: pagamentos.LIMITE_BYTES, evento: LIMITE_EVENTO, leads: leads.LIMITE_BYTES, painel: painel.CORPO_MAX, rotinas: 0, atendente: atendente.LIMITE_BYTES, whatsapp: whatsapp.LIMITE_BYTES };
+  const minimo = { vendas: vendas.LIMITE_BYTES, pagamentos: pagamentos.LIMITE_BYTES, evento: LIMITE_EVENTO, leads: leads.LIMITE_BYTES, painel: painel.CORPO_MAX, rotinas: 0, atendente: atendente.LIMITE_BYTES };
   for (const [nome, rota] of Object.entries(ROTAS)) assert.ok(rota.limite >= 3 * minimo[nome], nome);
 });
 test('todo api/<nome>.mjs sem _ tem rota (endpoint novo esquecido falha)', () => {

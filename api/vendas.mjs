@@ -77,7 +77,7 @@ export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
   const responder = (dados, status) => json(dados, status, requestId);
   const query = new URL(request.url).searchParams;
   const nome = query.get('acao');
-  /* (Z1a) as ações internas do Zap: só com o PRÓPRIO objeto OPCOES_ZAP (quem chama por dentro, api/whatsapp.mjs); pela rota pública não existem */
+  /* (Z1a) as ações internas do Zap: só com o PRÓPRIO objeto OPCOES_ZAP (quem chama por dentro é a porta do WhatsApp, hoje fechada: não há quem as chame); pela rota pública não existem */
   const internas = opcoes === OPCOES_ZAP && metodo === 'POST' ? ACOES_ZAP : null;
   const acao = Object.hasOwn(ACOES, metodo) && Object.hasOwn(ACOES[metodo], nome) ? ACOES[metodo][nome]
     : internas && Object.hasOwn(internas, nome) ? internas[nome] : null;   /* (não "constructor", "__proto__"…) */

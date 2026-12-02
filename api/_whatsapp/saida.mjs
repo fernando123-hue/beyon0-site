@@ -19,6 +19,14 @@ import { IDENTIDADE_FIXO } from '../_vendas/travas-identidade.mjs';
 import { RECADO_FIXO } from '../_vendas/zero.mjs';
 import { RESPOSTAS_PAGAMENTO } from '../_vendas/promessa.mjs';
 
+/* o contrato do envio (o remetente é injetado no responder; hoje não existe nenhum, o canal está fechado:
+   docs/specs/2026-12-02-whatsapp-canal-fechado.md): o limite do texto da Cloud API da Meta e o erro com motivo curto, sem
+   conteúdo (vai ao banco e ao log) */
+export const TEXTO_MAX_ENVIO = 4096;
+export class ErroEnvio extends Error {
+  constructor(motivo) { super(motivo); this.name = 'ErroEnvio'; this.motivo = motivo; }
+}
+
 export const LINK_DA_BEYON = 'beyonzero.com.br/orcamento';
 const OUTRO_LINK = 'o site da Beyon';
 const RECADO_ZAP = `Se quiser falar com o dono, deixe um recado no site, em ${LINK_DA_BEYON}. Ele lê e responde no contato que você deixar.`;

@@ -1,0 +1,69 @@
+# WhatsApp: canal fechado e fornecedor intermediário fora do repositório, 2026-12-02
+
+Substitui, no que for porta de entrada, envio e configuração, as especificações de 29/11 e 30/11
+(`2026-11-29-whatsapp-*.md`, `2026-11-30-zap-pedido-aceite.md`), que ficam como histórico.
+
+## Decisão
+
+Dono, 02/12 à tarde (`01 Empresa/Decisões.md`): a Kapso sai; o WhatsApp volta mais tarde pela **API oficial direta da
+Meta**. Faz-se já o que tem volta (canal desligado e código fora; tudo fica no git). Apagar conta, projeto e senhas fora
+do repositório não tem volta e pede confirmação à parte.
+
+## O desenho: tirar a porta, guardar a conversa
+
+| Parte | Antes | Agora |
+|---|---|---|
+| `/api/whatsapp` | rota ligada na produção | **não existe**: 404 como qualquer nome desconhecido |
+| `api/whatsapp.mjs` (porta) | recebia o aviso | removido (e a linha em `cloudflare/rotas.mjs`) |
+| `api/_whatsapp/entrada.mjs` (assinatura e formato) | do fornecedor | removido |
+| `api/_whatsapp/kapso.mjs` (envio) | do fornecedor | removido |
+| `api/_whatsapp/responder.mjs`, `saida.mjs` (conversa) | usados pela porta | ficam, sem ninguém que os importe no Worker |
+| Banco (2 migrations, tabelas, funções) e faxina diária | em uso | iguais: **nenhuma migration nova, nada apagado** |
+| `WHATSAPP_LIGADO` | `"ligado"` na produção | `""` nos três blocos do `wrangler.jsonc` |
+| Variáveis do fornecedor e `WHATSAPP_TETO_DIA` | no `.env.example` | removidas |
+| `privacidade.html` | item do atendimento automático | item e citação removidos; data e `lastmod` de 02/12 |
+
+Por que tirar a rota em vez de só desligar a chave: sem porta, a conferência de assinatura não tem o que conferir. E assim
+**nenhuma variável religa o canal**, mesmo com os segredos antigos ainda no Worker (provado em
+`docs/testes/whatsapp.test.mjs`). `WHATSAPP_LIGADO` continua escrita, vazia, só como registro: hoje nenhum código a lê.
+
+Falha fechado: `criarResponder` **não nasce sem remetente** (`envio.enviarTexto`). Sem isso, uma ligação incompleta
+guardaria a mensagem e pagaria o Zero sem ter como responder.
+
+## O que a porta nova (API direta da Meta) precisa trazer
+
+O código removido está no git (`git show 2a177f74:api/whatsapp.mjs`, e o mesmo para `api/_whatsapp/entrada.mjs` e
+`api/_whatsapp/kapso.mjs`). As garantias abaixo moravam nele e **não estão mais no repositório**:
+
+- **Porta:** desligada ou sem segredo = 404 em todo método (rota oculta, sem `allow`); só a palavra exata liga; freio por
+  IP antes da assinatura; corpo de no máximo 64 KB; 200 rápido e o trabalho no `waitUntil`.
+- **Quem mandou:** o pedido GET de verificação com senha e a assinatura `X-Hub-Signature-256` sobre o corpo cru, em tempo
+  constante. Formato e eventos são os da Meta, não os antigos.
+- **Idade e repetidos:** a regra antiga descartava mensagem com mais de 15 min ou mais de 5 min no futuro. A Meta reenvia
+  por dias e em lote: decidir a idade de novo. Repetido pelo id da mensagem (o descarte durável já está no banco).
+- **Log:** sem número, texto, id da mensagem nem corpo; número só como resumo com HMAC.
+- **Remetente:** destino só com 6 a 20 dígitos; recusa texto vazio; corta em `TEXTO_MAX_ENVIO`; id do número sempre com
+  `encodeURIComponent`; tempo limite que caiba em `ENVIO_MS` (5 s); falha como `ErroEnvio` com motivo
+  `^[a-z0-9 _-]{1,40}$` (regra do banco); devolve `{ ok: true, id }` (id da mensagem enviada ou `null`).
+- **Ligação com o Zero:** `atender(req, env, 'POST', undefined, ctx, OPCOES_ZAP)`, o transporte e os visitantes de
+  sempre, um segredo de 32+ caracteres para o `segredo` do responder e, se quiser, o teto do canal por variável.
+- **Antes de cliente real:** passagem para uma pessoa dentro do WhatsApp (ainda não existe) e o item de volta no aviso de
+  privacidade, com o caminho verdadeiro.
+- **Testes:** `docs/testes/whatsapp.test.mjs` prova hoje que o canal está fechado; o PR que reabrir o troca pelas provas da
+  porta nova.
+
+## Dados que já estavam no banco
+
+Nada é apagado por esta mudança. A faxina diária (`api/rotinas.mjs` → `rotinas_whatsapp`) continua: mensagens recebidas
+e marcas de aceite em 7 dias, contatos 60 dias depois da última mensagem. As conversas do Zero seguem o prazo do
+orçamento. O canal só foi ligado para teste, num número de teste restrito a telefone cadastrado.
+
+## Verificação
+
+`docs/testes/whatsapp.test.mjs` (visto vermelho antes da mudança: 6 de 8 falhavam): 404 igual a rota inexistente em todo
+método e ambiente, pelo roteador e pela entrada do Worker, sem rede; o Worker não carrega nada de `api/_whatsapp/`;
+nenhum remetente nem endereço de envio no código; o responder não nasce sem remetente; o transporte de produção segue
+aceitando as funções do banco. A conversa e o banco continuam cobertos pelos outros `whatsapp-*.test.mjs` e por
+`zap-identificacao.test.mjs`, agora com remetente de mentira.
+
+Vale na produção só depois da promoção (`docs/PROCESSO.md`). Voltar atrás: reverter o PR (a chave volta a `"ligado"`).

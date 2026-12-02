@@ -72,7 +72,7 @@ const depsCom = ia => ({ banco: local.rpc, visitantes: local.auth, ia, direcoes:
 const msg = (de, texto) => ({ id: 'wamid.' + randomUUID(), de, texto, tipo: 'text', numeroId: '123456789012345', conversaId: 'c', nova: false });
 function pelaPonta(chamarZero) {
   const enviados = [];
-  const responder = criarResponder({ banco: local.rpc, segredo: 'w'.repeat(40), log: () => {}, esperar: async () => {}, criarVisitantes: () => local.auth, chamarZero, kapso: { async enviarTexto(e) { enviados.push(e.texto); } } });
+  const responder = criarResponder({ banco: local.rpc, segredo: 'w'.repeat(40), log: () => {}, esperar: async () => {}, criarVisitantes: () => local.auth, chamarZero, envio: { async enviarTexto(e) { enviados.push(e.texto); } } });
   return { responder, enviados };
 }
 test('o canal só vem da chamada interna: cabeçalho, corpo e URL dizendo "zap" não ligam o modo Zap', async () => {
@@ -98,9 +98,7 @@ test('pela chamada interna com OPCOES_ZAP o modelo recebe o bloco; a 1ª respost
   assert.ok(enviados[0].startsWith(AVISO_IA + '\n\n'), enviados[0].slice(0, 80));
   assert.ok(!enviados[1].includes(AVISO_IA));
 });
-test('o WhatsApp chama o Zero com OPCOES_ZAP (a ligação em api/whatsapp.mjs)', () => {
-  const fonte = fs.readFileSync(new URL('../../api/whatsapp.mjs', import.meta.url), 'utf8');
-  assert.match(fonte, /chamarZero: req => atender\(req, env, 'POST', undefined, ctx, OPCOES_ZAP\)/);
+test('o canal Zap só se abre com o objeto OPCOES_ZAP, congelado (a porta que voltar passa ele ao atender)', () => {
   assert.deepEqual(OPCOES_ZAP, { canal: 'zap' });
   assert.ok(Object.isFrozen(OPCOES_ZAP));
 });

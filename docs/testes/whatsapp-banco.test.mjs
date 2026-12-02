@@ -108,7 +108,7 @@ test('tomar: só quem tem a vez, só as recebidas do número; a tomada sai das p
   assert.deepEqual((await rpc('whatsapp_pendentes', { numero: n, posse: v.posse })).itens.map(x => x.message_id), [ids[1]]);
   assert.deepEqual(await rpc('whatsapp_marcar', { ids: [ids[0]], estado: 'falhou', motivo: 'sem vez', so_pendente: true }), { ok: false, marcadas: 0 }, 'quem desiste não mexe na que está sendo respondida');
   assert.deepEqual(await rpc('whatsapp_marcar', { ids: [ids[0]], estado: 'respondida' }), { ok: true, marcadas: 1 });
-  assert.deepEqual(await rpc('whatsapp_marcar', { ids: [ids[0]], estado: 'falhou', motivo: 'kapso 503' }), { ok: false, marcadas: 0 }, 'respondida não volta a falhou');
+  assert.deepEqual(await rpc('whatsapp_marcar', { ids: [ids[0]], estado: 'falhou', motivo: 'envio 503' }), { ok: false, marcadas: 0 }, 'respondida não volta a falhou');
   for (const p of [{ numero: n, posse: v.posse }, { numero: n, posse: v.posse, ids: [] }, { numero: n, posse: v.posse, ids: ['a b'] }, { numero: n, posse: v.posse, ids: [null] }, { numero: '+55', posse: v.posse, ids }]) {
     assert.equal((await erroDe(rpc('whatsapp_tomar', p))).codigo, '22023', JSON.stringify(p).slice(0, 60));
   }
@@ -149,8 +149,8 @@ test('pegar e devolver recusam número, prazo e posse fora do formato (22023)', 
 test('marcar: lista de ids, respondida/falhou/ignorada, motivo curto sem conteúdo; estado nulo ou lista ruim é recusado', async () => {
   const m = id();
   await rpc('whatsapp_receber', { message_id: m });
-  assert.deepEqual(await rpc('whatsapp_marcar', { ids: [m], estado: 'falhou', motivo: 'kapso 503' }), { ok: true, marcadas: 1 });
-  assert.equal((await um('select motivo from privado.whatsapp_recebidas where message_id = $1', [m])).motivo, 'kapso 503');
+  assert.deepEqual(await rpc('whatsapp_marcar', { ids: [m], estado: 'falhou', motivo: 'envio 503' }), { ok: true, marcadas: 1 });
+  assert.equal((await um('select motivo from privado.whatsapp_recebidas where message_id = $1', [m])).motivo, 'envio 503');
   for (const p of [{ ids: [m] }, { ids: [m], estado: 'recebida' }, { ids: [m], estado: 'falhou', motivo: 'Oi, quanto custa?' }, { ids: [], estado: 'respondida' }, { ids: m, estado: 'respondida' }, { ids: ['a b'], estado: 'respondida' }, { ids: [null], estado: 'respondida' }, { ids: Array.from({ length: 21 }, id), estado: 'respondida' }]) {
     assert.equal((await erroDe(rpc('whatsapp_marcar', p))).codigo, '22023', JSON.stringify(p).slice(0, 60));
   }
