@@ -1,5 +1,10 @@
 # Beyon Zero — transferência de contexto
 
+> **ESTADO DO WHATSAPP (02/12): canal FECHADO.** Decisão do dono: o fornecedor intermediário sai; volta depois pela API oficial
+> direta da Meta. `/api/whatsapp` não existe (404), não há remetente no código, a conversa (`api/_whatsapp/`), o banco e a faxina
+> diária ficam. Detalhes e o que a porta nova precisa trazer: `docs/specs/2026-12-02-whatsapp-canal-fechado.md`. Na produção vale
+> só depois da promoção.
+
 > **ESTADO DA SESSÃO FILHA "ORÇAMENTO / NICHO REGULADO / MODELOS" (16/11, noite; worktree `03 Projetos/site-zero-mapa`, branch atual `modelos-claros`, HEAD `153224a`, NÃO empurrado).**
 > <!-- passagem-auto: 1-572c8fdc-24e4-415a-8cbd-af561c1f349d -->
 > Sessão filha da principal "Beyon Zero" (`local_c012a676-93ab-4c4f-a1d9-6b86d5cc65da`): reporta só por SendMessage; a principal mescla e promove. O E2E na porta 8899 e as suítes que aparecem rodando na máquina são dos agentes da principal (#173/#174), não meus.

@@ -1,6 +1,6 @@
 /* O WHATSAPP DE PONTA A PONTA (PR 2a): o responder com o atender DE VERDADE de api/vendas.mjs (banco local com as migrations,
    visitantes com tokens de desenvolvimento e refresh de uso único, IA simulada). Prova que o Request interno passa pelas
-   mesmas travas do site e que a conversa continua entre mensagens com o refresh girando. Só a Kapso é falsa. npm run testar */
+   mesmas travas do site e que a conversa continua entre mensagens com o refresh girando. Só o remetente é falso. npm run testar */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -22,7 +22,7 @@ function responderDeVerdade() {
     banco: local.rpc, segredo: 'w'.repeat(40), log: (...a) => linhas.push(a.join(' ')), esperar: async () => {},
     criarVisitantes: () => local.auth,
     chamarZero: req => atender(req, {}, 'POST', deps),
-    kapso: { async enviarTexto(e) { enviados.push(e); } }
+    envio: { async enviarTexto(e) { enviados.push(e); } }
   });
   return { responder, enviados, linhas };
 }

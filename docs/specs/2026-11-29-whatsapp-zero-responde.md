@@ -1,5 +1,8 @@
 # WhatsApp da Beyon pela Kapso: PR 2a, o Zero responde (desligado), 2026-11-29
 
+> **HISTÓRICO desde 02/12:** o canal foi fechado e o fornecedor intermediário saiu do repositório (porta, assinatura, envio e
+> variáveis). O estado que vale está em `2026-12-02-whatsapp-canal-fechado.md`. A conversa e o banco descritos aqui ficaram guardados.
+
 ## De onde vem
 
 PR 1 (#324, no ar desligado): `/api/whatsapp` confere a assinatura, descarta repetido na memória da instância e entrega a

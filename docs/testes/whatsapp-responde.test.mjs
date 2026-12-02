@@ -1,5 +1,5 @@
 /* O ZERO RESPONDE PELO WHATSAPP (PR 2a, docs/specs/2026-11-29-whatsapp-zero-responde.md): o responder com o banco REAL (PGlite
-   + migrations), visitantes, Zero e Kapso falsos. Prova a ordem (guardar com o texto, a vez com posse, juntar as pendentes,
+   + migrations), visitantes, Zero e remetente falsos. Prova a ordem (guardar com o texto, a vez com posse, juntar as pendentes,
    a sessão, o IP do número, o envio, o estado), o orçamento de tempo (o waitUntil corta em 30 s), a rajada e a corrida do
    mesmo número, as falhas no meio (a pessoa nunca fica sem resposta), os tetos e o log sem conteúdo. npm run testar */
 import { test, before } from 'node:test';
@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { novoBanco } from './_banco.mjs';
 import { rpcDe, prepararOrg } from './_entrega.mjs';
 import { criarResponder, ipDoNumero, SO_TEXTO, DEU_PROBLEMA, AVISO_IA, ORCAMENTO_MS, CORTE_MS, ENVIO_MS, FOLGA_SESSAO_MS } from '../../api/_whatsapp/responder.mjs';
-import { criarKapso, ErroKapso, BASE_KAPSO, TEMPO_MS as KAPSO_MS } from '../../api/_whatsapp/kapso.mjs';
+import { ErroEnvio } from '../../api/_whatsapp/saida.mjs';
 import { normalizarIp } from '../../api/_vendas/ip.mjs';
 
 const SEGREDO = 's'.repeat(40);
@@ -23,8 +23,8 @@ const numero = () => '55219' + String(++seq).padStart(8, '0');
 const mensagem = (de, extra = {}) => ({ id: 'wamid.' + randomUUID(), de, texto: 'Quanto custa um site para a minha clínica?', tipo: 'text', numeroId: '123456789012345', conversaId: 'conv_1', nova: false, ...extra });
 const responde = texto => new Response(JSON.stringify({ resposta: texto }), { status: 200 });
 
-/* os falsos: visitantes (refresh que gira), o Zero (responde e conta) e a Kapso (guarda o que enviaria) */
-function cenario({ zero, renovar, criar, kapsoFalha = null, banco = null, opcoes = {} } = {}) {
+/* os falsos: visitantes (refresh que gira), o Zero (responde e conta) e o remetente (guarda o que enviaria) */
+function cenario({ zero, renovar, criar, envioFalha = null, banco = null, opcoes = {} } = {}) {
   const ctx = { criados: 0, renovados: [], chamadas: [], enviados: [], linhas: [] };
   const criarVisitantes = () => ({
     criar: criar || (async () => { ctx.criados++; return { token: 'tok-' + ctx.criados, refresh: 'ref-c' + ctx.criados, visitante_id: await novoUsuario() }; }),
@@ -35,9 +35,9 @@ function cenario({ zero, renovar, criar, kapsoFalha = null, banco = null, opcoes
     ctx.chamadas.push({ token: req.headers.get('authorization'), ip: req.headers.get('x-forwarded-for'), conversa: corpo.conversa_id, texto: corpo.texto });
     return responde('Um site institucional fica R$ 4.900.');
   });
-  const kapso = { async enviarTexto(e) { if (kapsoFalha) throw new ErroKapso(kapsoFalha); ctx.enviados.push(e); } };
+  const envio = { async enviarTexto(e) { if (envioFalha) throw new ErroEnvio(envioFalha); ctx.enviados.push(e); } };
   const log = (...a) => ctx.linhas.push(a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
-  const responder = criarResponder({ banco: banco || rpc, criarVisitantes, chamarZero, kapso, segredo: SEGREDO, log, esperar: async () => {}, ...opcoes });
+  const responder = criarResponder({ banco: banco || rpc, criarVisitantes, chamarZero, envio, segredo: SEGREDO, log, esperar: async () => {}, ...opcoes });
   return { ctx, responder };
 }
 const estadoDe = id => um('select estado, motivo, texto from privado.whatsapp_recebidas where message_id = $1', [id]);
@@ -100,9 +100,9 @@ test('corrida do mesmo número: quem tem a vez responde também a que chegou no 
     emCurso--;
     return responde('ok ' + c.texto);
   };
-  const kapso = { async enviarTexto(e) { enviados.push(semAviso(e.texto)); } };
+  const envio = { async enviarTexto(e) { enviados.push(semAviso(e.texto)); } };
   const vis = { async criar() { return { token: 't', refresh: 'x', visitante_id: await novoUsuario() }; }, async renovar(r) { return { token: 't2', refresh: r + '!' }; } };
-  const base = { banco: rpc, criarVisitantes: () => vis, chamarZero: zero, kapso, segredo: SEGREDO, log: () => {} };
+  const base = { banco: rpc, criarVisitantes: () => vis, chamarZero: zero, envio, segredo: SEGREDO, log: () => {} };
   const r1 = criarResponder({ ...base, esperar: async () => {} });
   const r2 = criarResponder({ ...base, esperar: async () => { soltar(); await new Promise(ok => setTimeout(ok, 5)); } });
   const n = numero();
@@ -210,7 +210,7 @@ test('abrir a sessão também cabe no orçamento: Auth preso = frase fixa a temp
   assert.deepEqual(await estadoDe(m.id), { estado: 'falhou', motivo: 'sem sessao', texto: null });
   assert.equal((await contato(n)).ocupado_ate, null);
 });
-test('o banco falha ao guardar a mensagem: a pessoa recebe a frase fixa (a Kapso não manda de novo)', async () => {
+test('o banco falha ao guardar a mensagem: a pessoa recebe a frase fixa (não se conta com nova entrega)', async () => {
   const banco = async (nome, p) => { if (nome === 'whatsapp_receber') throw Object.assign(new Error('x'), { codigo: 'XX000' }); return rpc(nome, p); };
   const { ctx, responder } = cenario({ banco });
   await responder(mensagem(numero()));
@@ -325,16 +325,16 @@ test('mensagem que não é texto (áudio): resposta fixa pedindo texto, sem IA n
   assert.equal(ctx.enviados.length, 1, 'nada a mais');
   assert.equal(await estadoDe(reacao.id), undefined, 'nem guarda');
 });
-test('Kapso fora do ar: falhou com o motivo, a vez é devolvida e a sessão criada fica guardada (não lança)', async () => {
-  const { responder } = cenario({ kapsoFalha: 'kapso 503' });
+test('envio fora do ar: falhou com o motivo, a vez é devolvida e a sessão criada fica guardada (não lança)', async () => {
+  const { responder } = cenario({ envioFalha: 'envio 503' });
   const n = numero(), m = mensagem(n);
   await responder(m);
   const e = await estadoDe(m.id);
-  assert.deepEqual([e.estado, e.motivo], ['falhou', 'kapso 503']);
+  assert.deepEqual([e.estado, e.motivo], ['falhou', 'envio 503']);
   const c = await contato(n);
   assert.deepEqual([c.ocupado_ate, c.refresh], [null, 'ref-c1']);
 });
-test('tetos: o número no teto e o canal no teto não chegam ao Zero nem à Kapso', async () => {
+test('tetos: o número no teto e o canal no teto não chegam ao Zero nem ao envio', async () => {
   const n = numero();
   const a = cenario({ opcoes: { tetoNumero: 1 } });
   await a.responder(mensagem(n));
@@ -347,8 +347,8 @@ test('tetos: o número no teto e o canal no teto não chegam ao Zero nem à Kaps
 });
 test('o pior caso cabe no corte de 30 s do waitUntil, com 2 s para o banco (revisão técnica, rodada 4)', () => {
   const BANCO = 2000;
-  const sobra = ORCAMENTO_MS + BANCO + KAPSO_MS;                                  /* último turno no fim do orçamento + frase da sobra */
-  const sessao = ORCAMENTO_MS - ENVIO_MS + FOLGA_SESSAO_MS + BANCO + KAPSO_MS;    /* sessão estourada + folga + frase fixa */
+  const sobra = ORCAMENTO_MS + BANCO + ENVIO_MS;                                  /* último turno no fim do orçamento + frase da sobra (o remetente tem de caber em ENVIO_MS) */
+  const sessao = ORCAMENTO_MS - ENVIO_MS + FOLGA_SESSAO_MS + BANCO + ENVIO_MS;    /* sessão estourada + folga + frase fixa */
   for (const [nome, t] of [['sobra', sobra], ['sessão', sessao]]) assert.ok(t <= CORTE_MS, nome + ': ' + t);
 });
 test('lote com mais de 20 do mesmo número sem a vez: desiste de TODAS (em blocos de 20), uma frase só', async () => {
@@ -378,20 +378,4 @@ test('o log não leva número, texto, token nem refresh', async () => {
   await responder(mensagem(n, { texto: null, tipo: 'audio', semTexto: true }));
   const tudo = ctx.linhas.join('\n');
   for (const proibido of [n, m.texto, 'tok-', 'ref-', 'R$']) assert.ok(!tudo.includes(proibido), proibido);
-});
-
-/* ---- a Kapso de verdade (o fetch é falso) ---- */
-test('Kapso: URL com encodeURIComponent do id, X-API-Key, corpo da Cloud API; erro vira ErroKapso com motivo curto', async () => {
-  const pedidos = [];
-  const k = criarKapso({ chave: 'k'.repeat(32), buscar: async (url, op) => { pedidos.push({ url, op }); return new Response('{}', { status: 200 }); } });
-  await k.enviarTexto({ numeroId: '../x?y', para: '5521999990001', texto: 'Olá' });
-  assert.equal(pedidos[0].url, BASE_KAPSO + '/..%2Fx%3Fy/messages');
-  assert.equal(pedidos[0].op.headers['x-api-key'], 'k'.repeat(32));
-  assert.deepEqual(JSON.parse(pedidos[0].op.body), { messaging_product: 'whatsapp', to: '5521999990001', type: 'text', text: { body: 'Olá' } });
-  const falha = criarKapso({ chave: 'k'.repeat(32), buscar: async () => new Response('{"erro":"x"}', { status: 401 }) });
-  await assert.rejects(falha.enviarTexto({ numeroId: '1', para: '5521999990001', texto: 'a' }), e => e instanceof ErroKapso && e.motivo === 'kapso 401');
-  const rede = criarKapso({ chave: 'k'.repeat(32), buscar: async () => { throw new TypeError('fetch failed'); } });
-  await assert.rejects(rede.enviarTexto({ numeroId: '1', para: '5521999990001', texto: 'a' }), e => e.motivo === 'kapso rede');
-  await assert.rejects(k.enviarTexto({ numeroId: '1', para: '+55 21', texto: 'a' }), e => e.motivo === 'destino invalido');
-  assert.equal(criarKapso({ chave: 'curta' }), null);
 });

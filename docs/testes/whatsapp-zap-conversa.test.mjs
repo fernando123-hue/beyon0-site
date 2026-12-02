@@ -1,6 +1,6 @@
 /* O PEDIDO PELO ZAP, parte da conversa (etapa Z1b, docs/specs/2026-11-30-zap-pedido-aceite.md): a ferramenta preparar_pedido só no
    Zap, o ESTADO de espera do ACEITO, a mensagem do aceite (resumo + texto a2 exato) com a entrega gravada só depois do envio, e a
-   conversa inteira pelo responder com o Zero DE VERDADE (banco local, IA simulada, Kapso falsa): valor → "quero" → aceite →
+   conversa inteira pelo responder com o Zero DE VERDADE (banco local, IA simulada, remetente falso): valor → "quero" → aceite →
    "ACEITO" → pedido feito → a conversa continua. npm run testar */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,14 +60,14 @@ test('a mensagem do aceite: o resumo passa pela saída do Zap (link de fora some
 });
 
 /* a conversa inteira pelo responder, com o Zero de verdade no canal Zap */
-function responderDoZap({ kapsoFalha = false, ia = null } = {}) {
+function responderDoZap({ envioFalha = false, ia = null, semId = false } = {}) {
   const enviados = [], linhas = [];
-  let n = 0, falhas = kapsoFalha ? 1 : 0;   /* (a Kapso recusa só o 1º aceite; o reenvio passa) */
+  let n = 0, falhas = envioFalha ? 1 : 0;   /* (o envio recusa só o 1º aceite; o reenvio passa) */
   const responder = criarResponder({
     banco: local.rpc, segredo: 'w'.repeat(40), log: (...a) => linhas.push(a.join(' ')), esperar: async () => {},
     criarVisitantes: () => local.auth,
     chamarZero: req => atender(req, {}, 'POST', ia ? { ...deps, ia } : deps, undefined, OPCOES_ZAP),
-    kapso: { async enviarTexto(e) { if (falhas > 0 && e.texto.includes(TEXTO_ACEITE_ZAP)) { falhas--; throw new Error('falhou'); } enviados.push(e); return { ok: true, id: 'wamid.saida' + (++n) }; } }
+    envio: { async enviarTexto(e) { if (falhas > 0 && e.texto.includes(TEXTO_ACEITE_ZAP)) { falhas--; throw new Error('falhou'); } enviados.push(e); return { ok: true, id: semId ? null : 'wamid.saida' + (++n) }; } }
   });
   return { responder, enviados, linhas };
 }
@@ -105,8 +105,8 @@ test('ponta a ponta: valor → "quero" → aceite numa mensagem própria (entreg
   assert.equal(mesma.conversa_id, conversa, 'a sessão continua na mesma conversa');
 });
 
-test('sem a entrega (a Kapso recusou o aceite): nada gravado; o ACEITO manda o texto de novo, com o resumo, e só o ACEITO seguinte faz o pedido', async () => {
-  const { responder, enviados } = responderDoZap({ kapsoFalha: true });
+test('sem a entrega (o envio do aceite falhou): nada gravado; o ACEITO manda o texto de novo, com o resumo, e só o ACEITO seguinte faz o pedido', async () => {
+  const { responder, enviados } = responderDoZap({ envioFalha: true });
   const de = '5541988880002';
   const conversa = await ateOValor(responder, de);
   await responder(msg(de, 'quero'));
@@ -156,10 +156,12 @@ test('revisão técnica 3: preparar_pedido ANTES do estimar no mesmo turno não 
   assert.equal(b.pedido_zap, undefined, 'nada de pedido preparado com a marca da estimativa velha');
 });
 
-test('Kapso: o envio devolve o id da mensagem (messages[0].id, no formato); corpo sem id ou fora do formato = null', async () => {
-  const { criarKapso } = await import('../../api/_whatsapp/kapso.mjs');
-  const com = corpo => criarKapso({ chave: 'k'.repeat(20), buscar: async () => new Response(JSON.stringify(corpo), { status: 200 }) });
-  assert.deepEqual(await com({ messages: [{ id: 'wamid.HBgM123=' }] }).enviarTexto({ numeroId: '1', para: '5541999990000', texto: 'oi' }), { ok: true, id: 'wamid.HBgM123=' });
-  assert.deepEqual(await com({}).enviarTexto({ numeroId: '1', para: '5541999990000', texto: 'oi' }), { ok: true, id: null });
-  assert.deepEqual(await com({ messages: [{ id: 'x y<script>' }] }).enviarTexto({ numeroId: '1', para: '5541999990000', texto: 'oi' }), { ok: true, id: null });
+test('envio aceito sem id da mensagem: a entrega do aceite é gravada com um id próprio ("envio.sem-id."), no formato que o banco aceita', async () => {
+  const { responder, linhas } = responderDoZap({ semId: true });
+  const de = '5541988880005';
+  const conversa = await ateOValor(responder, de);
+  await responder(msg(de, 'quero'));
+  const entrega = await um('select mensagem_id from privado.whatsapp_aceites where conversa_id = $1', [conversa]);
+  assert.match(entrega.mensagem_id, /^envio\.sem-id\.[0-9a-f-]{36}$/);
+  assert.ok(linhas.some(l => /aceite sem id do envio/.test(l)), linhas.join('\n'));
 });
