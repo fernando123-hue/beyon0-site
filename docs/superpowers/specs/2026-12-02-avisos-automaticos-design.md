@@ -1,6 +1,6 @@
 # Avisos ao cliente enviados sozinhos (desenho, 2026-12-02, rascunho 1)
 
-Status: **rascunho para o dono ler. Nenhum código foi escrito.** Nada daqui liga sozinho: tudo fica atrás de um interruptor
+Status: **rascunho para o dono ler. Nenhum código foi escrito, e a primeira versão partia de uma premissa errada sobre o e-mail (corrigida abaixo).** Nada daqui liga sozinho: tudo fica atrás de um interruptor
 novo, desligado por padrão, como o `BZ_ENTREGA`.
 
 ## Por quê
@@ -28,10 +28,25 @@ manda pelo canal dele e toca "Já avisei". São seis momentos, e dois deles têm
 Um aviso cujo cliente tem e-mail válido sai por e-mail, sozinho, e é registrado pelo servidor, no mesmo instante em que o
 dono o registraria. O cliente sem e-mail continua na fila do painel, exatamente como hoje.
 
-**De onde vem o e-mail.** Quem pagou a entrada informou um e-mail válido, porque o pagamento o exige (`validarPagador`,
-`api/_pagamentos/servico.mjs`), e a confirmação da entrada já sai para ele. A fila de avisos, porém, lê `app.leads.email`,
-que pode ser outro ou estar vazio. **A implementação precisa usar o e-mail do pagamento como fonte, com o do lead como
-reserva**; qual coluna guarda o do pagamento é a primeira coisa a confirmar no banco antes de escrever a migration.
+**De onde vem o e-mail: este é o ponto que decide se o desenho vale (correção de 02/12, depois de ler o banco).**
+Na primeira versão deste rascunho eu supus que o e-mail de quem pagou servia de fonte. **Não serve:** `app.tentativas_pagamento.pagador_email`
+é apagado ao reservar a confirmação da entrada (`pagamentos_reservar_confirmacao`) e a retenção apaga o que sobrar em 30 dias
+(`docs/testes/confirmacao-banco.test.mjs`). O outro lugar, `app.leads.email`, só existe nos contatos antigos: a página de
+privacidade promete guardar o contato como "nome e WhatsApp", e o formulário deixou de pedir e-mail. Resultado: **hoje a Beyon não
+tem, na época da prévia, nenhum e-mail do cliente em lugar nenhum**, e por isso o dono manda os avisos pelo canal dele.
+
+Três saídas, e a escolha é do dono porque envolve a promessa de privacidade:
+
+- **A. Pedir o e-mail no passo do material, com a autorização que já existe.** O cliente diz onde quer receber os avisos do pedido,
+  a tela explica o uso, e o dado vive só enquanto o pedido está aberto (apagado 30 dias depois de concluído ou encerrado). É o
+  caminho mais limpo: o consentimento é do próprio cliente e a finalidade é uma só. **Recomendada.**
+- **B. Guardar o e-mail do pagamento por mais tempo.** Menos atrito, mas muda o que a página de privacidade promete (hoje 30 dias,
+  ou menos) para uma finalidade nova, sem o cliente ter dito nada. Pede revisão de texto da política.
+- **C. Não mandar e-mail.** Os avisos aparecem só na página do pedido, que o cliente abre pelo link da confirmação. Não muda nada
+  de privacidade, mas o cliente precisa voltar lá: o lembrete do restante (3 dias) perde o sentido sem um canal ativo.
+
+O resto do desenho (quando envia, reserva em dois tempos, link, texto, segurança) vale para A e B. Sem e-mail do cliente, o aviso
+continua na fila do painel, exatamente como hoje.
 
 ### Quando envia
 
@@ -102,6 +117,7 @@ diferente e, por tocar `wrangler.jsonc`, o "sim" do dono no push.
 
 ## Perguntas para o dono
 
-1. O e-mail é canal suficiente? Quem pagou sempre tem um, então a fila manual deve ficar quase vazia; ela segue como rede.
+1. **De onde vem o e-mail do cliente: A (pedir no material, recomendada), B (guardar o do pagamento) ou C (sem e-mail)?** Sem esta
+   resposta não há o que implementar.
 2. O lembrete do restante pode sair sozinho no 2º e no 3º dia, mesmo sem a suspensão automática?
-3. Os textos atuais valem como base, ou prefere reescrever antes?
+3. Os textos atuais do painel servem de base, ou prefere reescrever antes?
