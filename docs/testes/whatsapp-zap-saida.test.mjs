@@ -5,7 +5,7 @@ import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { paraOZap, linksDeFora, LINK_DA_BEYON } from '../../api/_whatsapp/saida.mjs';
+import { paraOZap, linksDeFora, LINK_DA_BEYON, ErroEnvio } from '../../api/_whatsapp/saida.mjs';
 import { IDENTIDADE_FIXO } from '../../api/_vendas/travas-identidade.mjs';
 import { RECADO_FIXO } from '../../api/_vendas/zero.mjs';
 import { proximoPasso } from '../../api/_vendas/consultor.mjs';
@@ -13,7 +13,6 @@ import { estadoParaModelo } from '../../api/_vendas/agente.mjs';
 import { novoBanco } from './_banco.mjs';
 import { rpcDe, prepararOrg } from './_entrega.mjs';
 import { criarResponder, AVISO_IA } from '../../api/_whatsapp/responder.mjs';
-import { ErroKapso } from '../../api/_whatsapp/kapso.mjs';
 
 const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
 const DE_TELA = /pedir_contato|encaminhar_diagnostico|desenhar_planta|ler_caso|\bbot[aã]o\b|na tela|da tela|aqui embaixo|logo abaixo|\bcart[aã]o\b(?! de cr[eé]dito)|passos do pedido abrem/i;
@@ -120,21 +119,21 @@ let db, rpc;
 before(async () => { db = await novoBanco(); rpc = rpcDe(db); await prepararOrg(db); });
 const novoUsuario = async () => { const id = randomUUID(); await db.query('insert into auth.users (id) values ($1)', [id]); return id; };
 const contato = async n => (await db.query('select * from privado.whatsapp_contatos where numero = $1', [n])).rows[0];
-function cenario({ kapsoFalhaVezes = 0 } = {}) {
+function cenario({ envioFalhaVezes = 0 } = {}) {
   const enviados = [];
-  let falhas = kapsoFalhaVezes;
+  let falhas = envioFalhaVezes;
   const responder = criarResponder({
     banco: rpc, segredo: 's'.repeat(40), log: () => {}, esperar: async () => {},
     criarVisitantes: () => ({ async criar() { return { token: 't', refresh: 'r0', visitante_id: await novoUsuario() }; }, async renovar(r) { return { token: 't', refresh: r + '+' }; } }),
     chamarZero: async () => new Response(JSON.stringify({ resposta: 'Fica R$ 900. Me deixa o recado em bit.ly/xx' }), { status: 200 }),
-    kapso: { async enviarTexto(e) { if (falhas > 0) { falhas--; throw new ErroKapso('kapso 503'); } enviados.push(e.texto); } }
+    envio: { async enviarTexto(e) { if (falhas > 0) { falhas--; throw new ErroEnvio('envio 503'); } enviados.push(e.texto); } }
   });
   return { responder, enviados };
 }
 const msg = (de, texto = 'Quero um site') => ({ id: 'wamid.' + randomUUID(), de, texto, tipo: 'text', numeroId: '123456789012345', conversaId: 'c', nova: false });
 test('a 1ª entrega falhou: a conversa não fica gravada para o número, e a próxima resposta leva o aviso de IA', async () => {
   const n = '5521966660001';
-  const a = cenario({ kapsoFalhaVezes: 2 });
+  const a = cenario({ envioFalhaVezes: 2 });
   await a.responder(msg(n));
   const c = await contato(n);
   assert.ok(c.visitante_id && c.refresh && c.conversa_id === null, 'visitante guardado, conversa não');

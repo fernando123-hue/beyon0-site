@@ -1,5 +1,8 @@
 # WhatsApp da Beyon pela Kapso: PR 1, a porta de entrada (webhook), 2026-11-29
 
+> **HISTÓRICO desde 02/12:** o canal foi fechado e o fornecedor intermediário saiu do repositório (porta, assinatura, envio e
+> variáveis). O estado que vale está em `2026-12-02-whatsapp-canal-fechado.md`. A conversa e o banco descritos aqui ficaram guardados.
+
 ## O pedido do dono
 
 > "Sim, pode reabrir o WhatsApp. Isso pode ser um baita ganho para a gente." (28/11, depois do resumo do plano)

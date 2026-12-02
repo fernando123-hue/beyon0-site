@@ -1,7 +1,7 @@
 /* A LINHA DE IDENTIFICAÇÃO DO ZAP (decisão do dono, 30/11, opção A, texto aprovado por ele): na 1ª resposta do Zero numa conversa de WhatsApp a
    fala começa com a linha fixa e segue a resposta normal. O CÓDIGO garante a linha (api/_whatsapp/responder.mjs), só na 1ª resposta; conversa retomada
    depois de resposta nossa não conta como nova; o modelo não a repete; o limite de frases da fala conta o texto do modelo à parte da linha; o
-   texto a2 do aceite e o hash não mudam. Banco real (PGlite + migrations), visitantes e Kapso falsos. npm run testar */
+   texto a2 do aceite e o hash não mudam. Banco real (PGlite + migrations), visitantes e remetente falsos. npm run testar */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,8 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { novoBanco } from './_banco.mjs';
 import { rpcDe, prepararOrg } from './_entrega.mjs';
 import { criarResponder, AVISO_IA, mensagemDoAceite } from '../../api/_whatsapp/responder.mjs';
-import { paraOZap, linksDeFora } from '../../api/_whatsapp/saida.mjs';
-import { TEXTO_MAX_ENVIO } from '../../api/_whatsapp/kapso.mjs';
+import { paraOZap, linksDeFora, TEXTO_MAX_ENVIO } from '../../api/_whatsapp/saida.mjs';
 import { IDENTIFICACAO_ZAP, ABERTURA_PADRAO } from '../../api/_vendas/zero.mjs';
 import { BLOCO_ZAP, montarSistema } from '../../api/_vendas/consultor.mjs';
 import { estadoParaModelo } from '../../api/_vendas/agente.mjs';
@@ -28,17 +27,17 @@ const numero = () => '55218' + String(++seq).padStart(8, '0');
 const mensagem = (de, texto = 'Quanto custa um site para a minha clínica?') => ({ id: 'wamid.' + randomUUID(), de, texto, tipo: 'text', numeroId: '123456789012345', conversaId: 'c', nova: false });
 const contato = n => um('select * from privado.whatsapp_contatos where numero = $1', [n]);
 
-/* os falsos: visitantes (o refresh pode ser recusado), o Zero (uma resposta fixa, anota a conversa de cada pergunta) e a Kapso (guarda o que enviaria) */
-function cenario({ renovar, kapsoFalhaVezes = 0, resposta = 'Um site institucional fica R$ 4.900.' } = {}) {
+/* os falsos: visitantes (o refresh pode ser recusado), o Zero (uma resposta fixa, anota a conversa de cada pergunta) e o remetente (guarda o que enviaria) */
+function cenario({ renovar, envioFalhaVezes = 0, resposta = 'Um site institucional fica R$ 4.900.' } = {}) {
   const ctx = { criados: 0, conversas: [], enviados: [] };
-  let falhas = kapsoFalhaVezes;
+  let falhas = envioFalhaVezes;
   const visitantes = {
     async criar() { ctx.criados++; return { token: 'tok-' + ctx.criados, refresh: 'ref-c' + ctx.criados, visitante_id: await novoUsuario() }; },
     renovar: renovar || (async r => ({ token: 'tok-r', refresh: r + '+' }))
   };
   const chamarZero = async req => { const c = JSON.parse(await req.text()); ctx.conversas.push(c.conversa_id); return new Response(JSON.stringify({ resposta }), { status: 200 }); };
-  const kapso = { async enviarTexto(e) { if (falhas > 0) { falhas--; throw new Error('kapso 503'); } ctx.enviados.push(e.texto); return { ok: true, id: 'wamid.saida.' + ctx.enviados.length }; } };
-  const responder = criarResponder({ banco: rpc, criarVisitantes: () => visitantes, chamarZero, kapso, segredo: SEGREDO, log: () => {}, esperar: async () => {} });
+  const envio = { async enviarTexto(e) { if (falhas > 0) { falhas--; throw new Error('envio 503'); } ctx.enviados.push(e.texto); return { ok: true, id: 'wamid.saida.' + ctx.enviados.length }; } };
+  const responder = criarResponder({ banco: rpc, criarVisitantes: () => visitantes, chamarZero, envio, segredo: SEGREDO, log: () => {}, esperar: async () => {} });
   return { ctx, responder };
 }
 const quantasLinhas = t => t.split(LINHA).length - 1;
@@ -94,9 +93,9 @@ test('conversa retomada depois de resposta nossa NÃO é nova: a sessão se perd
   assert.deepEqual(c.ctx.conversas, [depois], 'a mensagem seguinte segue na conversa nova, não abre outra');
   assert.equal((await contato(n)).conversa_id, depois);
 });
-test('quem nunca recebeu a linha a recebe: se a 1ª entrega falhou (Kapso fora), a próxima resposta leva a linha e só então a conversa fica gravada', async () => {
+test('quem nunca recebeu a linha a recebe: se a 1ª entrega falhou (envio fora do ar), a próxima resposta leva a linha e só então a conversa fica gravada', async () => {
   const n = numero();
-  const a = cenario({ kapsoFalhaVezes: 2 });
+  const a = cenario({ envioFalhaVezes: 2 });
   await a.responder(mensagem(n));
   assert.equal(a.ctx.enviados.length, 0);
   assert.equal((await contato(n)).conversa_id, null);
@@ -116,7 +115,7 @@ test('número já respondido, sessão perdida e a conversa nova NÃO abre (venda
   const ctx = { enviados: [] };
   const visitantes = { async criar() { return { token: 't', refresh: 'ref-novo', visitante_id: await novoUsuario() }; }, renovar: async () => null };
   const montar = () => criarResponder({ banco, criarVisitantes: () => visitantes, log: () => {}, esperar: async () => {}, segredo: SEGREDO,
-    chamarZero: async () => new Response(JSON.stringify({ resposta: 'ok' }), { status: 200 }), kapso: { async enviarTexto(e) { ctx.enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
+    chamarZero: async () => new Response(JSON.stringify({ resposta: 'ok' }), { status: 200 }), envio: { async enviarTexto(e) { ctx.enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
   await montar()(mensagem(n, 'Voltei'));   /* a conversa nova não abriu: frase fixa de problema, sem a linha */
   const meio = await contato(n);
   assert.equal(meio.conversa_id, antes.conversa_id, 'o "já respondida" não se perde');
@@ -134,7 +133,7 @@ test('LIMITE CONHECIDO: depois que o Zero encerra a conversa (409, 401, 404) o c
     const visitantes = { async criar() { return { token: 't', refresh: 'r' + status, visitante_id: await novoUsuario() }; }, renovar: async r => ({ token: 't', refresh: r + '+' }) };
     const enviados = [];
     const montar = zero => criarResponder({ banco: rpc, criarVisitantes: () => visitantes, log: () => {}, esperar: async () => {}, segredo: SEGREDO, chamarZero: zero,
-      kapso: { async enviarTexto(e) { enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
+      envio: { async enviarTexto(e) { enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
     await montar(async () => { respostas++; return new Response(JSON.stringify({ erro: 'Esta etapa ainda não está disponível.' }), { status }); })(mensagem(n, 'e agora?'));
     assert.equal((await contato(n)).conversa_id, null, 'limpou: ' + status);
     await montar(async () => new Response(JSON.stringify({ resposta: 'Claro.' }), { status: 200 }))(mensagem(n, 'oi de novo'));
@@ -150,7 +149,7 @@ test('1ª resposta que cai numa frase de limite do Zero (503) ou de problema: a 
   const visitantes = { async criar() { return { token: 't', refresh: 'r503', visitante_id: await novoUsuario() }; }, renovar: async r => ({ token: 't', refresh: r + '+' }) };
   const responder = criarResponder({ banco: rpc, criarVisitantes: () => visitantes, log: () => {}, esperar: async () => {}, segredo: SEGREDO,
     chamarZero: async () => (status === 503 ? new Response(JSON.stringify({ erro: 'Estou com muita fila agora.' }), { status }) : new Response(JSON.stringify({ resposta: 'Pronto.' }), { status: 200 })),
-    kapso: { async enviarTexto(e) { enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
+    envio: { async enviarTexto(e) { enviados.push(e.texto); return { ok: true, id: 'x' }; } } });
   await responder(mensagem(n));
   status = 200;
   await responder(mensagem(n, 'tentando de novo'));

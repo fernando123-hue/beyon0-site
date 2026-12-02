@@ -1,8 +1,11 @@
 /* ==========================================================================
    O ZERO RESPONDE PELO WHATSAPP (PR 2a, docs/specs/2026-11-29-whatsapp-zero-responde.md).
+   CANAL FECHADO (02/12, docs/specs/2026-12-02-whatsapp-canal-fechado.md): nada no Worker importa este arquivo e não há
+   remetente no repositório. Fica guardado para a API oficial direta da Meta, que traz a porta de entrada e o remetente:
+   envio.enviarTexto({ numeroId, para, texto }) devolve { ok: true, id | null } ou lança ErroEnvio (saida.mjs).
    O servidor faz o papel do navegador: o número é um visitante anônimo do Zero com uma conversa do site, e a mensagem passa
    pelo MESMO atender de api/vendas.mjs (acao=mensagem): valem todas as travas do Zero.
-   TEMPO (revisões, rodada 1): o waitUntil da Cloudflare corta em 30 s depois do 200. Tudo aqui cabe num orçamento de 23 s (rodada 4: 25 s + a frase da sobra com a Kapso lenta passava dos 30 s):
+   TEMPO (revisões, rodada 1): o waitUntil da Cloudflare corta em 30 s depois do 200. Tudo aqui cabe num orçamento de 23 s (rodada 4: 25 s + a frase da sobra com o envio lento passava dos 30 s):
      1. guarda as mensagens (message_id único = repetido entre instâncias; tetos por número e do canal; o texto fica até ser
         respondido);
      2. pega a VEZ do número em passos curtos (token de posse). Sem ela dentro do orçamento, DESISTE das suas que ainda
@@ -13,14 +16,13 @@
      4. sessão: renova o refresh guardado, ou cria visitante (guardado já) e conversa, também dentro do orçamento; se não
         abre, desiste das pendentes com a frase fixa;
      5. o Zero com um IP próprio do número (ULA do HMAC: os freios por IP não viram um balde só) e com tempo limite;
-     6. responde pela Kapso, marca as mensagens e devolve a vez gravando a sessão nova (sempre, mesmo na falha).
+     6. responde pelo remetente, marca as mensagens e devolve a vez gravando a sessão nova (sempre, mesmo na falha).
    Nunca lança: o webhook já respondeu 200. O log não leva número, texto, token nem refresh.
    ========================================================================== */
 import { createHmac, randomUUID } from 'node:crypto';
 import { ORG } from '../_vendas/org.mjs';
-import { ErroKapso } from './kapso.mjs';
 import { IDENTIFICACAO_ZAP } from '../_vendas/zero.mjs';
-import { paraOZap, linksDeFora } from './saida.mjs';
+import { paraOZap, linksDeFora, ErroEnvio } from './saida.mjs';
 import { TEXTO_ACEITE_ZAP, VERSAO_ACEITE_ZAP, hashDoAceite } from '../_vendas/aceite.mjs';
 
 export const TETO_CANAL_PADRAO = 100;   /* respostas em 24 h: ~US$ 0,05 por turno → custo limitado, sem comer os US$ 25/dia do site */
@@ -31,7 +33,7 @@ const PASSO_VEZ_MS = 1500;
 export const FOLGA_SESSAO_MS = 3000;     /* sessão que estourou: espera isto para gravar o refresh novo (cabe antes do corte de 30 s) */
 const VEZ_SEGUNDOS = 45;           /* maior que os 30 s do waitUntil: quem foi cortado no meio solta sozinho */
 const RODADA_MINIMA_MS = 12e3;     /* só começa um turno do Zero com isto de orçamento */
-export const ENVIO_MS = 5e3;              /* o que fica guardado para a Kapso depois do Zero */
+export const ENVIO_MS = 5e3;              /* o que fica guardado para o envio depois do Zero (o tempo limite do remetente cabe aqui) */
 const RODADAS_MAX = 3;
 const ALERTA_CANAL = 0.8;          /* fração do teto do canal que vira alerta no log (rodada 2: o dono vê antes de calar) */
 const TEXTO_TURNO_MAX = 1900;      /* o Zero aceita até 2.000 caracteres por mensagem (limparMensagem) */
@@ -68,10 +70,12 @@ const comPrazo = (promessa, ms) => new Promise((ok, falha) => {
   const t = setTimeout(() => falha(Object.assign(new Error('tempo'), { tempo: true })), Math.max(1, ms));
   promessa.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); falha(e); });
 });
-const motivoDe = e => (e instanceof ErroKapso ? e.motivo : e && e.tempo ? 'zero tempo' : e && e.codigo ? 'banco' : 'erro');
+const motivoDe = e => (e instanceof ErroEnvio ? e.motivo : e && e.tempo ? 'zero tempo' : e && e.codigo ? 'banco' : 'erro');
 
-export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segredo, log, tetoCanal = TETO_CANAL_PADRAO, tetoNumero = TETO_NUMERO,
+export function criarResponder({ banco, criarVisitantes, chamarZero, envio, segredo, log, tetoCanal = TETO_CANAL_PADRAO, tetoNumero = TETO_NUMERO,
   esperar = esperarPadrao, agora = () => Date.now(), orcamentoMs = ORCAMENTO_MS, rodadaMinimaMs = RODADA_MINIMA_MS, envioMs = ENVIO_MS, passoVezMs = PASSO_VEZ_MS, folgaSessaoMs = FOLGA_SESSAO_MS }) {
+  /* falha fechado: sem remetente não nasce (senão guardaria a mensagem e pagaria o Zero sem ter como responder) */
+  if (!envio || typeof envio.enviarTexto !== 'function') throw new Error('responder sem remetente: o canal do WhatsApp está fechado');
   const seguro = (rotulo, p) => p.catch(e => { log(rotulo + ' falhou', { motivo: motivoDe(e) }); return null; });
   const marcar = (ids, estado, motivo, extra = {}) => (ids.length ? seguro('marcar', banco('whatsapp_marcar', { ids, estado, ...(motivo ? { motivo } : {}), ...extra })) : null);
   /* desistir: só das que ainda estão pendentes (a tomada segue com quem tem a vez); devolve quantas largou */
@@ -83,7 +87,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
   /* (PR 2b) tudo o que sai pelo número passa pela saída do Zap: sem link de fora, sem texto de tela */
   const enviar = (m, texto) => {
     if (linksDeFora(texto).length) log('link de fora trocado');
-    return kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto: paraOZap(texto) });
+    return envio.enviarTexto({ numeroId: m.numeroId, para: m.de, texto: paraOZap(texto) });
   };
   const avisarProblema = m => seguro('envio', enviar(m, DEU_PROBLEMA));
 
@@ -155,13 +159,13 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     if (!(r.status === 409 && j && j.zap === 'sem_pedido')) return { erro: { status: r.status, texto: j && typeof j.erro === 'string' ? j.erro : null } };
     return null;
   }
-  /* (Z1b) manda o aceite numa mensagem própria e, só se a Kapso aceitou, grava a entrega (versão, hash e id da mensagem) */
+  /* (Z1b) manda o aceite numa mensagem própria e, só se o envio foi aceito, grava a entrega (versão, hash e id da mensagem) */
   async function mandarAceite(m, s, resumo) {
-    const e = await kapso.enviarTexto({ numeroId: m.numeroId, para: m.de, texto: mensagemDoAceite(resumo) });
+    const e = await envio.enviarTexto({ numeroId: m.numeroId, para: m.de, texto: mensagemDoAceite(resumo) });
     const id = (e && typeof e.id === 'string' && e.id) || null;
-    if (!id) log('aceite sem id da Kapso');
+    if (!id) log('aceite sem id do envio');
     await banco('whatsapp_aceite_entregue', { numero: m.de, conversa_id: s.conversa_id, versao: VERSAO_ACEITE_ZAP, hash: await hashDoAceite(VERSAO_ACEITE_ZAP),
-      mensagem_id: id || 'kapso.sem-id.' + randomUUID() });
+      mensagem_id: id || 'envio.sem-id.' + randomUUID() });
   }
 
   /* escolhe as pendentes que cabem num turno (as que sobram ficam para a próxima rodada) */
@@ -258,7 +262,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
   /* guarda uma mensagem; devolve a mensagem se ela segue para o Zero (com texto, nova e dentro dos tetos) */
   async function guardar(m) {
     const r = await seguro('receber', banco('whatsapp_receber', { message_id: m.id, numero: m.de, ...(m.texto ? { texto: m.texto } : {}), teto_numero: tetoNumero, teto_canal: tetoCanal }));
-    if (!r) { await avisarProblema(m); return null; }   /* o banco não guardou: a Kapso não manda de novo (rodada 2) */
+    if (!r) { await avisarProblema(m); return null; }   /* o banco não guardou: não se conta com nova entrega (rodada 2) */
     if (!r.nova) { log('repetida (banco)'); return null; }
     if (r.barrada) { log('barrada: teto do ' + (r.barrada === 'numero' ? 'número' : 'canal')); return null; }
     if (typeof r.ultimas_24h_canal === 'number' && r.ultimas_24h_canal >= ALERTA_CANAL * tetoCanal) log('alerta: canal perto do teto do dia');
@@ -270,7 +274,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, kapso, segr
     return m;
   }
 
-  /* mensagens: uma, ou o lote da Kapso (buffer ligado: a rajada chega junta) */
+  /* mensagens: uma, ou um lote (a rajada chega junta) */
   return async function responder(entrada) {
     const inicio = agora(), prazo = inicio + orcamentoMs;
     const lista = (Array.isArray(entrada) ? entrada : [entrada]).filter(m => m && !TIPOS_CALADOS.has(m.tipo));

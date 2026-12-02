@@ -182,7 +182,7 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
   assert.ok(!/Quem indica um negócio|chave Pix que você informar|recompensa/.test(priv), 'a indicação paga saiu (dono, 2026-10-14): nada de guardar o Pix de quem indica');
   /* 30/11: o e-mail do domínio passa por dois operadores, e a página diz quais (sem inventar prazo de guarda) */
   assert.match(priv, /Cloudflare \([^)]*encaminhamento dos e-mails enviados a contato@beyonzero\.com\.br[^)]*\), Google \(Gmail, onde esses e-mails ficam guardados\)/, 'a Cloudflare e o Google (Gmail) como operadores do e-mail do domínio');
-  assert.match(priv, /Última atualização: 30 de novembro de 2026/, 'a política de privacidade mostra a data desta mudança');
+  assert.match(priv, /Última atualização: 2 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
   assert.match(priv, /Registro\.br \(o registro do domínio[^)]*CPF ou CNPJ[^)]*do titular\)/, 'o Registro.br em "Com quem os dados são tratados"');
   assert.match(ler('privacidade.html'), /<a href="https:\/\/www\.anthropic\.com\/legal\/privacy"[^>]*>anthropic\.com\/legal\/privacy<\/a>/);
 });
