@@ -165,7 +165,8 @@
 @media (max-width: 420px) { .peca-quero { align-self: stretch; justify-content: space-between; } }
 .peca-quero--cheio { background: var(--ac); border-color: var(--ac); color: var(--ac-tinta); font-family: var(--sans); font-size: .9375rem; font-weight: 500; letter-spacing: 0; text-transform: none; max-width: 100%; min-width: 0; overflow: hidden; }
 .peca-quero--cheio:hover { background: var(--ac-2); border-color: var(--ac-2); }
-.peca-quero__texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* o rótulo inteiro, em duas linhas se preciso (cortado em reticências não dizia o que era); quebra por sentido: o &nbsp; do HTML */
+.peca-quero__texto { min-width: 0; text-wrap: balance; padding-block: .5rem; }
 /* a ordem é a do HTML em todas as larguras: título, preço, a peça, o texto, as ações (crítica, rodada 2: com a peça
    antes do título, o botão de conversão vinha antes de a pessoa saber o que era e quanto custava) */
 .servico--peca > h3, .servicos > .servico--peca:first-child h3 { margin-top: 0; }
