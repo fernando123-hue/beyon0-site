@@ -28,7 +28,7 @@ export function criarTransporte(env = process.env) {
       /* lista FECHADA de prefixos (só as funções app.* que o backend chama). Os testes rodam no PGlite, sem esta lista: um prefixo esquecido só aparece em
          produção. whatsapp_: o Zap (30/11, achado ao ligar: sem ele toda mensagem do Zap virava a frase fixa "Tive um problema"). desistencia_: a desistência
          do cliente em 7 dias (01/12, bug de produção: app.desistencia_preparar dava 22023, a pessoa lia "Dados inválidos." e nada era estornado, e cada
-         reconciliação somava 1 erro em desistencia_pendentes). Prova: docs/testes/whatsapp.test.mjs ("LIGAR") e docs/testes/desistencia.test.mjs ("PRODUÇÃO") */
+         reconciliação somava 1 erro em desistencia_pendentes). Prova: docs/testes/whatsapp.test.mjs ("o transporte de produção aceita cada função app.*") e docs/testes/desistencia.test.mjs ("PRODUÇÃO") */
       if (!/^(vendas|pagamentos|rotinas|atendente|whatsapp|desistencia)_[a-z_]{2,40}$/.test(nome)) throw new ErroBanco('22023', 'função inválida');
       let r;
       try { r = await fetch(base + nome, { method: 'POST', headers: cab, body: JSON.stringify({ p }), signal: AbortSignal.timeout(TEMPO_MAXIMO_MS) }); }

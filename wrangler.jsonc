@@ -39,11 +39,9 @@
     // VAZIA por padrão (fechado). Para o teste do dono: trocar "" por "1" aqui (PR de uma linha, promovido) e desfazer depois; a Cloudflare pode
     // sobrescrever no próximo deploy qualquer valor posto no painel, e isso só fecha o teste (lado seguro)
     "BZ_TESTE_PIX": "",
-    // o WHATSAPP da Beyon (api/whatsapp.mjs, webhook da Kapso): LIGADO na produção para o teste no número SANDBOX da Kapso (dono, 30/11 ~10h20, Decisões.md:
-    // "testar primeiro no sandbox"; o sandbox só conversa com telefone cadastrado como teste). Só a palavra exata "ligado" liga. Sem KAPSO_WEBHOOK_SEGREDO
-    // (32+) a rota continua 404; sem KAPSO_API_KEY ou sem o banco ela só anota no log. Tetos no código: 30 respostas por número e 100 do canal em 24 h.
-    // Para DESLIGAR: trocar "ligado" por "" aqui (PR de uma linha, promovido). A prévia e o staging ficam "" (desligados) no bloco de baixo
-    "WHATSAPP_LIGADO": "ligado" },
+    // o WHATSAPP da Beyon: canal FECHADO (dono, 02/12; docs/specs/2026-12-02-whatsapp-canal-fechado.md). Não existe rota /api/whatsapp (404) e nenhum
+    // código lê esta variável hoje: trocar o valor não liga nada. Volta com a API oficial direta da Meta, em PR próprio (porta de entrada + remetente)
+    "WHATSAPP_LIGADO": "" },
   "ai": { "binding": "AI" },
   "send_email": [{ "name": "AVISO_EMAIL", "destination_address": "contato.beyon.zero@gmail.com" }],
   "observability": { "enabled": true, "logs": { "enabled": true, "head_sampling_rate": 1 }, "traces": { "enabled": true } },
@@ -58,8 +56,7 @@
       "ai": { "binding": "AI" },
       // BZ_PLANTA: a planta viva e o mapa do caso ficam LIGADOS na prévia (dono, chat 20/11) para ele ver no celular e, desde 30/11, também na produção (dono: "pode ativar")
       // BZ_REACAO: a anotação curta da IA (mapa vivo 1b) também liga aqui na prévia, onde a IA é simulada; a produção a liga no bloco de cima (dono, 30/11)
-      // WHATSAPP_LIGADO: "" (DESLIGADO) no staging e nas prévias de branch: o webhook da Kapso aponta só para beyonzero.com.br, a prévia fica atrás do Access
-      // (a Kapso não passaria), roda código de qualquer ramo empurrado e não tem os segredos da Kapso. Ligar aqui só com motivo e PR próprio
+      // WHATSAPP_LIGADO: "" (DESLIGADO) também no staging e nas prévias de branch, como na produção: o canal está fechado
       "vars": { "BZ_AMBIENTE": "previa", "MP_AMBIENTE": "teste", "MP_METODOS": "pix", "BZ_DIRECOES": "manual", "MP_3DS": "", "METRICAS_HOSTS": "", "BZ_IA": "simulada", "BZ_VOZ": "1", "BZ_PLANTA": "ligada", "BZ_REACAO": "ligada", "WHATSAPP_LIGADO": "" },
       // as prévias de branch NÃO herdam vars: sem este bloco elas rodariam como produção (2ª revisão, ALTO-2)
       "previews": {

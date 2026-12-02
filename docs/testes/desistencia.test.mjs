@@ -530,7 +530,7 @@ test('uma tentativa do restante recém-criada, sem order ainda: a entrada NÃO �
    somava 1 erro em app.desistencia_pendentes. Os testes acima usam o PGlite (__BZ_LOCAL), que não passa pela lista: por isso ninguém viu.
    Aqui o banco do serviço de pagamentos é o transporte de PRODUÇÃO, com um PostgREST imitado: o fetch global entrega cada /rest/v1/rpc/<nome> ao mesmo
    PGlite (com o erro no formato do PostgREST). O Mercado Pago e o aviso ao dono continuam injetados (não usam o fetch global); qualquer outra URL é recusada.
-   A lista inteira (cada função das migrations e cada nome que api/ chama, desistencia_* incluídas) está em docs/testes/whatsapp.test.mjs ("LIGAR"). */
+   A lista inteira (cada função das migrations e cada nome que api/ chama, desistencia_* incluídas) está em docs/testes/whatsapp.test.mjs ("o transporte de produção aceita cada função app.*"). */
 const SUPABASE_FALSO = Object.freeze({ SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', SUPABASE_CHAVE_SECRETA: 'sb_secret_' + 'x'.repeat(30) });
 const RPC_FALSO = SUPABASE_FALSO.SUPABASE_URL + '/rest/v1/rpc/';
 const respostaJson = (corpo, status) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
