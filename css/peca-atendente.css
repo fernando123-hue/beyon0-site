@@ -142,9 +142,6 @@
 @media (max-width: 360px) {
   .plantao__pt { display: none; }
   .plantao__url { margin-left: 0; text-align: center; }
-  /* o botão inteiro, em duas linhas se preciso (cortado em reticências não dizia o que era) */
-  .servico--peca:has(> .plantao) .peca-quero__texto { white-space: normal; }
-  .servico--peca:has(> .plantao) .peca-quero--cheio { padding-block: .5rem; }
 }
 
 /* o vão em volta da peça (dono, 2026-10-29: "mais destacada" = não ficar colada nos outros cartões), como o do fluxo */
