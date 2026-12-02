@@ -34,4 +34,7 @@ test('a página diz como o contato sai: WhatsApp à mão, e-mail pode ser autom�
   assert.doesNotMatch(texto, /nunca de forma automática/, 'o e-mail pode sair de forma automática: a página não pode negar');
   assert.match(texto, /No WhatsApp, quem envia é uma pessoa da Beyon Zero, uma mensagem de cada vez\./);
   assert.match(texto, /O primeiro e-mail pode ser enviado de forma automática, com limite de envios por dia\./);
+  // "um a um" na base legal soava como envio sempre feito por uma pessoa, o que não vale mais para o e-mail
+  assert.doesNotMatch(texto, /envio um a um/);
+  assert.match(texto, /com garantias \(uma mensagem por vez, limite de envios por dia, prazos curtos de guarda e oposição imediata/);
 });
