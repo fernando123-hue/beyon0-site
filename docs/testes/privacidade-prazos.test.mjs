@@ -28,3 +28,13 @@ test('as pendências do dono citam a privacidade e o interruptor (o envio só li
   assert.match(p, /privacidade[^\n]*3b-2|3b-2[^\n]*privacidade/i, 'pr1-pendencias.md precisa citar o PR pequeno da privacidade em "Antes da 1ª promoção"');
   assert.match(p, /BZ_ENTREGA/);
 });
+
+test('a página diz como o contato sai: WhatsApp à mão, e-mail pode ser automático com limite por dia', () => {
+  const texto = PAG.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+  assert.doesNotMatch(texto, /nunca de forma automática/, 'o e-mail pode sair de forma automática: a página não pode negar');
+  assert.match(texto, /No WhatsApp, quem envia é uma pessoa da Beyon Zero, uma mensagem de cada vez\./);
+  assert.match(texto, /O primeiro e-mail pode ser enviado de forma automática, com limite de envios por dia\./);
+  // "um a um" na base legal soava como envio sempre feito por uma pessoa, o que não vale mais para o e-mail
+  assert.doesNotMatch(texto, /envio um a um/);
+  assert.match(texto, /com garantias \(uma mensagem por vez, limite de envios por dia, prazos curtos de guarda e oposição imediata/);
+});

@@ -167,7 +167,7 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
     'a Beyon Zero manda o nome, o tipo, a cidade, o estado (UF) e o celular do negócio à Anthropic', 'conta de assinatura da Beyon Zero no Claude',
     'buscador usado pela Anthropic', 'anthropic.com/legal/privacy', 'A Anthropic guarda os dados conforme a política de privacidade dela',
     'o Registro.br exige o seu CPF ou CNPJ', 'pedimos esses dados pela nossa conversa por WhatsApp ou e-mail (não pela tela do orçamento), depois do restante pago, e usamos só para fazer o registro', 'a data de nascimento, se for CPF, e o e-mail do titular', 'a hospedagem do site dos clientes: na conta da Beyon Zero até o restante ser pago, depois numa conta no nome do próprio cliente',
-    'obrigação legal (artigo 7º, inciso II', 'a ponderação do artigo 10', 'dados mínimos', 'envio um a um', 'oposição imediata',
+    'obrigação legal (artigo 7º, inciso II', 'a ponderação do artigo 10', 'dados mínimos', 'uma mensagem por vez', 'limite de envios por dia', 'oposição imediata',
     'A avaliação fica registrada por escrito pela Beyon Zero (este texto e as decisões internas) e é enviada a pedido',
     'De todo contato apagado, fica por 12 meses um código embaralhado do contato usado no envio', 'a data da publicação mais recente',
     'se o celular do negócio aparece nela', 'o endereço da logo', 'uma nota de 0 a 100', 'o CNPJ e a natureza jurídica',
