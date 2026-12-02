@@ -87,8 +87,7 @@ export function criarRoteador(rotas = ROTAS) {
     const url = new URL(request.url);
     const m = /^\/api\/([a-z]+)\/?$/.exec(url.pathname);
     const rota = m && Object.hasOwn(rotas, m[1]) ? rotas[m[1]] : null;
-    /* oculta(env): a rota desligada responde igual a uma que não existe, em QUALQUER método (sem 405 com allow que a anuncie) */
-    if (!rota || (typeof rota.oculta === 'function' && rota.oculta(env))) return json({ erro: 'Não encontrado.' }, 404);
+    if (!rota) return json({ erro: 'Não encontrado.' }, 404);
     const fn = METODOS.includes(request.method) && Object.hasOwn(rota, request.method) ? rota[request.method] : null;
     if (!fn) return json({ erro: 'Método não permitido.' }, 405, { allow: METODOS.filter(x => Object.hasOwn(rota, x)).join(', ') });
     try {   /* (a leitura do corpo também: se o cliente cortar no meio, sai o 500 com request_id, não a falha crua do runtime) */

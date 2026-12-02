@@ -35,16 +35,31 @@ guardaria a mensagem e pagaria o Zero sem ter como responder.
 O código removido está no git (`git show 2a177f74:api/whatsapp.mjs`, e o mesmo para `api/_whatsapp/entrada.mjs` e
 `api/_whatsapp/kapso.mjs`). As garantias abaixo moravam nele e **não estão mais no repositório**:
 
-- **Porta:** desligada ou sem segredo = 404 em todo método (rota oculta, sem `allow`); só a palavra exata liga; freio por
-  IP antes da assinatura; corpo de no máximo 64 KB; 200 rápido e o trabalho no `waitUntil`.
+- **Porta:** desligada ou sem segredo = 404 em todo método (rota oculta, sem `allow`; o mecanismo `oculta` do roteador
+  saiu junto, por ficar sem uso e sem teste: volta com `git show 2a177f74:cloudflare/rotas.mjs`, e com teste); só a
+  palavra exata liga; freio por IP antes da assinatura, com no máximo uma linha de log por minuto; `Content-Length`
+  grande recusado antes de ler e corpo de no máximo 64 KB; 200 rápido e o trabalho no `waitUntil`; staging e prévias
+  desligados; nenhum segredo em `vars` do `wrangler.jsonc`.
 - **Quem mandou:** o pedido GET de verificação com senha e a assinatura `X-Hub-Signature-256` sobre o corpo cru, em tempo
-  constante. Formato e eventos são os da Meta, não os antigos.
+  constante; segredo do webhook com 32+ caracteres. Formato e eventos são os da Meta, não os antigos.
+- **O que entra:** só mensagem recebida (status, entrega, leitura e eco da própria mensagem são ignorados); lote com no
+  máximo 50 itens; texto com no máximo 4096 caracteres; formato conferido de id, tipo, remetente e id do número; leitura
+  só de propriedades próprias do corpo. O canal só responde: nenhuma rotina, cron ou outra rota envia, e vale a janela de
+  24 h.
+- **A mensagem entregue ao responder:** `{ id, de, texto, tipo, numeroId, conversaId, nova, horario, semTexto }`. `de` só
+  com dígitos, sem `+`. `semTexto: true` para áudio, imagem e o que não for texto. **`horario` é obrigatório**, vem do
+  corpo assinado e vai em milissegundos (a Meta manda segundos). Sem ele o responder usa a hora do processamento, e um
+  "aceito" mandado antes de a pessoa receber o texto do aceite passa a valer. O PR que reabrir faz o responder recusar o
+  "aceito" sem `horario` numérico, com teste.
 - **Idade e repetidos:** a regra antiga descartava mensagem com mais de 15 min ou mais de 5 min no futuro. A Meta reenvia
-  por dias e em lote: decidir a idade de novo. Repetido pelo id da mensagem (o descarte durável já está no banco).
-- **Log:** sem número, texto, id da mensagem nem corpo; número só como resumo com HMAC.
+  por dias e em lote: decidir a idade de novo. Repetido pelo id da mensagem do corpo assinado (nunca por cabeçalho),
+  marcado só depois da assinatura válida; o descarte durável já está no banco.
+- **Log:** sem número, texto, id da mensagem nem corpo; número só como resumo com HMAC; cabeçalho não assinado só depois
+  de filtrado; erro do processamento só com o nome.
 - **Remetente:** destino só com 6 a 20 dígitos; recusa texto vazio; corta em `TEXTO_MAX_ENVIO`; id do número sempre com
-  `encodeURIComponent`; tempo limite que caiba em `ENVIO_MS` (5 s); falha como `ErroEnvio` com motivo
-  `^[a-z0-9 _-]{1,40}$` (regra do banco); devolve `{ ok: true, id }` (id da mensagem enviada ou `null`).
+  `encodeURIComponent`; tempo limite próprio que caiba em `ENVIO_MS` (5 s), porque o responder não corta o envio por fora;
+  falha como `ErroEnvio` com motivo `^[a-z0-9 _-]{1,40}$` (regra do banco); devolve `{ ok: true, id }` (id da mensagem
+  enviada, só no formato `^[A-Za-z0-9._:=+/-]{1,200}$`, ou `null`).
 - **Ligação com o Zero:** `atender(req, env, 'POST', undefined, ctx, OPCOES_ZAP)`, o transporte e os visitantes de
   sempre, um segredo de 32+ caracteres para o `segredo` do responder e, se quiser, o teto do canal por variável.
 - **Antes de cliente real:** passagem para uma pessoa dentro do WhatsApp (ainda não existe) e o item de volta no aviso de
@@ -56,7 +71,8 @@ O código removido está no git (`git show 2a177f74:api/whatsapp.mjs`, e o mesmo
 
 Nada é apagado por esta mudança. A faxina diária (`api/rotinas.mjs` → `rotinas_whatsapp`) continua: mensagens recebidas
 e marcas de aceite em 7 dias, contatos 60 dias depois da última mensagem. As conversas do Zero seguem o prazo do
-orçamento. O canal só foi ligado para teste, num número de teste restrito a telefone cadastrado.
+orçamento, e o mesmo vale para um pedido feito pelo WhatsApp (o telefone fica como contato) e o registro `aceite_zap`. O
+canal só foi ligado para teste, num número de teste restrito a telefone cadastrado.
 
 ## Verificação
 
