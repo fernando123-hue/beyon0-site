@@ -5,7 +5,7 @@
    desenhado como planta, que a luz imprime (a assinatura do site, "a luz passa e imprime").
    - 2026-10-28: a peça foi para o HERO de /sites, ao lado da frase (dono: "adicione ele ao lado da frase do
      hero"), e os quatro cartões de formato viraram o seletor de TIPO DE SITE dentro dela (dono: "integrar isso
-     de forma interativa no elemento"): institucional, landing page e loja trocam o site (a experiência digital/Atelier saiu em 2026-11-08)
+     de forma interativa no elemento"): institucional e landing page trocam o site (a loja saiu em 2026-12-01) (a experiência digital/Atelier saiu em 2026-11-08)
      de exemplo inteiro, e a luz imprime o tipo novo.
    - O visitante põe o NOME do negócio e escolhe o tipo de negócio: o site de exemplo vira o dele, e a luz
      atravessa e imprime o nome.
@@ -181,7 +181,7 @@ html.js .planta:not(.is-viva) :is(.planta__formatos, .planta__frase, .planta__re
 .pl-recursos .pl-barra { width: 70%; opacity: .7; }
 
 /* as peças dos outros tipos de site (abaixo, por .planta[data-tipo]) ficam fora do institucional */
-.pl-busca, .pl-sacola, .pl-form, .pl-produtos { display: none; }
+.pl-busca, .pl-sacola, .pl-form { display: none; }
 
 /* tablet: os links viram menu, o hero aperta em duas colunas (a foto acompanha a altura do texto), os recursos
    numa linha só, sem a barra de texto (medido: empilhado, o site passava 400 px do pé da moldura) */
@@ -226,7 +226,7 @@ html.js .planta:not(.is-viva) :is(.planta__formatos, .planta__frase, .planta__re
    Cada tipo é fiel ao que ele é, nas três telas:
    - LANDING PAGE: sem menu, um objetivo só: o título e um formulário curto com um botão grande;
    - EXPERIÊNCIA DIGITAL: tipografia grande e um desenho que gira (só transform, no compositor);
-   - LOJA VIRTUAL: busca, sacola e a grade de produtos, com o preço em barra cinza. */
+   - (a LOJA VIRTUAL, com busca, sacola e grade de produtos, saiu em 2026-12-01.) */
 /* landing page */
 .planta[data-tipo="landing_page"] :is(.pl-links, .pl-cta, .pl-menu, .pl-foto, .pl-recursos, .pl-acoes) { display: none; }
 .planta[data-tipo="landing_page"] .pl-hero { flex: 1; min-height: 0; align-content: center; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); padding-bottom: 56px; }
@@ -250,46 +250,11 @@ html.js .planta:not(.is-viva) :is(.planta__formatos, .planta__frase, .planta__re
   .planta[data-tipo="landing_page"] .pl-titulo.is-longo { font-size: 34px; }   /* (nome longo: o botão do formulário passava do pé a 360) */
 }
 
-/* loja virtual */
-.planta[data-tipo="loja_plataforma"] :is(.pl-cta, .pl-foto, .pl-recursos, .pl-par, .pl-acoes) { display: none; }
-.planta[data-tipo="loja_plataforma"] .pl-busca { display: flex; align-items: center; gap: 14px; flex: 0 1 300px; min-width: 0; height: 52px; padding: 0 20px; border: 2px solid var(--line-2); border-radius: 26px; color: var(--t3); }
+/* resíduo da loja virtual (saiu da venda em 2026-12-01): a lupa e a sacola seguem escondidas no HTML; tirá-las mudaria o atraso por índice do deslize (data-flip, i * 20 ms) */
 .pl-busca svg { flex: none; width: 24px; height: 24px; }
 .pl-busca .pl-barra { width: 52%; }
-.planta[data-tipo="loja_plataforma"] .pl-sacola { display: block; position: relative; flex: none; width: 40px; height: 40px; color: var(--t1); }
 .pl-sacola svg { display: block; width: 100%; height: 100%; }
 .pl-sacola b { position: absolute; right: -12px; top: -8px; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--ac); color: var(--ac-tinta); font-family: var(--mono); font-size: 15px; font-weight: 600; line-height: 26px; text-align: center; }
-.planta[data-tipo="loja_plataforma"] .pl-hero { display: block; padding: 16px 0 28px; }
-.planta[data-tipo="loja_plataforma"] .pl-texto { gap: 14px; }
-.planta[data-tipo="loja_plataforma"] .pl-titulo { max-width: 30ch; font-size: 44px; line-height: 1.06; }
-.planta[data-tipo="loja_plataforma"] .pl-produtos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 24px; flex: 1; min-height: 0; margin: 0; padding: 0 0 48px; list-style: none; }
-.pl-produtos li { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 14px; border: 2px solid var(--line); border-radius: 16px; }
-.pl-produto { position: relative; flex: 1; min-height: 0; border-radius: 10px; background: #0A0D0F; }
-.pl-produto svg { position: absolute; left: 12%; top: 8%; width: 76%; height: 84%; display: block; }
-.pl-produtos li > .pl-barra { width: 78%; height: 12px; border-radius: 6px; }
-.pl-loja-pe { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.pl-preco { display: block; width: 44%; height: 18px; border-radius: 9px; background: rgb(var(--prata-rgb) / .38); }   /* o preço: barra cinza (nada de número inventado) */
-.pl-mais { position: relative; display: block; flex: none; width: 44px; height: 44px; border: 2px solid rgb(var(--ac-rgb) / .7); border-radius: 50%; }
-.pl-mais::before, .pl-mais::after { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 2px; margin: -1px 0 0 -8px; background: var(--ac); }
-.pl-mais::after { transform: rotate(90deg); }
-@container planta (max-width: 899px) {
-  .planta[data-tipo="loja_plataforma"] .pl-busca { margin-left: auto; flex-basis: 220px; }
-  .planta[data-tipo="loja_plataforma"] .pl-titulo { font-size: 40px; }
-  .planta[data-tipo="loja_plataforma"] .pl-produtos { gap: 18px; padding-bottom: 0; }
-  .pl-produtos li { padding: 12px; gap: 12px; }
-}
-@container planta (max-width: 759px) {
-  .planta[data-tipo="loja_plataforma"] .pl-hero { flex: none; }
-  .planta[data-tipo="loja_plataforma"] .pl-produtos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@container planta (max-width: 599px) {
-  .planta[data-tipo="loja_plataforma"] .pl-busca { display: none; }
-  .planta[data-tipo="loja_plataforma"] .pl-sacola { margin-left: auto; width: 46px; height: 46px; }
-  .planta[data-tipo="loja_plataforma"] .pl-menu { margin-left: 8px; }
-  .planta[data-tipo="loja_plataforma"] .pl-titulo { font-size: 36px; }
-  .planta[data-tipo="loja_plataforma"] .pl-produtos { gap: 16px; }
-  .pl-preco { height: 20px; }
-  .pl-mais { width: 48px; height: 48px; }
-}
 
 /* ---------- a impressão: planta (só traço) até a luz passar ---------- */
 /* cada bloco CARIMBA no instante em que a luz passa (duração 0, só o atraso, posto pelo JS): o palco repinta

@@ -35,7 +35,7 @@ export function estadoDe(status, detalhe) {
     case 'expired': return 'expirada';
     case 'refunded': return 'estornada';
     /* contestação: as duas páginas oficiais descrevem "settled" e "reimbursed" de forma oposta.
-       Fail closed: qualquer chargeback é "contestada" (projeto pausado; a equipe resolve). */
+       Fail closed: qualquer chargeback é "contestada" (projeto pausado; o dono resolve). */
     case 'charged_back': return 'contestada';
     default: return 'desconhecido';
   }

@@ -26,7 +26,7 @@
    • a terceira pessoa: "o dono é uma pessoa de verdade e responde por e-mail", "uma pessoa de verdade lê o recado", "o humano que toca a empresa";
    • a dúvida e a citação ("você acha que sou uma pessoa?", "se eu fosse humano"), "robô de busca do Google", a caixinha "não sou um robô"
      do formulário, a equipe/o time/a família/o filho do CLIENTE ("sua equipe", "seu filho");
-   • "a equipe" (sem "nossa"), que já está nos textos fixos do recado e do pagamento.
+   • "a equipe" (sem "nossa"), que já esteve nos textos fixos do recado e do pagamento (saiu deles no PR #350; a regra continua valendo).
    POLÍTICA DE FRONTEIRA: "não sou um robô de respostas prontas, sou uma IA" ainda NEGA ser robô e é trocada (o texto fixo é honesto,
    curto, e não custa à conversa o que custaria uma promessa errada).
 
