@@ -9,6 +9,7 @@
     { "nivel": 3, "padrao": "^(vercel\\.json|\\.vercelignore|\\.gitignore|\\.env\\.example)$", "motivo": "CSP, cron, deploy, o que entra no Git e no ar, variáveis" },
     { "nivel": 3, "padrao": "^(wrangler\\.jsonc|_headers)$|^cloudflare/", "motivo": "deploy e cabeçalhos da Cloudflare" },
     { "nivel": 3, "padrao": "^package(-lock)?\\.json$", "motivo": "dependências" },
+    { "nivel": 3, "padrao": "^assinatura/", "motivo": "logos da assinatura de e-mail: endereço fixo dentro de e-mail já enviado" },
     { "nivel": 3, "padrao": "^vendor/", "motivo": "código de terceiros embutido" },
     { "nivel": 3, "padrao": "^js/(orcamento|lead-form|medicao|tel)[^/]*\\.js$|(^|/)(form|formulario|contato|whatsapp|analytics|pixel)[^/]*\\.js$", "motivo": "dado do visitante, pagamento ou envio para fora" },
     { "nivel": 2, "padrao": "^docs/testes/|^docs/[^/]+\\.mjs$|^docs/workflows/", "motivo": "testes e ferramentas de verificação" },
