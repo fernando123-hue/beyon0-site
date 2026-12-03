@@ -28,6 +28,8 @@ body { font-size: 1rem; line-height: 1.7; }
 .priv .priv__atalho a { display: block; padding: .3rem 0; text-wrap: balance; }
 /* sem barra fixa aqui: a âncora pousa dentro do vão que há acima do título, sem sobra cortada do trecho anterior */
 html { scroll-padding-top: 1.5rem; }
+/* sem a rolagem suave de tokens.css: com ela, a entrada direta numa âncora parava centenas de px abaixo do trecho */
+html { scroll-behavior: auto; }
 /* o vão entre itens de lista (.9rem) é menor que essa folga: a âncora num item recua para pousar dentro dele */
 .priv li[id] { scroll-margin-top: -.75rem; }
 .priv .priv__junto { white-space: nowrap; }

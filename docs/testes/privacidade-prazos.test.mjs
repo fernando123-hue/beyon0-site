@@ -90,6 +90,19 @@ test('âncora em item de /privacidade pousa dentro do vão da lista, sem sobra d
   assert.ok(pouso >= 0 && pouso <= vao, 'folga ' + folga + ' + recuo ' + recuo + ' = ' + pouso + 'rem; o vão é ' + vao + 'rem');
 });
 
+/* (2ª revisão 03/12, P1) com a rolagem suave herdada de tokens.css, quem entrava direto numa âncora parava até 800 px
+   abaixo do trecho pedido (a 320, o trecho nem aparecia). Medido: com a rolagem direta, as quatro âncoras pousam no lugar.
+   privacidade.css é "sem movimento" e carrega depois de tokens.css, em /privacidade, /condicoes e 404 */
+test('as páginas de texto rolam direto: a âncora pousa no trecho pedido', () => {
+  assert.match(ler('privacidade.css'), /^html \{[^}]*scroll-behavior: auto;[^}]*\}/m);
+  for (const pagina of ['privacidade.html', 'condicoes.html', '404.html']) {
+    const html = ler(pagina);
+    const tokens = html.indexOf('css/tokens.css');
+    const texto = html.indexOf('privacidade.css');
+    assert.ok(tokens >= 0 && texto > tokens, pagina + ': privacidade.css tem de vir depois de tokens.css');
+  }
+});
+
 /* (revisão 03/12, M2) abrir o e-mail pede uma imagem a este site: a página diz. O que sustenta o "não usa para saber se foi aberto":
    o endereço é fixo (captacao/mensagens/assinatura-email.mjs, sem parâmetro) e o pedido da imagem não passa por código nosso
    (run_worker_first só /api/*, docs/testes/worker.test.mjs) */
