@@ -47,8 +47,14 @@ function escolherUm(porLimiar) {
   return porLimiar.filter(x => x.custo === melhor).sort((a, b) => distancia(a) - distancia(b) || a.limiar - b.limiar)[0];
 }
 
+/* caso sem resposta some da conta: numa medição incompleta o limiar sairia de um pedaço do conjunto */
+function exigirInteira(medicao) {
+  if (medicao.ensaio) throw new ErroDeUso('ensaio tem respostas falsas: não serve para limiar');
+  if (medicao.completa !== true) throw new ErroDeUso('medição incompleta: não serve para escolher nem para conferir limiar');
+}
+
 export function escolherLimiares(medicao, gabaritos) {
-  if (medicao.ensaio) throw new ErroDeUso('ensaio tem respostas falsas: não se escolhe limiar nele');
+  exigirInteira(medicao);
   if (medicao.conjunto !== 'gabarito') throw new ErroDeUso('limiar só se escolhe no conjunto de ajuste (gabarito); este é ' + medicao.conjunto);
   const linhas = varrer({ gabaritos, sinais: medicao.sinais });
   const escolhas = linhas.map(l => ({ tarefa: l.tarefa, pergunta: l.pergunta, n: l.n, em_05: l.por_limiar.find(x => x.limiar === PADRAO), escolhido: escolherUm(l.por_limiar) }));
@@ -60,8 +66,9 @@ export function escolherLimiares(medicao, gabaritos) {
 }
 
 export function conferirLimiares(congelado, medicao, gabaritos) {
-  if (medicao.ensaio) throw new ErroDeUso('ensaio tem respostas falsas: não confere nada');
-  if (congelado.fio !== medicao.fio) throw new ErroDeUso(`limiar escolhido com ${congelado.fio} não vale para medição ${medicao.fio}`);
+  exigirInteira(medicao);
+  if (medicao.conjunto === 'gabarito') throw new ErroDeUso('conferir no próprio conjunto de ajuste não confere nada');
+  if (congelado.fio !== medicao.fio || congelado.modelo !== medicao.modelo) throw new ErroDeUso(`limiar escolhido com ${congelado.modelo} ${congelado.fio} não vale para medição ${medicao.modelo} ${medicao.fio}`);
   return pares(gabaritos, medicao.sinais).filter(x => Object.hasOwn(congelado.limiares, x.pergunta)).map(({ tarefa, pergunta, lista }) => ({
     tarefa, pergunta, n: lista.length, limiar: congelado.limiares[pergunta], em_05: contar(lista, PADRAO), no_limiar: contar(lista, congelado.limiares[pergunta])
   }));

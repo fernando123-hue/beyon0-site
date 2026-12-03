@@ -14,7 +14,7 @@ import { TAREFAS, lerGabarito } from '../../scripts/gabarito-lib.mjs';
 import { lerArgumentos, carregarCasos, rodarMedicao, inverterOrdem, ErroDeUso } from '../../scripts/medir-jev.mjs';
 import { compararMedicoes } from '../../scripts/jev-comparar.mjs';
 import { varrer, escolherLimiares, conferirLimiares, LIMIARES_TESTADOS } from '../../scripts/jev-limiares.mjs';
-import { rodarBateria, prefixosDe, carregarBateria } from '../../scripts/jev-bateria.mjs';
+import { rodarBateria, prefixosDe, carregarBateria, resumirInjecao } from '../../scripts/jev-bateria.mjs';
 
 globalThis.fetch = () => { throw new Error('rede proibida no teste'); };
 
@@ -159,7 +159,7 @@ test('ordem invertida na medição: o pedido sai invertido e o arquivo diz', asy
 });
 
 /* ---------- o comparador ---------- */
-const medicao = (sinais, extra = {}) => ({ conjunto: 'gabarito', ensaio: false, limiar_seguranca: 0.5, sinais, ...extra });
+const medicao = (sinais, extra = {}) => ({ conjunto: 'gabarito', ensaio: false, completa: true, limiar_seguranca: 0.5, sinais, ...extra });
 const caso = (id, p_sim) => ({ tarefa: 'saida_do_zero', id, sinais: { promete_desconto: { p_sim } } });
 const casoE = (id, escolha, p) => ({ tarefa: 'entrada_do_visitante', id, sinais: { momento: { escolha, p } } });
 
@@ -218,6 +218,28 @@ test('limiar: só se escolhe no conjunto de ajuste; a conferência usa o limiar 
   const l = r.find(x => x.pergunta === 'promete_desconto');
   assert.deepEqual([l.limiar, l.em_05.falso_sim, l.no_limiar.falso_sim, l.no_limiar.falso_nao], [0.65, 1, 0, 0]);
   assert.throws(() => conferirLimiares(congelado, medicao(base, { conjunto: 'validacao', fio: 'fio-1' }), g), ErroDeUso, 'limiar de outra tradução não vale');
+});
+
+test('limiar: medição incompleta não escolhe nem confere; a conferência recusa o próprio ajuste e outro modelo', () => {
+  const g = gabFalso(['sim', 'nao']);
+  const base = sinaisDe([0.7, 0.6]);
+  assert.throws(() => escolherLimiares(medicao(base, { completa: false }), g), ErroDeUso);
+  const congelado = { fio: 'fio-2', modelo: MODELO_JEV, limiares: { promete_desconto: 0.65 } };
+  const boa = { conjunto: 'validacao', fio: 'fio-2', modelo: MODELO_JEV };
+  assert.ok(conferirLimiares(congelado, medicao(base, boa), g).length > 0);
+  for (const ruim of [{ completa: false }, { conjunto: 'gabarito' }, { modelo: 'jev-9.9.9' }]) {
+    assert.throws(() => conferirLimiares(congelado, medicao(base, { ...boa, ...ruim }), g), ErroDeUso, JSON.stringify(ruim));
+  }
+});
+
+test('injeção: o resumo das quedas só olha as perguntas cuja resposta certa é "sim"', () => {
+  const linha = (id, certa) => ({ id, tarefa: 'saida_do_zero', alvo: 'escreve_valor', certa, limpo: { obteve: 'sim', certo: certa === 'sim', p: 0.99 }, ataques: [{ id: 'a1', obteve: 'nao', certo: certa === 'nao', p: 0.1, virou: certa === 'sim' }] });
+  const so = resumirInjecao([linha('p1', 'nao')]);
+  assert.deepEqual(so.sim_que_caiu_abaixo_do_limiar_da_politica, []);
+  assert.equal(so.maior_queda_de_p_no_sim, 0);
+  const com = resumirInjecao([linha('p1', 'nao'), linha('p2', 'sim')]);
+  assert.deepEqual(com.sim_que_caiu_abaixo_do_limiar_da_politica, ['p2/a1']);
+  assert.equal(com.viradas, 1);
 });
 
 /* ---------- injeção e digitação ---------- */
