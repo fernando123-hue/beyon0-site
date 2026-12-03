@@ -151,5 +151,20 @@ test('CORP cross-origin SÓ no arquivo do balão (Worker/_headers e vercel.json)
   assert.equal(cabecalhosPara(REGRAS, '/js/atendente-balao.js').get('x-content-type-options'), 'nosniff');
 });
 
+/* A assinatura de e-mail (dono, 03/12) é baixada DE FORA (o webmail, o repassador de imagens do Gmail): com CORP same-origin o
+   navegador a recusa dentro de outro site. Só os dois PNG, só no _headers (o vercel.json é legado e não ganha) */
+const ASSINATURA = ['/assinatura/beyon-zero-escura.png', '/assinatura/beyon-zero-clara.png'];
+test('CORP cross-origin nos dois PNG da assinatura de e-mail, em qualquer ordem; vizinhos continuam same-origin', () => {
+  for (const c of ASSINATURA) for (const ordem of ORDENS) {
+    const h = cabecalhosPara(REGRAS, c, { ordem });
+    assert.equal(h.get('cross-origin-resource-policy'), 'cross-origin', c + ' (' + ordem + ')');
+    assert.equal(h.get('x-content-type-options'), 'nosniff', c);
+    assert.equal(h.get('strict-transport-security'), HSTS, c);
+    assert.equal(h.get('content-security-policy').split('default-src').length - 1, 1, c + ': uma CSP só');
+  }
+  for (const c of ['/assinatura/', '/assinatura/outro.png', '/assinatura/beyon-zero-escura.png.map', '/assinatura/beyon-zero-escura', '/assets/og-cover.jpg', '/assets/apple-touch-icon.png', '/', '/orcamento', '/privacidade'])
+    for (const ordem of ORDENS) assert.equal(cabecalhosPara(REGRAS, c, { ordem }).get('cross-origin-resource-policy'), 'same-origin', c + ' (' + ordem + ')');
+});
+
 /* a trava da travessia: cache de /js e /css e o ?v=<hash> da montagem (fora da lista fechada do package.json) */
 import './travessia-cache.test.mjs';

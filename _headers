@@ -178,3 +178,13 @@
   Cross-Origin-Resource-Policy: cross-origin
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
+
+# As duas logos da assinatura de e-mail são pedidas de FORA (webmail, repassador de imagens do Gmail): só estes dois arquivos,
+# pelo nome (nunca /assinatura/*), saem com CORP cross-origin. O endereço é fixo dentro de e-mail já enviado: não renomear
+/assinatura/beyon-zero-escura.png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/assinatura/beyon-zero-clara.png
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin

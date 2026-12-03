@@ -22,7 +22,8 @@ export function compactar(arquivo, fonte) {
   return r.code;
 }
 
-const PERMITIDOS = [/^[a-z0-9-]+\.html$/, /^[a-z0-9-]+\.css$/, /^css\//, /^js\//, /^vendor\//, /^assets\//, /^(robots\.txt|sitemap\.xml|favicon\.ico|_headers)$/];
+/* assinatura/: só as duas logos do e-mail sobem, pelo nome */
+const PERMITIDOS = [/^[a-z0-9-]+\.html$/, /^[a-z0-9-]+\.css$/, /^css\//, /^js\//, /^vendor\//, /^assets\//, /^assinatura\/beyon-zero-(escura|clara)\.png$/, /^(robots\.txt|sitemap\.xml|favicon\.ico|_headers)$/];
 const NEGADOS = [/^js\/nucleo\/lab\.js$/, /^vendor\/three\/(entrada\.js|README\.md)$/, /^assets\/README\.txt$/, /(^|\/)\.env/, /\.(sql|dump|7z|log)$/];
 export const ehPublico = arq => PERMITIDOS.some(r => r.test(arq)) && !NEGADOS.some(r => r.test(arq));
 
