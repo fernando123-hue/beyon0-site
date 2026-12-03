@@ -11,6 +11,7 @@ import { TAREFAS, lerGabarito, placar, percentil, errosPerigosos } from '../../s
 import { lerArgumentos, carregarCasos, carregarHaiku, reservaUsd, rodarMedicao, ErroDeUso, TETO_PADRAO_USD, TETO_MAXIMO_USD } from '../../scripts/medir-jev.mjs';
 import { corpoDoPedidoJev, MODELO_JEV } from '../../api/_classificador/jev.mjs';
 import { montarPedido } from '../../api/_classificador/perguntas.mjs';
+import './jev-bateria.test.mjs';
 
 globalThis.fetch = () => { throw new Error('rede proibida no teste'); };
 

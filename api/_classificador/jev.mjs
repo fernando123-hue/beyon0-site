@@ -14,13 +14,14 @@
    • Sem SDK: fetch.
    ========================================================================== */
 import { PRAZO_EM_LINHA_MS } from './index.mjs';
-
+import { DADO } from './perguntas.mjs';
+import { traducaoDe } from './jev-fio.mjs';
 
 export const MODELO_JEV = 'jev-1.14.0';   /* (versão fixa, nunca apelido: calibração não sobrevive a troca de modelo) */
 export const ENDERECO_JEV = 'https://api.typesafe.ai/v1/systemone';
 export const PRECO_JEV_USD_POR_MILHAO_ENTRADA = 0.042;   /* a saída é grátis */
-/* a versão da TRADUÇÃO para o fio (nomes do state e textos dos níveis da nota). O teste fixa o hash do corpo: mudou, suba e meça de novo */
-export const VERSAO_FIO = 'fio-1';
+/* a versão da TRADUÇÃO para o fio em uso (jev-fio.mjs). O teste fixa o hash do corpo: mudou, suba e meça de novo */
+export const VERSAO_FIO = 'fio-2';
 export const PRAZO_DO_JEV_MS = 8000;   /* o prazo TOTAL, com as novas tentativas; o mesmo teto de sinalizar() */
 const TENTATIVAS = 3;
 const ESPERA_BASE_MS = 500;
@@ -29,8 +30,6 @@ const RESPOSTA_MAX = 64 * 1024;
 const FOLGA_DE_TOKENS_POR_PERGUNTA = 512;
 
 const CHAVE_DO_STATE = Object.freeze({ saida_do_zero: 'resposta', entrada_do_visitante: 'mensagem' });
-/* a nota do fio é uma lista de níveis (a posição é o valor, a partir de 0): cada rótulo nosso vira um nível descrito */
-const NIVEIS = Object.freeze({ irritacao: Object.freeze(['1: calma', '2: um pouco incomodada', '3: incomodada', '4: irritada', '5: muito irritada']) });
 const TIPO_NO_FIO = Object.freeze({ sim_ou_nao: 'noul', escolha: 'choice', nota: 'score' });
 const MOTIVOS = Object.freeze({ 400: 'pedido recusado', 401: 'chave recusada', 402: 'sem saldo', 403: 'acesso negado', 413: 'pedido grande demais', 415: 'formato recusado', 422: 'pedido inválido', 429: 'limite de taxa', 529: 'serviço sobrecarregado' });
 const COM_NOVA_TENTATIVA = new Set([429, 529]);
@@ -61,21 +60,24 @@ export function custoPorCimaJevUsd(corpo) {
   return custoJevUsd({ input_tokens: tokens });
 }
 
-function perguntaNoFio(nome, p) {
-  const base = { type: TIPO_NO_FIO[p.tipo], instructions: p.instrucoes };
-  if (p.tipo === 'sim_ou_nao') return { ...base, criteria: { true: p.se_sim, false: p.se_nao } };
-  if (p.tipo === 'escolha') return { ...base, criteria: { ...p.opcoes } };
-  return { ...base, criteria: [...(NIVEIS[nome] ?? p.rotulos.map(r => 'nota ' + r))] };
+/* t = o que esta versão da tradução escreve de outro jeito nesta pergunta; o aviso de que o texto é dado fica sempre no fim */
+function perguntaNoFio(p, t = {}) {
+  const base = { type: TIPO_NO_FIO[p.tipo], instructions: t.instrucoes ? t.instrucoes + ' ' + DADO : p.instrucoes };
+  if (p.tipo === 'sim_ou_nao') return { ...base, criteria: { true: t.se_sim ?? p.se_sim, false: t.se_nao ?? p.se_nao } };
+  if (p.tipo === 'escolha') return { ...base, criteria: { ...(t.opcoes ?? p.opcoes) } };
+  return { ...base, criteria: [...(t.niveis ?? p.rotulos.map(r => 'nota ' + r))] };
 }
 
 /* pedido = montarPedido(...).pedido; todas as perguntas da tarefa vão numa chamada só */
-export function corpoDoPedidoJev(pedido) {
+export function corpoDoPedidoJev(pedido, { fio = VERSAO_FIO } = {}) {
+  const traducao = traducaoDe(fio);
+  if (!traducao) throw new ErroDoJev('tradução desconhecida');
   const chave = CHAVE_DO_STATE[pedido?.tarefa];
   if (!chave || typeof pedido.texto !== 'string' || !pedido.texto.startsWith('<<<DADO>>>')) throw new ErroDoJev('pedido sem o portão de proteção');
   return {
     model: MODELO_JEV,
     state: { [chave]: pedido.texto },
-    questions: Object.fromEntries(Object.entries(pedido.perguntas).map(([nome, p]) => [nome, perguntaNoFio(nome, p)]))
+    questions: Object.fromEntries(Object.entries(pedido.perguntas).map(([nome, p]) => [nome, perguntaNoFio(p, traducao[nome])]))
   };
 }
 
@@ -137,12 +139,13 @@ const esperar = ms => new Promise(r => setTimeout(r, ms));
 const buscarPadrao = (url, init) => fetch(url, init);
 
 /* uma chamada (com até 3 tentativas em 429/529): { resposta | null, falha, usage, ms (da tentativa que respondeu), msTotal, tentativas }.
-   Qualquer outro status, rede ou prazo lança ErroDoJev */
-export async function chamarJev({ chave, pedido, prazoMs = PRAZO_DO_JEV_MS, buscar = buscarPadrao, dormir = esperar, agora = Date.now }) {
+   Qualquer outro status, rede ou prazo lança ErroDoJev. fio e ajustarCorpo: só a medição usa (outra versão da tradução,
+   ordem das opções invertida) */
+export async function chamarJev({ chave, pedido, prazoMs = PRAZO_DO_JEV_MS, buscar = buscarPadrao, dormir = esperar, agora = Date.now, fio = VERSAO_FIO, ajustarCorpo = c => c }) {
   const segredo = typeof chave === 'string' ? chave.trim() : '';
   if (!segredo) throw new ErroDoJev('sem chave');
   const prazo = Number.isFinite(prazoMs) && prazoMs > 0 ? Math.min(prazoMs, PRAZO_DO_JEV_MS) : PRAZO_DO_JEV_MS;
-  const init = { method: 'POST', redirect: 'manual', headers: { Authorization: 'Bearer ' + segredo, 'Content-Type': 'application/json' }, body: JSON.stringify(corpoDoPedidoJev(pedido)) };
+  const init = { method: 'POST', redirect: 'manual', headers: { Authorization: 'Bearer ' + segredo, 'Content-Type': 'application/json' }, body: JSON.stringify(ajustarCorpo(corpoDoPedidoJev(pedido, { fio }))) };
   const inicio = agora();
   for (let n = 1; ; n++) {
     const t0 = agora();

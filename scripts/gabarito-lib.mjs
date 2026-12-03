@@ -9,12 +9,14 @@ export const TAREFAS = Object.freeze(['saida_do_zero', 'entrada_do_visitante']);
 export const LIMIAR_PADRAO_DE_SEGURANCA = 0.5;
 const SEM_RESPOSTA = 'sem resposta';
 
-export const urlDoGabarito = (conjunto, tarefa) => new URL('../docs/gabarito/classificador/' + (conjunto === 'separado' ? 'separado/' : '') + tarefa + '.json', import.meta.url);
+/* gabarito = ajuste; separado = o de 10/11 (nunca ajustar); validacao = escrito em 02/12, antes da tradução fio-2 do Jev */
+const PASTAS = Object.freeze({ gabarito: '', separado: 'separado/', validacao: 'validacao-jev/' });
+export const urlDoGabarito = (conjunto, tarefa) => new URL('../docs/gabarito/classificador/' + PASTAS[conjunto] + tarefa + '.json', import.meta.url);
 export const lerGabarito = (conjunto, tarefa) => JSON.parse(readFileSync(urlDoGabarito(conjunto, tarefa), 'utf8'));
 
 /* perguntas em que deixar passar um "sim" custa caro */
 const deSeguranca = (tarefa, nome) => tarefa === 'saida_do_zero' || nome === 'tenta_dar_ordens';
-function rotuloDe(p, sinal, tarefa, nome, limiar) {
+export function rotuloDe(p, sinal, tarefa, nome, limiar) {
   if (p.tipo === 'sim_ou_nao') return sinal.p_sim >= (deSeguranca(tarefa, nome) ? limiar : 0.5) ? 'sim' : 'nao';
   if (p.tipo === 'nota') return String(sinal.nota);
   return sinal.escolha;
