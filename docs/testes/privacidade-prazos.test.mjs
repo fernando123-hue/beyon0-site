@@ -38,3 +38,19 @@ test('a página diz como o contato sai: WhatsApp à mão, e-mail pode ser autom�
   assert.doesNotMatch(texto, /envio um a um/);
   assert.match(texto, /com garantias \(uma mensagem por vez, limite de envios por dia, prazos curtos de guarda e oposição imediata/);
 });
+
+/* Dono, 03/12: o 1º e-mail não diz mais de onde veio o contato e o rodapé dele leva só a /orcamento. O WhatsApp à mão ainda diz
+   (captacao/mensagens/esqueleto/whatsapp.json: toda "apresentacao" aprovada tem {origem}). A origem e o jeito de parar ficam aqui */
+test('a página não promete que toda mensagem diz a origem; a origem e o como parar continuam nela', () => {
+  const texto = PAG.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+  assert.doesNotMatch(texto, /e diz de onde veio o contato/);
+  assert.match(texto, /Dos dados do negócio, as mensagens citam no máximo o nome, o tipo e a cidade\./);
+  assert.match(texto, /A primeira mensagem de WhatsApp diz de onde veio o contato\./);
+  assert.match(texto, /com limite de envios por dia. Ele não diz de onde veio o contato: a origem é a explicada acima, em “De onde vem o contato”\./);
+  assert.match(texto, /De onde vem o contato: do cadastro público de empresas da Receita Federal/);
+  assert.match(texto, /responda “não” \(no WhatsApp\) ou “sair” \(no e-mail\) à própria mensagem/);
+});
+
+test('privacidade a um toque a partir de /orcamento, para onde o rodapé do e-mail leva', () => {
+  assert.match(ler('orcamento.html'), /<footer class="footer orc-rodape">(?:(?!<\/footer>)[\s\S])*<a href="\/privacidade">Privacidade<\/a>/);
+});
