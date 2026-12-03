@@ -55,10 +55,10 @@ test('o menu e o rodapé dizem "Atendente de IA" onde antes diziam "Automação 
   assert.match(semComentarios(ler('index.html')), /<a href="\/automacao">Atendente de IA<\/a>[\s\S]*<\/footer>/, 'rodapé do Início');
 });
 
-test('/automacao segue sendo o endereço do atendente, sem dados estruturados de serviço e fora da busca (fora da oferta: dono, 03/12)', () => {
+test('/automacao é o endereço do atendente, em teste e fora da venda: sem dados estruturados de serviço e fora da busca (dono, 03/12)', () => {
   const h = ler('automacao.html');
   assert.match(h, /<title>[^<]*Atendente de IA[^<]*<\/title>/);
-  assert.match(h, /<meta name="description" content="[^"]*ainda não oferece o atendente[^"]*"/i);
+  assert.match(h, /<meta name="description" content="Estamos preparando o teste de um atendente de IA[^"]*ainda não está à venda[^"]*"/);
   assert.match(h, /<meta property="og:title" content="[^"]*Atendente de IA/);
   assert.match(h, /<meta name="robots" content="noindex/);
   assert.doesNotMatch(h, /application\/ld\+json/);
@@ -79,7 +79,7 @@ test('/automacao não vende o que saiu: diagnóstico, capacidades, o fluxo "toqu
 
 test('/automacao diz a verdade em uma tela e leva ao que se vende, sem peça, FAQ nem botão de contratar o atendente', () => {
   const h = semComentarios(ler('automacao.html'));
-  assert.match(h, /<h1[^>]*>O atendente de IA <em>ainda não<\/em> está à venda\.<\/h1>/);
+  assert.match(h, /<h1[^>]*>O atendente de IA vai ser testado <em>primeiro&nbsp;aqui<\/em>\.<\/h1>/);
   assert.match(h, /<a[^>]*href="\/orcamento"[^>]*>[^<]*Monte seu orçamento/, 'CTA "Monte seu orçamento"');
   assert.match(h, /<a[^>]*href="\/sites"[^>]*>Ver sites/);
   assert.doesNotMatch(h, /data-plantao|class="qa"|Quero o atendente|data-recado-origem="automacao"[^>]*class="btn|peca-atendente/);

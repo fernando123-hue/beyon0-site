@@ -58,7 +58,7 @@
   function pagina(b, m) {
     var n = b.negocio || {};
     if (!texto(n.descricao)) return null;
-    if (m === 'loja' || PRODUTO.test(texto(n.segmento))) return { tipo: 'vitrine', verbo: 'Mostra', titulo: 'Vitrine com os seus produtos', frase: 'Quem chega vê tudo organizado e acha logo o que procura.' };
+    if (m === 'loja' || PRODUTO.test(texto(n.segmento))) return { tipo: 'vitrine', verbo: 'Mostra', titulo: 'O que você vende, explicado', frase: 'Quem chega entende o que você vende e como pedir.' };
     var coisa = SAUDE.test(texto(n.segmento)) ? 'tratamento' : 'serviço';
     return { tipo: 'pagina', verbo: 'Mostra', titulo: 'Uma página para cada ' + coisa, frase: 'Quem chega acha logo o ' + coisa + ' que procura, explicado em palavras simples.' };
   }

@@ -15,6 +15,7 @@ import { ipDe } from '../_freio.mjs';
 import { ehUuid } from '../_valida-app.mjs';
 import { avisarDono } from '../_aviso.mjs';
 import { aceiteVigente, ACEITE_MUDOU, VERSAO_ACEITE_ZAP, hashDoAceite, versaoVigente } from './aceite.mjs';
+import { conferirOfertaDoPedido } from './pedido-oferta.mjs';
 import { marcaDoPedidoZap, telefoneDoZap, SEM_PEDIDO_ZAP, REENVIAR_ACEITE, MOTIVOS_ZAP, IDADE_ACEITE_S } from './pedido-zap.mjs';
 
 const FORA_DA_ETAPA = 'Os detalhes vêm depois do preço e só uma vez. Se precisar mudar algo, deixe um recado.';
@@ -72,6 +73,8 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
     /* (revisão final, M3a) na Vercel, sem a chave do IP (cabeçalho ausente ou que não é IP) o freio do IP sumiria em
        silêncio: fecha como sem o segredo. No servidor local (BZ_LOCAL, fora da Vercel) segue sem esse freio */
     if (!chaveIp && !local) indisponivel('detalhes sem a chave do IP');
+    /* (03/12) um preço gravado antes de a oferta mudar não vira pedido sem a pessoa ver o valor refeito (pedido-oferta.mjs) */
+    await conferirOfertaDoPedido(banco, { vid, conversaId: corpo.conversa_id, canal: canalDoAceite });
     let r;
     try {
       r = await banco('vendas_registrar_detalhes_com_aceite', {

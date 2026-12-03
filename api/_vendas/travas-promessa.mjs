@@ -137,7 +137,7 @@ const ASSERTA = /\b(?:tem|tera|teria|vai ter|ja tem|cobra\w*|custa|custara|exige
 /* o negócio do cliente ("sua academia tem mensalidade"): a mensalidade não é do nosso atendente */
 const DO_NEGOCIO = /\b(?:sua|seu|suas|seus) (?!atendente\b|site\b|chat\b|bot\b|robo\b|assistente\b)\w+ (?:tem|cobra\w*)\b/;
 const atendenteNosso = t => ATENDENTE.test(t) && !DO_NEGOCIO.test(t);
-export const ATENDENTE_FIXO = 'A gente ainda não oferece o atendente de IA, então não tenho preço, mensalidade nem prazo dele.';
+export const ATENDENTE_FIXO = 'A gente ainda não oferece o atendente de IA: estamos preparando o teste no nosso próprio site. Não tenho preço, mensalidade nem prazo dele.';
 
 function menorAfirma(m) {
   const l = limpa(m);

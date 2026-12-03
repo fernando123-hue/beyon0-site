@@ -24,7 +24,7 @@ const BASES = congelar({
     estrutura: 'ciclo',
     site: no('pagina', 'site', 'pagina', 'Página do tratamento', 'Explica como é a avaliação e quem atende'),
     acao: no('horario', 'acao', 'agenda', 'Pede um horário', 'Manda o dia que prefere e espera a confirmação'),
-    volta: no('revisao', 'volta', 'lembrete', 'Lembrete da revisão', 'Na época da revisão, o site avisa e oferece horário'),
+    volta: no('revisao', 'volta', 'retoma', 'Retorno da revisão', 'Na época da revisão, você chama a pessoa de volta'),
     rotulos: { siteAcao: 'tira a dúvida', fim: 'confirma', sai: 'depois do tratamento', volta: 'volta para' },
     objetivo: { titulo: 'Avaliação marcada', frase: 'A pessoa pede o horário e chega sabendo o que esperar' },
     fecho: 'O site tira a dúvida e leva até você o pedido de horário.'
@@ -33,10 +33,10 @@ const BASES = congelar({
     estrutura: 'ciclo',
     site: no('servicos', 'site', 'vitrine', 'Serviços à vista', 'Mostra cada serviço e o trabalho já feito'),
     acao: no('horario', 'acao', 'agenda', 'Pede dia e horário', 'Diz o dia que prefere e espera a resposta'),
-    volta: no('volta', 'volta', 'retoma', 'Chama de volta na época', 'Quando chega a hora de repetir, o site avisa'),
+    volta: no('volta', 'volta', 'retoma', 'Chama de volta na época', 'Quando chega a hora de repetir, você chama a pessoa'),
     rotulos: { siteAcao: 'escolhe o serviço', fim: 'confirma', sai: 'depois do atendimento', volta: 'volta para' },
-    objetivo: { titulo: 'Horário reservado', frase: 'O horário entra na agenda com o serviço combinado' },
-    fecho: 'A pessoa escolhe o serviço, pede o horário e é lembrada de voltar.'
+    objetivo: { titulo: 'Horário pedido', frase: 'O pedido chega com o serviço e o dia que a pessoa prefere' },
+    fecho: 'A pessoa escolhe o serviço, pede o horário e você confirma.'
   },
   servico_orcamento: {
     estrutura: 'ramos',
@@ -58,12 +58,12 @@ const BASES = congelar({
   },
   loja_online: {
     estrutura: 'ramos',
-    site: no('catalogo', 'site', 'catalogo', 'Vitrine das peças', 'Mostra cada peça com fotos e tamanhos'),
-    acao: no('compra', 'acao', 'carrinho', 'Escolhe e compra', 'Quem já sabe o que quer finaliza o pedido'),
+    site: no('loja', 'site', 'pagina', 'Página da loja', 'Conta o que a loja vende e como fazer o pedido'),
+    acao: no('compra', 'acao', 'formulario', 'Faz o pedido', 'Quem já sabe o que quer manda o pedido'),
     ramo: no('duvida', 'conversa', 'conversa', 'Pergunta antes de comprar', 'Quem tem dúvida de tamanho conversa e decide'),
     rotulos: { siteAcao: 'já sabe o que quer', siteRamo: 'tem dúvida', fim: 'fecha o pedido', fimRamo: 'decide e compra' },
     objetivo: { titulo: 'Pedido feito', frase: 'O pedido chega com a peça, o tamanho e a entrega' },
-    fecho: 'A cliente vê a peça, tira a dúvida e faz o pedido pelo site.'
+    fecho: 'A cliente tira a dúvida e manda o pedido pelo site.'
   },
   industria_b2b: {
     estrutura: 'caminho',
@@ -75,11 +75,11 @@ const BASES = congelar({
   },
   alimentacao: {
     estrutura: 'caminho',
-    site: no('cardapio', 'site', 'cardapio', 'Cardápio à vista', 'Mostra os pratos, as opções e como pedir'),
-    acao: no('pedido', 'acao', 'carrinho', 'Monta o pedido', 'Escolhe os itens e manda o pedido completo'),
-    rotulos: { siteAcao: 'escolhe', fim: 'manda o pedido' },
+    site: no('casa', 'site', 'pagina', 'Página da casa', 'Conta o que a casa serve e como pedir'),
+    acao: no('pedido', 'acao', 'formulario', 'Manda o pedido', 'Diz o que quer e manda tudo numa mensagem'),
+    rotulos: { siteAcao: 'decide', fim: 'manda o pedido' },
     objetivo: { titulo: 'Pedido recebido', frase: 'O pedido chega certo, sem precisar repetir nada' },
-    fecho: 'O cliente vê o cardápio, monta o pedido e ele chega certo para a cozinha.'
+    fecho: 'O cliente conhece a casa e o pedido chega certo para a cozinha.'
   },
   generico: {
     estrutura: 'caminho',

@@ -14,6 +14,7 @@
    ========================================================================== */
 import { limparTexto } from './briefing.mjs';
 import { textoProibido } from './zero.mjs';
+import { foraDaOferta } from './oferta.mjs';
 
 export const LIMITES_PAINEL = Object.freeze({ itens: 5, ficha: 6, texto: 110 });
 
@@ -22,10 +23,6 @@ const FORMATO = Object.freeze({ landing_page: 'Site de uma página', institucion
 const OBJETIVO = Object.freeze({ gerar_leads: 'Receber pedidos de orçamento', apresentar_empresa: 'Apresentar a empresa', vender: 'Vender pela internet', agendamentos: 'Receber agendamentos', autoridade: 'Ser visto como referência', captar_contatos: 'Juntar contatos', lancar_produto: 'Lançar um produto' });
 const FUNCIONALIDADE = Object.freeze({ whatsapp: 'botão de WhatsApp', formulario: 'formulário de contato', agendamento: 'agendamento', mapa: 'mapa', blog: 'blog', integracao: 'integração com outro sistema', ia: 'atendente de IA', area_restrita: 'área restrita', automacao: 'automação', catalogo: 'catálogo', loja: 'loja virtual', idioma: 'mais de um idioma', galeria: 'galeria de fotos', depoimentos: 'depoimentos' });
 
-/* fora da oferta até passar no teste na própria Beyon (dono, 2026-12-03): o que ela pediu fica no briefing, mas o painel não o
-   lista como parte do site. Item que volta à venda sai daqui */
-const FORA_DA_OFERTA = Object.freeze(['agendamento', 'mapa', 'blog', 'ia', 'catalogo', 'idioma']);
-
 const propria = (mapa, chave) => typeof chave === 'string' && Object.prototype.hasOwnProperty.call(mapa, chave);
 const rotuloDe = (mapa, chave) => (propria(mapa, chave) ? mapa[chave] : '');
 const rotulos = (ids, mapa, max) => (Array.isArray(ids) ? ids.map(i => rotuloDe(mapa, i)).filter(Boolean).slice(0, max) : []);
@@ -33,7 +30,9 @@ const juntar = lista => lista.filter(Boolean).join(', ');
 /* o prefixo não come o valor: o valor é cortado ANTES de somar o prefixo, para o item caber no limite */
 const comPrefixo = (prefixo, valor) => (valor ? prefixo + valor.slice(0, Math.max(0, LIMITES_PAINEL.texto - prefixo.length)) : '');
 
-export function montarPainel(briefing, { regulado = false } = {}) {
+/* fora: o que a tabela ativa não vende (api/_vendas/oferta.mjs, dono 2026-12-03): o que ela pediu fica no briefing, mas o painel não o
+   lista como parte do site. Sem a lista, tudo o que depende da tabela fica de fora */
+export function montarPainel(briefing, { regulado = false, fora = foraDaOferta(null) } = {}) {
   const b = briefing && typeof briefing === 'object' && !Array.isArray(briefing) ? briefing : {};
   const negocio = b.negocio || {}, situacao = b.situacao_atual || {}, projeto = b.projeto || {};
   /* o texto da pessoa, curto e limpo; em nicho regulado, o que cita o proibido some */
@@ -42,7 +41,7 @@ export function montarPainel(briefing, { regulado = false } = {}) {
     return regulado && textoProibido(s) ? '' : s;
   };
   const funcionalidades = regulado && Array.isArray(b.funcionalidades) ? b.funcionalidades.filter(f => f !== 'depoimentos') : b.funcionalidades;
-  const quer = rotulos(Array.isArray(funcionalidades) ? funcionalidades.filter(f => !FORA_DA_OFERTA.includes(f)) : funcionalidades, FUNCIONALIDADE, 3);
+  const quer = rotulos(Array.isArray(funcionalidades) ? funcionalidades.filter(f => !fora.includes(f)) : funcionalidades, FUNCIONALIDADE, 3);
   const querResolver = texto(b.objetivo_detalhe) || juntar(rotulos(b.objetivos, OBJETIVO, 2));
 
   const anotamos = [

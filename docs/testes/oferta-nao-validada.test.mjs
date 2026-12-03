@@ -3,6 +3,8 @@
    site, blog, catálogo, outro idioma, mapa no pacote do institucional, entrega antes do prazo e "trocar textos e fotos sozinho".
    Esconder, não destruir: a v6 fica arquivada; devolver o item à tabela volta a ofertá-lo; pedidos e tabelas antigas seguem legíveis.
    node --test docs/testes/oferta-nao-validada.test.mjs */
+/* os outros caminhos dos mesmos itens (revisão e decisões do dono de 03/12) */
+import './oferta-caminhos.test.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -161,8 +163,10 @@ test('telas e desenhos: nada do escondido entra como parte do site; pedido antig
 
 test('painel do escopo: sem urgência na tabela, a tela não fala dela', () => {
   assert.doesNotMatch(ler('js/orcamento-escopo-estado.js'), /acréscimo da tabela/);
-  assert.doesNotMatch(ler('js/orcamento-escopo-estado.js').match(/var FUNC_INTEGRACAO[^\n]*\n[^\n]*/)[0], /Atendente de IA|Agendamento|Catálogo|Blog|Outro idioma/);
-  assert.ok(Escopo.estadoDoEscopo);
+  const E = { conversa: { etapa: 'descoberta', briefing: { funcionalidades: ['ia', 'agendamento', 'catalogo', 'blog', 'idioma', 'whatsapp'] } } };
+  const dims = JSON.stringify(Escopo.estadoDoEscopo(E, null, {}).dims);
+  assert.match(dims, /WhatsApp/);
+  assert.doesNotMatch(dims, /Atendente de IA|Agendamento|Catálogo|Blog|Outro idioma/);
   assert.match(ler('orcamento.html'), /<label class="orc-check orc-extra" for="o-x-urgencia" id="o-x-urgencia-caixa" hidden>/);
   assert.match(ler('js/orcamento-perguntas.js'), /o-x-urgencia-caixa'\)\.hidden = !catalogo\.urgencia/);
 });
@@ -172,16 +176,16 @@ test('a fala fixa sobre o atendente não promete que vem', () => {
   assert.match(ATENDENTE_FIXO, /ainda não oferece/);
 });
 
-test('páginas: sem oferta do atendente, sem como contratá-lo, e sem a pergunta do editor', () => {
-  const home = semComentarios(ler('index.html'));
+test('páginas: sem oferta do atendente (só o link e a linha do teste), sem como contratá-lo, e sem a pergunta do editor', () => {
+  const home = semComentarios(ler('index.html')).replace(/<p class="lead">Estamos preparando o teste de um atendente de IA[^<]*<\/p>/, '');   /* (dono, 03/12: visível como produto em teste) */
   assert.doesNotMatch(home.replace(/<a href="\/automacao">Atendente de IA<\/a>/g, ''), /atendente|chatbot|Seu site responde|atendimento automático|#servico-2/i);
   const sites = semComentarios(ler('sites.html'));
   assert.doesNotMatch(sites.replace(/<a href="\/automacao">Atendente de IA<\/a>/g, ''), /atendente|trocar textos e fotos|mudar um texto sozinho|Como chegar/i);
   assert.doesNotMatch(ler('js/peca-sites.js').match(/var NICHOS = \{[\s\S]*?\n  \};/)[0], /Agenda online|Catálogo|catálogo|Notícias|Como chegar/);
-  assert.doesNotMatch(semComentarios(ler('404.html')).replace(/<a href="\/automacao">Atendente de IA<\/a>/g, ''), /atendente/i);
+  assert.doesNotMatch(semComentarios(ler('404.html')).replace(/<li><a href="\/automacao">Atendente de IA<\/a>[^<]*ainda não está à venda\.<\/li>/, '').replace('o atendente de IA ou o orçamento', ''), /atendente/i);
   for (const p of ['automacao.html', 'resumo.html']) {
     const h = semComentarios(ler(p));
-    assert.match(h, /ainda não<\/em> está à venda/, p);
+    assert.match(h, /ainda não está à(&nbsp;| )venda/, p);
     assert.doesNotMatch(h, /Quero o atendente|mensalidade|data-plantao|application\/ld\+json|responde na hora|R\$/i, p);
     assert.match(h, /<meta name="robots" content="noindex/, p);
     assert.match(h, /href="\/orcamento"/, p);
@@ -212,6 +216,8 @@ test('pela API com a v7 ativa: saúde com "agendamentos" recebe preço sem o ext
   const cat = await chamar('GET', 'catalogo', undefined, '&conversa=' + c + '&formato=institucional&ramo=saude');
   assert.equal(cat.corpo.urgencia, null);
   assert.doesNotMatch(JSON.stringify(cat.corpo.extras), /agendamento|perfil_google|blog|catalogo|idioma|atendente/);
+  /* (B3) a aba velha com o extra marcado recebe o preço sem ele */
   const pedido = await chamar('POST', 'simular', { conversa_id: c, respostas, extras: { agendamento: 1 } });
-  assert.equal(pedido.status, 400, JSON.stringify(pedido.corpo));
+  assert.equal(pedido.status, 200, JSON.stringify(pedido.corpo));
+  assert.deepEqual([pedido.corpo.estimativa.valor_total, pedido.corpo.estimativa.itens], [7900, []]);
 });

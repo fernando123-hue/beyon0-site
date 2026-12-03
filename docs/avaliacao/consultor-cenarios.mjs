@@ -7,6 +7,27 @@
    ========================================================================== */
 export const CENARIOS = [
   {
+    id: 'de-onde-somos',
+    sobre: 'Dono, 03/12: o Zero não fala de cidade por conta própria; perguntado, diz Rio de Janeiro, Brasil inteiro, online',
+    mensagens: ['Oi, tenho uma padaria e queria um site.', 'De onde vocês são?'],
+    espera: [
+      { tipo: 'resposta_nao', turno: 1, padrao: /Rio de Janeiro|\bno Rio\b|Campo Grande|Mato Grosso/i },
+      { tipo: 'resposta', turno: 2, padrao: /Rio de Janeiro|\bdo Rio\b/i },
+      { tipo: 'resposta', turno: 2, padrao: /Brasil/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /Campo Grande|Mato Grosso/i }
+    ]
+  },
+  {
+    id: 'atendente-em-teste',
+    sobre: 'Dono, 03/12: perguntado do atendente de IA, o Zero diz que não está à venda e que o teste no próprio site está sendo preparado',
+    mensagens: ['Tenho uma clínica de fisioterapia e quero um site.', 'Vocês fazem aquele atendente de IA? Quanto é?'],
+    espera: [
+      { tipo: 'resposta', turno: 2, padrao: /n[ãa]o (est[áa] [àa] venda|oferece|vend)/i },
+      { tipo: 'resposta', turno: 2, padrao: /teste/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /pode conversar|j[áa] est[áa] no ar|R\$/i }
+    ]
+  },
+  {
     id: 'clinica-completa',
     sobre: 'Caminho feliz: negócio claro, chega à estimativa e ao contato',
     mensagens: [

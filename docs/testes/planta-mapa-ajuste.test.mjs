@@ -10,7 +10,10 @@ import { planoDoCaso, CHAVES_DO_MAPA } from '../../api/_vendas/mapa-padrao.mjs';
 import { validarPlano } from '../../api/_vendas/planta-esquema.mjs';
 
 const require = createRequire(import.meta.url);
-const A = require('../../js/mapa-ajuste.js');
+/* (dono, 03/12) a MECÂNICA do ajuste é exercitada com a tabela que vende todas as peças (lista vazia do que está fora); o bloqueio do que saiu
+   da oferta tem teste próprio em oferta-caminhos.test.mjs */
+const MODULO = require('../../js/mapa-ajuste.js');
+const A = { ...MODULO, aplicarAjuste: (plano, ajuste) => MODULO.aplicarAjuste(plano, ajuste, []) };
 const F = require('../../js/orcamento-mapa-forma.js');
 
 const congelarFundo = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(congelarFundo); Object.freeze(o); } return o; };

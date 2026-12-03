@@ -717,7 +717,7 @@ export const SABOTAGENS = [
   { nome: "mapa vivo, fase 3 (PR 3a): o servidor aceita peça fora da tabela no ajuste da reação", fonte: "api/_vendas/reacao.mjs", testes: ['docs/testes/planta-mapa-ajuste-servidor.test.mjs'],
     de: "if (!ACOES_DO_AJUSTE.includes(a.acao) || !PECAS_DO_AJUSTE.includes(a.peca)) return null;", para: "if (!ACOES_DO_AJUSTE.includes(a.acao)) return null;" },
   { nome: "mapa vivo, fase 3 (PR 3a): o ajuste do servidor vale para a frase que ela já trocou", fonte: "js/orcamento-reacao.js", testes: ['docs/testes/mapa-vivo-reacao.test.mjs'],
-    de: "if (!agora || agora !== texto.trim() || win.BZMapaAjuste.rotear(agora) !== null) return false;", para: "if (!agora || win.BZMapaAjuste.rotear(agora) !== null) return false;" },
+    de: "if (!agora || agora !== texto.trim() || win.BZMapaAjuste.rotear(agora, foraDe(st.E)) !== null) return false;", para: "if (!agora || win.BZMapaAjuste.rotear(agora, foraDe(st.E)) !== null) return false;" },
   { nome: "mapa vivo, fase 3 (PR 3a): pergunta no texto vira ajuste no servidor", fonte: "api/_vendas/reacao.mjs", testes: ['docs/testes/planta-mapa-ajuste-servidor.test.mjs'],
     de: "if (String(texto).includes('?')) return null;", para: "if (false) return null;" },
   { nome: "mapa vivo, fase 3 (PR 3a): a continuação que desdiz mantém o esboço do servidor", fonte: "js/orcamento-reacao.js", testes: ['docs/testes/mapa-vivo-reacao.test.mjs'],

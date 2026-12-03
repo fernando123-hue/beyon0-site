@@ -13,9 +13,10 @@ const PODEM_SAIR = Object.freeze(['acao', 'conversa', 'volta', 'ajustado']);
 const ehObjeto = o => !!o && typeof o === 'object' && !Array.isArray(o);
 
 /* o corpo -> { acao, peca } do conjunto fechado, ou null (só as duas chaves; o resto do objeto é ignorado) */
-export function rascunhoDoCorpo(x) {
+export function rascunhoDoCorpo(x, fora = AJUSTE.FORA_DA_OFERTA) {
   if (!ehObjeto(x) || typeof x.acao !== 'string' || typeof x.peca !== 'string') return null;
   if (!ACOES.includes(x.acao) || !PECAS_DO_AJUSTE.includes(x.peca)) return null;
+  if (x.acao === 'entra' && fora.includes(x.peca)) return null;   /* (03/12) o que está fora da oferta nunca vira dica ao Zero */
   return { acao: x.acao, peca: x.peca };
 }
 

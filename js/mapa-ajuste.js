@@ -36,9 +36,11 @@
     blog: { id: 'aj_blog', icone: 'documento', icones: ['documento'], sai: [], titulo: 'Artigos no site', frase: 'Textos que respondem as dúvidas mais comuns', rotulo: 'lê e entende' }
   });
   var ACOES = ['entra', 'sai'];
-  /* fora da oferta até passar no teste na própria Beyon (dono, 2026-12-03): estas peças não ENTRAM no mapa pelas palavras dela (tirar
-     continua valendo, para o mapa antigo). Item que volta à venda sai daqui */
-  var FORA_DA_OFERTA = ['agendamento', 'mapa', 'catalogo', 'blog'];
+  /* fora da oferta até passar no teste na própria Beyon (dono, 2026-12-03): estas peças não ENTRAM no mapa por caminho nenhum (as palavras
+     dela, a resposta do servidor, o Enter); tirar continua valendo, para o mapa antigo. Quem manda é a tabela ativa: o servidor passa a
+     lista dela (estado.fora_da_oferta) quando difere deste padrão */
+  var FORA_DA_OFERTA = Object.freeze(['agendamento', 'mapa', 'catalogo', 'blog']);
+  var estaFora = function (peca, fora) { return (Array.isArray(fora) ? fora : FORA_DA_OFERTA).indexOf(peca) >= 0; };
   /* só estes papéis podem sair: o site, o hoje, a trava e a origem são o caso dela, não uma peça */
   var PODEM_SAIR = ['acao', 'conversa', 'volta', 'ajustado'];
   var OBJETIVO = 'objetivo';
@@ -68,7 +70,7 @@
     RE_CITA[k] = new RegExp('\\b' + PALAVRAS[k] + '\\b');
     RE_SAI[k] = new RegExp(SAI_ANTES + PALAVRAS[k] + '\\b');
   });
-  function rotear(bruto) {
+  function rotear(bruto, fora) {
     if (!O || typeof bruto !== 'string') return null;
     var texto = O.semAcento(bruto);
     if (texto.indexOf('?') >= 0 || RE_SAI_NEGADO.test(texto)) return null;
@@ -76,7 +78,7 @@
     if (citadas.length !== 1) return null;
     var k = citadas[0];
     if (RE_SAI[k].test(texto)) return { acao: 'sai', peca: k };
-    if (FORA_DA_OFERTA.indexOf(k) >= 0) return null;
+    if (estaFora(k, fora)) return null;
     if (RE_VERBO_SAI.test(texto) || RE_OUTRO_PEDIDO.test(texto) || !RE_PEDE.test(texto) || !O.achaSemNegar(texto, RE_ACHA[k])) return null;
     return { acao: 'entra', peca: k };
   }
@@ -130,14 +132,15 @@
     return ok ? { ok: true, plano: ok, mudou: [alvo] } : falha('nao_cabe');
   }
 
-  function aplicarAjuste(plano, ajuste) {
+  function aplicarAjuste(plano, ajuste, fora) {
     try {
       if (!F || !ajuste || typeof ajuste !== 'object' || ACOES.indexOf(ajuste.acao) < 0 || !tem(PECAS, ajuste.peca)) return falha('invalido');
       var base = valido(plano);
       if (!base) return falha('invalido');
+      if (ajuste.acao === 'entra' && estaFora(ajuste.peca, fora)) return falha('fora_da_oferta');
       return ajuste.acao === 'entra' ? entrar(base, PECAS[ajuste.peca]) : sair(base, PECAS[ajuste.peca]);
     } catch (e) { return falha('invalido'); }
   }
 
-  return Object.freeze({ PECAS: PECAS, rotear: rotear, aplicarAjuste: aplicarAjuste });
+  return Object.freeze({ PECAS: PECAS, FORA_DA_OFERTA: FORA_DA_OFERTA, rotear: rotear, aplicarAjuste: aplicarAjuste });
 });

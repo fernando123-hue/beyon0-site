@@ -173,7 +173,7 @@ try {
   ok(await falaInteira(), 'casca: depois do 1º toque, a pergunta seguinte aparece inteira (com a miniatura em cima)');
   await tocar('Agendamentos');
   await tocar('Pronto');
-  ok(await espera(page, () => [].some.call(document.querySelectorAll('#o-nasce-pecas li'), l => l.textContent === 'Agenda de horários'), 8000), 'casca: cada objetivo tocado vira uma peça do site');
+  ok(await espera(page, () => [].some.call(document.querySelectorAll('#o-nasce-pecas li'), l => l.textContent === 'Pedido de horário'), 8000), 'casca: cada objetivo tocado vira uma peça do site');
   await tocar('Só o Instagram');
   await tocar('Tenho');
   ok(await espera(page, () => [].some.call(document.querySelectorAll('#o-log .orc-toque:not([data-feito]) button'), b => b.textContent === '16 ou mais'), 8000), 'a equipe (dono 27/11): a pergunta aparece com as 4 faixas e o "Prefiro não dizer"');

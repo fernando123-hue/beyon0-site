@@ -1,4 +1,7 @@
 -- Ativa a tabela-rascunho (docs/fase2/regras-rascunho-v1.json). Gerado por docs/fase2/gerar-ativar-sql.mjs; não edite à mão.
+-- ORDEM: rodar SÓ DEPOIS do deploy, no MESMO ambiente, do código que aceita tabela sem a urgência. Rodado antes, o código antigo
+-- recusa esta tabela e o orçamento e o Zero ficam "em atualização". Logo depois do deploy, rodar: até lá a venda segue pela anterior.
+-- VOLTA, nesta ordem: 1) rodar docs/fase2/regras-v6-ativar.sql (o código novo aceita a v6); 2) só depois voltar o código.
 -- Rodar no SQL Editor do Supabase, primeiro no banco de teste. Uma ativa por organização (índice regras_uma_ativa).
 -- Aborta sem mudar nada se a organização não existir ou se esta mesma tabela já estiver ativa (rodar de novo é seguro).
 do $ativar$

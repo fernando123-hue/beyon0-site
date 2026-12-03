@@ -18,8 +18,15 @@ export function sqlDeAtivacao(jsonRascunho, fontes) {
   if (json.includes(DELIMITADOR) || json.includes('$ativar$')) throw new Error('A tabela contém um delimitador do SQL (' + DELIMITADOR + ' ou $ativar$)');
   /* (aspas simples, barra invertida e quebra de linha: o texto vai entre aspas simples, e com standard_conforming_strings desligado a barra escaparia) */
   if (typeof fontes !== 'string' || !fontes || /['\\\r\n]/.test(fontes)) throw new Error('Fontes vazias ou com aspas simples, barra invertida ou quebra de linha');
+  /* (03/12, revisão M3) tabela sem a urgência: o código anterior a recusa e o orçamento e o Zero parariam; a ordem e a volta vão no SQL */
+  const ordem = tabela.multiplicadores?.urgencia ? [] : [
+    '-- ORDEM: rodar SÓ DEPOIS do deploy, no MESMO ambiente, do código que aceita tabela sem a urgência. Rodado antes, o código antigo',
+    '-- recusa esta tabela e o orçamento e o Zero ficam "em atualização". Logo depois do deploy, rodar: até lá a venda segue pela anterior.',
+    '-- VOLTA, nesta ordem: 1) rodar docs/fase2/regras-v6-ativar.sql (o código novo aceita a v6); 2) só depois voltar o código.'
+  ];
   return [
     '-- Ativa a tabela-rascunho (docs/fase2/regras-rascunho-v1.json). Gerado por docs/fase2/gerar-ativar-sql.mjs; não edite à mão.',
+    ...ordem,
     '-- Rodar no SQL Editor do Supabase, primeiro no banco de teste. Uma ativa por organização (índice regras_uma_ativa).',
     '-- Aborta sem mudar nada se a organização não existir ou se esta mesma tabela já estiver ativa (rodar de novo é seguro).',
     'do $ativar$',

@@ -43,7 +43,7 @@ test('aceite: o texto da versão vigente é exatamente o que tem o hash registra
 
 test('rótulos: a fala do "Mudar" é estável, legível e sempre começa pelo molde', () => {
   const f = R.falaDoMudar({ ramo: 'saude', objetivos: ['agendamentos', 'achado_google'], site_atual: 'instagram', material: 'parte' });
-  assert.equal(f, 'Mudei minhas respostas: Saúde · Agendamentos · Ser achado no Google e no mapa · Só o Instagram · Logo e textos: tenho uma parte');
+  assert.equal(f, 'Mudei minhas respostas: Saúde · Agendamentos · Ser achado no Google · Só o Instagram · Logo e textos: tenho uma parte');
   assert.ok(f.startsWith(R.MOLDE_MUDAR));
   assert.equal(R.falaDoMudar({ ramo: 'outro', outro: 'pet shop' }), 'Mudei minhas respostas: Outro: pet shop');
   assert.equal(R.falaDoMudar({}), null, 'sem resposta nenhuma, não há fala');
