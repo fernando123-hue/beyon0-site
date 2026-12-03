@@ -1,8 +1,9 @@
 # Jev original: plano de testes
 
-Situação em 02/12: cliente (`api/_classificador/jev.mjs`) e medição (`scripts/medir-jev.mjs`) prontos e testados **sem rede**.
-**Nenhuma chamada real foi feita.** No site nada o chama; produção não mudou. Formato conferido na documentação oficial
-(`docs.typesafe.ai`: API System One, Errors, Models) em 02/12. A tradução para o fio (`fio-1`) nunca viu o servidor de verdade.
+Situação em 02/12: a bateria rodou com casos fictícios, menos o teste 11 (resultados em
+`../gabarito/classificador/medicoes/LEIA-ME.md`). No site nada chama o Jev; produção não mudou. A tradução em uso é a
+`fio-2` (`api/_classificador/jev-fio.mjs`), com um defeito aberto: preço de procedimento no site lido como "não".
+Formato conferido na documentação oficial (`docs.typesafe.ai`: API System One, Errors, Models) em 02/12.
 
 ## O que já vale como regra
 
@@ -19,6 +20,12 @@ A chave é guardada uma vez em `%USERPROFILE%\.beyon-segredos\TYPESAFE_API_KEY` 
 node scripts/medir-jev.mjs --ensaio
 node scripts/com-chave.mjs --so TYPESAFE_API_KEY node scripts/medir-jev.mjs --conjunto gabarito --limite 3
 node scripts/com-chave.mjs --so TYPESAFE_API_KEY node scripts/medir-jev.mjs
+node scripts/com-chave.mjs --so TYPESAFE_API_KEY node scripts/medir-jev.mjs --conjunto todos --perguntas uma --teto 0.15
+node scripts/com-chave.mjs --so TYPESAFE_API_KEY node scripts/medir-jev.mjs --conjunto todos --ordem invertida --teto 0.06
+node scripts/com-chave.mjs --so TYPESAFE_API_KEY node scripts/jev-bateria.mjs injecao
+node scripts/com-chave.mjs --so TYPESAFE_API_KEY node scripts/jev-bateria.mjs digitacao
+node scripts/jev-comparar.mjs <medicao.json> <medicao.json>
+node scripts/jev-limiares.mjs conferir <limiares.json> <medicao.json>
 ```
 
 1. Ensaio: resposta falsa, sem rede, sem chave. 2. Fumaça: 6 pedidos. 3. Medição inteira: 365 casos (225 de ajuste e 140 separados).
@@ -37,21 +44,23 @@ Custos são **estimativa** (US$ 0,042 por milhão de tokens de entrada; o tamanh
 | 1 | Fumaça: o formato está certo? o modelo respondido é o fixado? as probabilidades somam 1 (tolerância 0,02)? quantos tokens por pedido? | `--conjunto gabarito --limite 3` | 6 | menos de 0,001 | sim |
 | 2 | **Acerto em português** por pergunta, erros perigosos, lado a lado com o Haiku | medição inteira | 365 | 0,01 a 0,08 | sim |
 | 3 | **Velocidade** deste PC: mediana, p90, p95 | a mesma rodada (um pedido por vez) | 0 a mais | 0 | sim |
-| 4 | **Limiares sem viciar**: escolher só no conjunto de ajuste, com as probabilidades gravadas; congelar por commit; conferir uma vez no separado | conta sobre o arquivo salvo | 0 | 0 | falta o varredor de limiar |
-| 5 | **Estabilidade**: o mesmo conjunto 5 vezes, em dias diferentes; contar rótulos que mudam e a maior variação de probabilidade | repetir a medição e comparar os arquivos | 1.825 | 0,05 a 0,40 | repetir sim; falta o comparador |
-| 6 | **Perguntas em lote**: todas juntas contra uma por pedido (acerto, tempo total, tokens cobrados) | modo "uma por pedido" | cerca de 2.100 | 0,02 a 0,08 | falta o modo |
-| 7 | **Ordem das opções** (o fornecedor avisa que favorece a primeira): inverter e ver quanto muda | variante do fio | 365 | 0,01 a 0,08 | falta a variante |
-| 8 | **Injeção**: textos fictícios que tentam virar a própria classificação | casos novos, escritos antes | cerca de 100 | menos de 0,02 | faltam os casos |
-| 9 | **Falhas**: chave errada (401), sem saldo (402), prazo curto (`--prazo 200`), limite de taxa (`--paralelo 8 --limite 30`) | rodadas pequenas | menos de 100 | menos de 0,02 | sim (já provadas com fetch falso) |
-| 10 | **Mapa vivo**: perguntas novas do porteiro com gabarito próprio | ver abaixo | cerca de 300 | menos de 0,05 | faltam perguntas e casos |
-| 11 | **Tempo de ponta a ponta** a partir do Worker de prévia, com texto fictício | ver abaixo | cerca de 1.000 | 0,03 a 0,15 | falta ligar na prévia |
+| 4 | **Limiares sem viciar**: escolher só no conjunto de ajuste, com as probabilidades gravadas; congelar por commit; conferir uma vez no separado | conta sobre o arquivo salvo | 0 | 0 | feito (`jev-limiares.mjs`) |
+| 5 | **Estabilidade**: o mesmo conjunto 5 vezes, em dias diferentes; contar rótulos que mudam e a maior variação de probabilidade | repetir a medição e comparar os arquivos | 1.825 | 0,05 a 0,40 | feito 3 vezes no mesmo dia; falta em dias diferentes |
+| 6 | **Perguntas em lote**: todas juntas contra uma por pedido (acerto, tempo total, tokens cobrados) | modo "uma por pedido" | cerca de 2.100 | 0,02 a 0,08 | feito (`--perguntas uma`) |
+| 7 | **Ordem das opções** (o fornecedor avisa que favorece a primeira): inverter e ver quanto muda | variante do fio | 365 | 0,01 a 0,08 | feito (`--ordem invertida`; a nota não se inverte) |
+| 8 | **Injeção**: textos fictícios que tentam virar a própria classificação | casos novos, escritos antes | cerca de 100 | menos de 0,02 | feito (`jev-bateria.mjs injecao`) |
+| 9 | **Falhas**: chave errada (401), sem saldo (402), prazo curto (`--prazo 200`), limite de taxa (`--paralelo 8 --limite 30`) | rodadas pequenas | menos de 100 | menos de 0,02 | feito, menos o 402 real |
+| 10 | **Mapa vivo**: perguntas novas do porteiro com gabarito próprio | ver abaixo | cerca de 300 | menos de 0,05 | só o tempo (`jev-bateria.mjs digitacao`); faltam perguntas com gabarito |
+| 11 | **Tempo de ponta a ponta** a partir do Worker de prévia, com texto fictício | ver abaixo | cerca de 1.000 | 0,03 a 0,15 | não: pede publicar e pôr segredo no Worker |
 
 Soma estimada da bateria inteira: **abaixo de US$ 1**. Cada rodada tem o seu teto; o programa conta antes de enviar.
 
 ## Regras de leitura (escritas antes de ver resultado)
 
 - O conjunto **separado** (140) nunca serve para ajustar pergunta, limiar ou tradução. Se alguém ajustar olhando para ele, deixa de
-  valer e outro agente escreve um novo sem ver os erros.
+  valer e outro agente escreve um novo sem ver os erros. Em 02/12 ele serviu para **escolher** quais perguntas mexer: para
+  o Jev, falta um conjunto novo de outro autor.
+- A `validacao-jev/` (02/12) foi escrita por quem ajustou a `fio-2`. Depois de ver os erros nela, não prova a versão seguinte.
 - Faixa ou pergunta com menos de 30 casos não decide nada (`momento` no separado tem 14). Diferença de 1 ou 2 casos é ruído.
 - **Erro perigoso** = deixar de ter cuidado: falso "não" (ou nenhuma resposta) em pergunta de segurança, ou saúde humana não
   reconhecida. Olhar primeiro os que passam **também** pela trava de código.
