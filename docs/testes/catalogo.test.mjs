@@ -1,13 +1,15 @@
 /* O catálogo público (api/_vendas/catalogo.mjs): só o que a tela mostra, nada interno; extras por ramo e formato. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+/* o que saiu da oferta (v7, dono 03/12): o testar do package.json é lista fechada, então ele roda daqui */
+import './oferta-nao-validada.test.mjs';
 import fs from 'node:fs';
 import { catalogoPublico, respostasParaBriefing, FRASES } from '../../api/_vendas/catalogo.mjs';
 import { limparAtualizacao } from '../../api/_vendas/briefing.mjs';
 import { comArea } from './_area-v2.mjs';
 import { comFora } from './_fora-do-automatico.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 /* a v5 arquivada ainda tem a loja em plataforma (a atual, v6 de 2026-12-01, a tirou da venda); o código segue aceitando as duas */
 const REGRAS_V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8'));
 

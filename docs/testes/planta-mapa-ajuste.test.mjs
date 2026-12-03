@@ -156,9 +156,10 @@ test('entrada ruim nunca lança: plano inválido, ajuste sem forma, ação fora 
 test('rotear: palavras viram { acao, peca } só quando há UMA peça e nada ambíguo; o resto fica com o Zero (null)', () => {
   const casos = [
     ['quero também um formulário de pedido', { acao: 'entra', peca: 'formulario' }],
-    ['coloca a agenda online', { acao: 'entra', peca: 'agendamento' }],
-    ['põe o mapa de como chegar', { acao: 'entra', peca: 'mapa' }],
-    ['quero um catálogo com as peças', { acao: 'entra', peca: 'catalogo' }],
+    /* fora da oferta (dono, 03/12): não entram pelas palavras dela; tirar continua valendo, logo abaixo */
+    ['coloca a agenda online', null],
+    ['põe o mapa de como chegar', null],
+    ['quero um catálogo com as peças', null],
     ['adiciona uma galeria com os trabalhos', { acao: 'entra', peca: 'galeria' }],
     ['tira o agendamento', { acao: 'sai', peca: 'agendamento' }],
     ['pode remover o formulário', { acao: 'sai', peca: 'formulario' }],

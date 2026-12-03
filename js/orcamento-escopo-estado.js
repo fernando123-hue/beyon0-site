@@ -45,8 +45,10 @@
     area_cobranca_recorrente: 'Cobrança recorrente'
   });
   /* o que o Zero anota no briefing (api/_vendas/briefing.mjs, FUNCIONALIDADES): de ligação e de conteúdo */
-  var FUNC_INTEGRACAO = congelar({ agendamento: 'Agendamento online', whatsapp: 'WhatsApp', formulario: 'Formulário', integracao: 'Integração com sistema', ia: 'Atendente de IA', automacao: 'Automação', catalogo: 'Catálogo de produtos', loja: 'Loja online' });
-  var FUNC_ESCOPO = congelar({ blog: 'Blog', area_restrita: 'Área com login', idioma: 'Outro idioma', galeria: 'Galeria', depoimentos: 'Depoimentos' });
+  var FUNC_INTEGRACAO = congelar({ whatsapp: 'WhatsApp', formulario: 'Formulário', integracao: 'Integração com sistema', automacao: 'Automação', loja: 'Loja online' });
+  var FUNC_ESCOPO = congelar({ area_restrita: 'Área com login', galeria: 'Galeria', depoimentos: 'Depoimentos' });
+  /* (dono, 2026-12-03: agendamento, atendente, catálogo, blog e outro idioma fora da oferta: o que ela pediu não aparece como parte do
+     site. O que um orçamento antigo já cobrou continua legível pelos itens, em INTEGRACOES) */
   /* a leitura (BZ_PLANTA): as listas fechadas de js/orcamento-planta-forma.js (o teste prende), com os rótulos que o radar antigo escrevia */
   var EIXOS = congelar(['volume', 'repeticao', 'urgencia', 'pessoas', 'informacao']);
   var NIVEIS = congelar(['nao_falou', 'comentou', 'deixou_claro']);
@@ -186,9 +188,10 @@
   /* só enquanto o preço está aberto nas perguntas (a tela tem os extras e a urgência) */
   function podeMudar(sim) {
     if (!sim || !sim.comValor) return [];
+    /* a urgência só aparece se a tabela a traz (o percentual vem do catálogo dela) */
     var urg = sim.urgencia ? 'Tirar a urgência: o valor e o prazo voltam aos da tabela'
-      : sim.urgenciaPct !== null && sim.urgenciaPct > 0 ? 'Precisar antes do prazo: +' + sim.urgenciaPct + '% no valor' : 'Precisar antes do prazo (acréscimo da tabela)';
-    return [urg, 'Mais páginas ou extras que você escolher abaixo do preço'];
+      : sim.urgenciaPct !== null && sim.urgenciaPct > 0 ? 'Precisar antes do prazo: +' + sim.urgenciaPct + '% no valor' : '';
+    return (urg ? [urg] : []).concat('Mais páginas ou extras que você escolher abaixo do preço');
   }
 
   /* ---------- o estado ---------- */

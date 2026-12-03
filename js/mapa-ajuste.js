@@ -36,6 +36,9 @@
     blog: { id: 'aj_blog', icone: 'documento', icones: ['documento'], sai: [], titulo: 'Artigos no site', frase: 'Textos que respondem as dúvidas mais comuns', rotulo: 'lê e entende' }
   });
   var ACOES = ['entra', 'sai'];
+  /* fora da oferta até passar no teste na própria Beyon (dono, 2026-12-03): estas peças não ENTRAM no mapa pelas palavras dela (tirar
+     continua valendo, para o mapa antigo). Item que volta à venda sai daqui */
+  var FORA_DA_OFERTA = ['agendamento', 'mapa', 'catalogo', 'blog'];
   /* só estes papéis podem sair: o site, o hoje, a trava e a origem são o caso dela, não uma peça */
   var PODEM_SAIR = ['acao', 'conversa', 'volta', 'ajustado'];
   var OBJETIVO = 'objetivo';
@@ -73,6 +76,7 @@
     if (citadas.length !== 1) return null;
     var k = citadas[0];
     if (RE_SAI[k].test(texto)) return { acao: 'sai', peca: k };
+    if (FORA_DA_OFERTA.indexOf(k) >= 0) return null;
     if (RE_VERBO_SAI.test(texto) || RE_OUTRO_PEDIDO.test(texto) || !RE_PEDE.test(texto) || !O.achaSemNegar(texto, RE_ACHA[k])) return null;
     return { acao: 'entra', peca: k };
   }

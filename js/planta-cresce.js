@@ -67,7 +67,7 @@
     return { tipo: 'conversa', verbo: 'Responde', titulo: 'Tira a dúvida que hoje trava', frase: 'A pergunta que hoje fica sem resposta tem resposta ali, na hora.' };
   }
   function acao(b, m) {
-    if (m === 'agenda') return { tipo: 'agenda', verbo: 'Agenda', titulo: 'Escolhe o horário sozinha', frase: 'Mostra só os horários livres e a pessoa marca ali mesmo, sem esperar retorno.' };
+    if (m === 'agenda') return { tipo: 'agenda', verbo: 'Recebe', titulo: 'Pedido de horário pelo site', frase: 'A pessoa diz o dia que prefere e você confirma o horário.' };
     if (m === 'loja') return { tipo: 'carrinho', verbo: 'Reúne', titulo: 'Sacola com o frete na hora', frase: 'A sacola junta os produtos e já mostra o frete antes de a pessoa decidir.' };
     if (m === 'orcamento') return { tipo: 'formulario', verbo: 'Recebe', titulo: 'Pedido de orçamento completo', frase: 'O pedido chega com o que você precisa saber para responder de primeira.' };
     return null;
@@ -77,7 +77,7 @@
     return { tipo: 'mensagem', verbo: 'Responde', titulo: 'Segue no WhatsApp, com o assunto', frase: 'Quem prefere falar com gente segue para o seu WhatsApp com o assunto já escrito.' };
   }
   var OBJETIVOS = {
-    agenda: { titulo: 'Horário marcado', frase: 'O horário já entra na sua agenda, com quem vem e o que procura.' },
+    agenda: { titulo: 'Horário pedido', frase: 'O pedido chega com quem vem, o dia que prefere e o que procura.' },
     loja: { titulo: 'Pedido pago', frase: 'O pedido entra pago e segue para a separação.' },
     orcamento: { titulo: 'Pedido na sua mão', frase: 'Você abre o pedido e já sabe o que responder.' }
   };

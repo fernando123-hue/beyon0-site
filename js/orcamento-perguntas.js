@@ -253,6 +253,7 @@
       });
     });
     $('o-ajustar').querySelector('.orc-ajustar__mais').hidden = !catalogo.extras.mais.length;
+    $('o-x-urgencia-caixa').hidden = !catalogo.urgencia;   /* (tabela sem urgência: a caixa não aparece) */
     if (catalogo.urgencia) $('o-x-urgencia-texto').textContent = 'Preciso antes do prazo: +' + catalogo.urgencia.acrescimo_percentual + '% no valor';
     atualizarExtras();
   }

@@ -22,6 +22,10 @@ const FORMATO = Object.freeze({ landing_page: 'Site de uma página', institucion
 const OBJETIVO = Object.freeze({ gerar_leads: 'Receber pedidos de orçamento', apresentar_empresa: 'Apresentar a empresa', vender: 'Vender pela internet', agendamentos: 'Receber agendamentos', autoridade: 'Ser visto como referência', captar_contatos: 'Juntar contatos', lancar_produto: 'Lançar um produto' });
 const FUNCIONALIDADE = Object.freeze({ whatsapp: 'botão de WhatsApp', formulario: 'formulário de contato', agendamento: 'agendamento', mapa: 'mapa', blog: 'blog', integracao: 'integração com outro sistema', ia: 'atendente de IA', area_restrita: 'área restrita', automacao: 'automação', catalogo: 'catálogo', loja: 'loja virtual', idioma: 'mais de um idioma', galeria: 'galeria de fotos', depoimentos: 'depoimentos' });
 
+/* fora da oferta até passar no teste na própria Beyon (dono, 2026-12-03): o que ela pediu fica no briefing, mas o painel não o
+   lista como parte do site. Item que volta à venda sai daqui */
+const FORA_DA_OFERTA = Object.freeze(['agendamento', 'mapa', 'blog', 'ia', 'catalogo', 'idioma']);
+
 const propria = (mapa, chave) => typeof chave === 'string' && Object.prototype.hasOwnProperty.call(mapa, chave);
 const rotuloDe = (mapa, chave) => (propria(mapa, chave) ? mapa[chave] : '');
 const rotulos = (ids, mapa, max) => (Array.isArray(ids) ? ids.map(i => rotuloDe(mapa, i)).filter(Boolean).slice(0, max) : []);
@@ -38,7 +42,7 @@ export function montarPainel(briefing, { regulado = false } = {}) {
     return regulado && textoProibido(s) ? '' : s;
   };
   const funcionalidades = regulado && Array.isArray(b.funcionalidades) ? b.funcionalidades.filter(f => f !== 'depoimentos') : b.funcionalidades;
-  const quer = rotulos(funcionalidades, FUNCIONALIDADE, 3);
+  const quer = rotulos(Array.isArray(funcionalidades) ? funcionalidades.filter(f => !FORA_DA_OFERTA.includes(f)) : funcionalidades, FUNCIONALIDADE, 3);
   const querResolver = texto(b.objetivo_detalhe) || juntar(rotulos(b.objetivos, OBJETIVO, 2));
 
   const anotamos = [

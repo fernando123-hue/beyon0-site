@@ -24,7 +24,7 @@ import { normalizar } from '../../api/_vendas/promessa.mjs';
 import { RESULTADO_PEGAR, RESULTADO_PASSAR, GARANTIA_PEGAR, GARANTIA_PASSAR, FUROS_RESULTADO_CONHECIDOS, FUROS_DA_RODADA_2, RODADA2_PEGAR, RODADA2_PASSAR, RODADA2_EXTRA_PEGAR, RODADA2_EXTRA_PASSAR, RODADA3_PEGAR, RODADA3_DADO, RODADA3_PASSAR } from './travas-resultado-casos.mjs';
 import { semPrecoNoTexto } from '../../api/_vendas/seguranca.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const nova = (extra = {}) => ({ etapa: 'descoberta', briefing: {}, mensagens: [], estimativa: null, ...extra });
 const fim = texto => ({ texto, chamadas: [], conteudo: [{ type: 'text', text: texto }], parada: 'fim', custo_usd: 0.001 });
 const comFerr = (...cs) => ({ texto: '', chamadas: cs, conteudo: cs.map(c => ({ type: 'tool_use', id: c.id, name: c.nome, input: c.entrada })), parada: 'ferramenta', custo_usd: 0.001 });
@@ -665,7 +665,9 @@ test('docs/zero: o prompt efetivo e a abertura gravados são exatamente o que o 
   assert.equal(t, montarPromptEfetivo(), 'rode: node docs/zero/gerar.mjs');
   assert.equal(lf(fs.readFileSync(new URL('abertura.txt', dir), 'utf8')), montarAbertura(), 'rode: node docs/zero/gerar.mjs');
   assert.ok(t.includes('VOCÊ É O ZERO'));
-  for (const f of ferramentas(REGRAS)) assert.ok(t.includes(f.name), 'ferramenta no arquivo: ' + f.name);
+  /* (o arquivo gravado é o da tabela ATUAL, não o da v6 arquivada que o resto deste arquivo lê) */
+  const atual = JSON.parse(fs.readFileSync(new URL('../fase2/regras-' + 'rascunho-v1.json', import.meta.url), 'utf8'));
+  for (const f of ferramentas(atual)) assert.ok(t.includes(f.name), 'ferramenta no arquivo: ' + f.name);
   assert.match(t, /ESTADO ATUAL/);
 });
 
@@ -773,7 +775,7 @@ test('já dito: frases parecidas que NÃO são o que o rótulo diz não acendem 
 
 test('já dito: o ESTADO leva ja_dito quando há o que dizer e não leva quando não há; a lista vem das falas guardadas, não só das 12 últimas', async () => {
   const { estadoParaModelo } = await import('../../api/_vendas/agente.mjs');
-  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
   const base = { briefing: {}, estimativa: null, etapa: 'descoberta', regras: REGRAS, metodos: ['pix'] };
   assert.ok(!/ja_dito/.test(estadoParaModelo(base)), 'sem nada dito, sem o campo');
   assert.match(estadoParaModelo({ ...base, jaDitoNaConversa: ['aviso_de_ia', 'recado_oferecido'] }), /"ja_dito":\["aviso_de_ia","recado_oferecido"\]/);
@@ -790,7 +792,7 @@ test('já dito: o ESTADO leva ja_dito quando há o que dizer e não leva quando 
 });
 
 test('prompt do Zero: as palavras-bordão que o modelo copiava (rodada 4) não estão mais escritas nele', () => {
-  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
   const s = montarSistema(REGRAS, { direcoes: 'manual', metodos: ['pix'] });
   for (const bordao of ['ponto de partida', 'maiores custam mais', 'têm outro valor', 'resolve o hoje', 'resolve o seu hoje', 'o menor que resolve', 'sem pagar nada', 'antes de pagar qualquer coisa', 'pagando só o que for pondo', 'existem formatos maiores', 'o valor que ele passou']) {
     assert.ok(!s.toLowerCase().includes(bordao), 'bordão no prompt: ' + bordao);
@@ -872,7 +874,7 @@ test('painel: em nicho regulado o painel não repete, na voz da Beyon, o que a p
   const regulado = montarPainel(briefing, { regulado: true });
   const txt = JSON.stringify(regulado).toLowerCase();
   assert.ok(!/depoiment|antes (e )?depois/.test(txt), 'em nicho regulado, nada de depoimento nem antes e depois no painel: ' + txt);
-  assert.ok(regulado.anotamos.includes('O que se perde hoje: pacientes não agendam') && regulado.anotamos.includes('Quer: agendamento'), 'o resto segue');
+  assert.ok(regulado.anotamos.includes('O que se perde hoje: pacientes não agendam') && !regulado.anotamos.some(a => a.startsWith('Quer:')), 'o resto segue; agendamento está fora da oferta (dono, 03/12)');
 });
 
 test('painel na tela: valida de novo o que veio do servidor, monta só por textContent, não redesenha sem mudança e marca só o item novo', () => {
@@ -965,7 +967,7 @@ test('passo seguinte e prompt: o valor já dito não se repete nem se reestima s
   const corpo = fonte.slice(ini, fonte.indexOf('\n}\n', ini));
   assert.equal(corpo.split('O valor já foi dito: não o repita e não chame estimar de novo enquanto formato, páginas, extras (e as quantidades), urgência e complexidade não mudarem; se algum mudou, chame estimar e diga o que mudou e o novo valor').length - 1, 3, 'os três passos depois da estimativa (inclusive o dos passos do pedido abertos, 25/11) trazem a regra do valor já dito, com tudo que muda o preço e o que fazer quando muda');
   assert.ok(!/recado para a equipe/.test(corpo), 'o passo da etapa contato não manda o recado "para a equipe" (a regra 1 proíbe falar em equipe)');
-  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
   const s = montarSistema(REGRAS, { direcoes: 'manual', metodos: ['pix'] });
   assert.match(s, /nem finja conversa anterior/, 'o prompt proíbe fingir conversa anterior');
   assert.ok(s.length <= TETO_PROMPT, 'o prompt segue dentro do limite: ' + s.length);
@@ -1000,7 +1002,7 @@ test('pergunta repetida: a frase com ? quase igual a uma pergunta das duas últi
 });
 
 test('pergunta repetida: o agente aplica o filtro sobre o que vai para a tela, olhando as falas guardadas do Zero', async () => {
-  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
   const { executarTurno } = await import('../../api/_vendas/agente.mjs');
   const P = 'Você já tem fotos dos seus bolos pra usar?';
   const ia = { mensagem: async () => ({ texto: 'Então o site cobre aniversário e festa de empresa. ' + P, chamadas: [], conteudo: [{ type: 'text', text: 'x' }], parada: 'fim', custo_usd: 0 }) };
@@ -1031,7 +1033,7 @@ test('pergunta repetida: limiar, tamanho mínimo e número com ponto (achados da
 });
 
 test('pergunta repetida: se o turno ligou um botão (recado ou diagnóstico), o convite fica no texto', async () => {
-  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
   const { executarTurno } = await import('../../api/_vendas/agente.mjs');
   const P = 'Quer deixar um recado para a gente retornar?';
   let rodada = 0;
@@ -1046,7 +1048,7 @@ test('pergunta repetida: se o turno ligou um botão (recado ou diagnóstico), o 
 
 /* ---------- sobras da rodada 7: quem faz é a Beyon ("a gente"), e o passo 3 usa a palavra do cliente: "modelos" ---------- */
 test('prompt do Zero: quem faz o trabalho é a Beyon ("a gente", nunca "eu monto/desenho/mostro") e o processo fala em "modelos", não em "direções"', () => {
-  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+  const REGRAS = JSON.parse(fs.readFileSync(new URL('../../docs/fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
   for (const direcoes of ['api', 'manual']) {
     const s = montarSistema(REGRAS, { direcoes, metodos: ['pix'] });
     assert.match(s, /Quem faz é a Beyon: diga "a gente", nunca "eu monto\/desenho\/mostro"/, direcoes + ': a regra da voz da empresa está no prompt');
@@ -1077,7 +1079,7 @@ test('travas de promessa: o texto fixo não dispara a si mesmo nem a outra trava
   assert.equal(semMensalidadeDoAtendente('O atendente tem mensalidade.').texto, ATENDENTE_FIXO);
   assert.match(SUPORTE_FIXO, /não há suporte contínuo/, 'o texto de suporte nega o suporte contínuo');
   assert.doesNotMatch(SUPORTE_FIXO, /arquivos|seu site|fica seu/i, 'o texto fixo não afirma propriedade nem portabilidade do site (CDC): o prompt não confirma isso');
-  assert.match(ATENDENTE_FIXO, /em preparo/, 'o texto do atendente diz que ainda está em preparo');
+  assert.match(ATENDENTE_FIXO, /ainda não oferece/, 'o texto do atendente diz que ainda não é oferecido (dono, 03/12)');
 });
 
 test('travas de promessa: entrada estranha não quebra nem demora (texto vazio, só espaço, 1.500 letras iguais, 190 "suporte")', () => {

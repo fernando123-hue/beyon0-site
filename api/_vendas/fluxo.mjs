@@ -482,13 +482,14 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     const regras = await regrasAtivas(banco, opcoes);
     exigir(regras, 503, TABELA_EM_ATUALIZACAO);
     const tabela = regras.regras;
-    const rec = (await classificar('recomendar_pacote', { respostas: corpo?.respostas, formatos: Object.keys(tabela.formatos) })).dados;
+    const rec = (await classificar('recomendar_pacote', { respostas: corpo?.respostas, formatos: Object.keys(tabela.formatos), adicionais: Object.keys(tabela.adicionais) })).dados;
     exigir(!rec.erros, 400, 'Respostas inválidas.');
     const formato = typeof corpo?.formato === 'string' && Object.hasOwn(tabela.formatos, corpo.formato) ? corpo.formato : rec.formato;
     /* os adicionais da recomendação só entram se a pessoa ficou no formato recomendado; os extras dela vencem os da recomendação */
     const adicionais = { ...(formato === rec.formato ? rec.adicionais : {}), ...extrasDoCorpo(corpo?.extras) };
     if (landingGrandeDemais(formato, adicionais, tabela)) throw new Recusa(400, LANDING_GRANDE, { formato_sugerido: 'institucional' });
-    const e = estimar({ formato, adicionais, urgencia: corpo?.urgencia === true }, tabela);
+    /* (tabela sem urgência, v7: uma aba aberta antes da troca ainda pode mandá-la; o preço sai sem ela e a versão diferente avisa) */
+    const e = estimar({ formato, adicionais, urgencia: corpo?.urgencia === true && !!tabela.multiplicadores?.urgencia }, tabela);
     if (e.erros) throw new Recusa(400, e.erros[0]);
     return { regras, rec, e, formato };
   }
