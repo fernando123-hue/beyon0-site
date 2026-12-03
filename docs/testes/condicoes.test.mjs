@@ -168,7 +168,7 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
     'buscador usado pela Anthropic', 'anthropic.com/legal/privacy', 'A Anthropic guarda os dados conforme a política de privacidade dela',
     'o Registro.br exige o seu CPF ou CNPJ', 'pedimos esses dados pela nossa conversa por WhatsApp ou e-mail (não pela tela do orçamento), depois do restante pago, e usamos só para fazer o registro', 'a data de nascimento, se for CPF, e o e-mail do titular', 'a hospedagem do site dos clientes: na conta da Beyon Zero até o restante ser pago, depois numa conta no nome do próprio cliente',
     'obrigação legal (artigo 7º, inciso II', 'a ponderação do artigo 10', 'dados mínimos', 'uma mensagem por vez', 'limite de envios por dia', 'oposição imediata',
-    'A avaliação fica registrada por escrito pela Beyon Zero (este texto e as decisões internas) e é enviada a pedido',
+    'ficam registradas por escrito pela Beyon Zero (este texto e as decisões internas) e são enviadas a pedido',
     'De todo contato apagado, fica por 12 meses um código embaralhado do contato usado no envio', 'a data da publicação mais recente',
     'se o celular do negócio aparece nela', 'o endereço da logo', 'uma nota de 0 a 100', 'o CNPJ e a natureza jurídica',
     'todos os telefones do cadastro (fixos também)', 'atividade da empresa', 'enquanto a Beyon Zero fizer esse tipo de contato', 'execução de contrato (artigo 7º, inciso V']) assert.ok(priv.includes(trecho), 'privacidade sem: ' + trecho);
@@ -181,8 +181,21 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
   assert.ok(priv.includes('Depoimento e portfólio: o seu consentimento (artigo 7º, inciso I)'), 'a base legal do depoimento e do portfólio');
   assert.ok(!/Quem indica um negócio|chave Pix que você informar|recompensa/.test(priv), 'a indicação paga saiu (dono, 2026-10-14): nada de guardar o Pix de quem indica');
   /* 30/11: o e-mail do domínio passa por dois operadores, e a página diz quais (sem inventar prazo de guarda) */
-  assert.match(priv, /Cloudflare \([^)]*encaminhamento dos e-mails enviados a contato@beyonzero\.com\.br[^)]*\), Google \(Gmail, onde esses e-mails ficam guardados\)/, 'a Cloudflare e o Google (Gmail) como operadores do e-mail do domínio');
-  assert.match(priv, /Última atualização: 2 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
+  assert.match(priv, /Cloudflare \([^)]*encaminhamento dos e-mails enviados a contato@beyonzero\.com\.br[^)]*\), Google \(Gmail, onde esses e-mails ficam guardados, e também os e-mails que a Beyon Zero manda a negócios que procura e as respostas deles\)/, 'a Cloudflare e o Google (Gmail) como operadores do e-mail do domínio');
+  assert.match(priv, /Última atualização: 3 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
+  /* 03/12: o leitor automático das respostas por e-mail está na política antes de ser ligado */
+  for (const trecho of ['um programa da Beyon Zero pode ler a resposta', 'sem inteligência artificial', 'por 90 dias', 'pedir que uma pessoa reveja o que o programa decidiu',
+    /* revisão de 03/12: o texto diz o que o código faz, com as exceções, e tudo o que a leitura deixa guardado */
+    'as mensagens vindas de um endereço para o qual escrevemos, mesmo que tratem de outro assunto', 'para quem vira cliente, ele não é apagado automaticamente', 'não houve conversa antes e você não é cliente', 'sem mensagem de volta',
+    'uma única vez, o link do exemplo de site', 'vinda do mesmo e-mail', 'como o aviso de férias, é deixado de lado, a não ser que pareça trazer um pedido para parar', 'Mensagem com “privacidade” no assunto vai sempre para uma pessoa olhar',
+    'ou o e-mail voltou ou não foi entregue', 'essa limpeza não apaga o que está no Gmail', 'o site de exemplo com o nome, o tipo e a cidade do negócio, publicado na Cloudflare',
+    'a revisão do que um programa decidiu sozinho', 'Autoridade Nacional de Proteção de Dados (ANPD)',
+    /* 3ª revisão: a visita ao exemplo é contada, o que o "privacidade" faz com o pedido de parar, e a caixa desativada */
+    'a Beyon Zero anota no registro do negócio que o exemplo foi aberto', 'onde a Cloudflare também recebe dados técnicos de quem abre e conta as visitas',
+    'se a mensagem inteira for um pedido claro, não houve conversa antes e você não é cliente, o bloqueio é feito na hora; nos outros casos, a pessoa confere','o endereço não existe ou a caixa foi desativada', 'As duas avaliações (do primeiro contato e da leitura das respostas)',
+    'não copia o assunto nem o texto', 'No registro do negócio fica também o que aconteceu', 'entra na lista de bloqueio',
+    'Leitura das respostas aos nossos e-mails por um programa: o legítimo interesse (artigo 7º, inciso IX)', 'os e-mails que mandamos a você e as suas respostas ficam na caixa']) assert.ok(priv.includes(trecho), 'privacidade sem: ' + trecho);
+  assert.ok(!/Um pedido claro para parar é atendido na hora|nunca o endereço, o assunto ou o texto|abre só o que é resposta/.test(priv), 'a privacidade promete mais do que o leitor faz');
   assert.match(priv, /Registro\.br \(o registro do domínio[^)]*CPF ou CNPJ[^)]*do titular\)/, 'o Registro.br em "Com quem os dados são tratados"');
   assert.match(ler('privacidade.html'), /<a href="https:\/\/www\.anthropic\.com\/legal\/privacy"[^>]*>anthropic\.com\/legal\/privacy<\/a>/);
 });
