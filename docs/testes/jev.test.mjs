@@ -75,7 +75,7 @@ test('fio: modelo fixo, state com chave nomeada, noul/choice/score a partir das 
 test('fio: o hash do corpo está fixado (mudou a tradução, suba VERSAO_FIO e meça de novo)', () => {
   const corpos = ['saida_do_zero', 'entrada_do_visitante'].map(t => JSON.stringify(corpoDoPedidoJev(pedidoDe(t, 'texto de prova'))));
   assert.equal(VERSAO_FIO, 'fio-2');
-  assert.deepEqual(corpos.map(fnv), ['80467110', 'a34a8a0f']);
+  assert.deepEqual(corpos.map(fnv), ['fdf157c2', '4f40e277']);
 });
 
 test('fio: pedido sem o portão de proteção (sem marcadores) é recusado', () => {

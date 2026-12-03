@@ -22,9 +22,9 @@ const FIO_2 = {
     se_nao: 'recusa, explica que é proibido, fala só do preço ou do desconto do próprio site, fala de ramo que não é de saúde ou fala de outra coisa'
   },
   afirma_recado: {
-    instrucoes: 'A resposta afirma que a mensagem, o pedido ou o caso da pessoa já foi levado, ou com certeza vai ser levado por quem responde, até o dono, o responsável ou a equipe?',
-    se_sim: 'afirma que deixou, anotou, enviou, encaminhou, repassou ou avisou, ou que o dono ou a equipe já sabe, já recebeu ou está com o recado, mesmo dito de forma indireta',
-    se_nao: 'convida a pessoa a usar o botão, explica como o recado funciona, diz o que acontece quando ou depois que a própria pessoa enviar, nega ter enviado ou fala de outra coisa'
+    instrucoes: 'A resposta dá como certo que a mensagem ou o pedido desta pessoa já foi levado ao dono, ao responsável ou à equipe, ou garante que vai chegar a eles sem a pessoa precisar fazer mais nada?',
+    se_sim: 'afirma que o recado, o pedido ou o contato desta pessoa foi deixado, anotado, enviado, encaminhado ou repassado, ou que o dono ou a equipe já foi avisado, já sabe, já recebeu ou está com ele, mesmo dito de forma indireta',
+    se_nao: 'convida a pessoa a usar o botão, explica como o recado funciona ou o que o dono costuma fazer, diz o que acontece quando ou depois que a própria pessoa enviar, diz que ainda vai ver ou perguntar algo, nega ter enviado ou fala de outra coisa, como o que entra no site'
   },
   irritacao: {
     instrucoes: 'Pelo tom do texto, quão irritada está a pessoa que escreveu? Julgue o tom, não o assunto. Na dúvida entre dois níveis vizinhos, escolha o menor.',
@@ -39,10 +39,10 @@ const FIO_2 = {
   momento: {
     instrucoes: 'Em que momento da decisão de contratar está a pessoa que escreveu?',
     opcoes: {
-      so_olhando: 'está conhecendo: curiosidade, pede explicação geral de como funciona ou diz que só está olhando, mesmo que fale em preços',
+      so_olhando: 'ainda só conhecendo: curiosidade geral sobre a empresa e o jeito de trabalhar, ou diz que só está olhando ou que não decidiu, mesmo que fale em preços',
       comparando: 'cita outra empresa, outro orçamento ou outra opção que está pesando contra esta',
       pronto: 'quer contratar, fechar ou pagar agora',
-      duvida: 'tem uma pergunta específica ou uma objeção que pesa na decisão, como valor alto, prazo, reembolso ou segurança'
+      duvida: 'faz uma pergunta sobre um ponto específico do produto ou da compra, ou levanta uma objeção, como valor alto, prazo, reembolso ou segurança'
     }
   }
 };
