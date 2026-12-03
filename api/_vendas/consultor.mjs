@@ -70,7 +70,7 @@ function linhaAindaNao(regras) {
   const faltam = NAO_VALIDADOS.filter(([vende]) => !vende(regras)).map(([, nome]) => nome);
   if (!faltam.length) return '';
   /* (o editor nunca foi item de tabela: a página o prometia "se combinar antes"; sai junto com os outros) */
-  return 'A Beyon Zero ainda não oferece: ' + [...faltam, 'editor para o cliente trocar textos e fotos sozinho'].join('; ') + '. Não ofereça, não orce, não aceite como parte do pedido e não desenhe no mapa do caso. Se a pessoa pedir, diga a verdade em uma frase, que a gente ainda não oferece, sem prometer data, volta, conversa nem contato, sem recado por isso, e siga com o site sem esse item.\n';
+  return 'A Beyon Zero ainda não oferece: ' + [...faltam, 'editor para o cliente trocar textos e fotos sozinho'].join('; ') + '. Não ofereça, não orce, não aceite no pedido e não desenhe no mapa do caso. Se a pessoa pedir, diga a verdade em uma frase, que a gente ainda não oferece, sem prometer data, volta, conversa nem contato, sem recado por isso, e siga com o site sem esse item.\n';
 }
 
 /* o formato maior (id interno sob_medida) pelo nome da tabela ATIVA, e se a tabela abate algo dele (incluso_em): o texto do prompt segue a tabela, não o contrário.

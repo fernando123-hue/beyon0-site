@@ -14,7 +14,7 @@ import { novoBanco } from './_banco.mjs';
 import { rpcDe, prepararOrg } from './_entrega.mjs';
 import { criarResponder, AVISO_IA } from '../../api/_whatsapp/responder.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const DE_TELA = /pedir_contato|encaminhar_diagnostico|desenhar_planta|ler_caso|\bbot[aã]o\b|na tela|da tela|aqui embaixo|logo abaixo|\bcart[aã]o\b(?! de cr[eé]dito)|passos do pedido abrem/i;
 const BOTAO = /DEIXAR UM RECADO/;   /* (o nome do botão, em maiúsculas; "deixar um recado no site" é o caminho do Zap) */
 

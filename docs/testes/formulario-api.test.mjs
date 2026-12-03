@@ -56,7 +56,7 @@ test('tabela ativa antiga, com item fora do automático: simular devolve o fale 
     /* (regra aprovada não muda: a antiga entra como versão 2, ativa) */
     await outro.db.query(`update app.regras_comerciais set status = 'arquivada' where status = 'ativa'`);
     await outro.db.query(`insert into app.regras_comerciais (org_id, versao, status, regras, fontes, aprovada_em)
-      select org_id, 2, 'ativa', $1::jsonb, 'teste', now() from app.regras_comerciais where versao = 1`, [JSON.stringify(comFora(JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'))))]);
+      select org_id, 2, 'ativa', $1::jsonb, 'teste', now() from app.regras_comerciais where versao = 1`, [JSON.stringify(comFora(JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'))))]);
     deps = { ...deps, banco: Object.assign((nome, p) => outro.rpc(nome, p), { chaveCache: 'teste-tabela-com-fora' }), visitantes: outro.auth };
     const n = navegador(), c = await n.iniciar();
     const fora = await n.chamar('POST', 'simular', { conversa_id: c, respostas: RESP, extras: { sistema_sob_medida: 1 } });
@@ -148,7 +148,7 @@ test('sem chave da Anthropic, os modelos saem sempre pela fila manual', () => {
 
 /* decisão do dono (2026-10-12): a landing page vai até 3 páginas (até 2 extras); de 4 em diante, só o site com várias
    páginas. Nada troca sozinho: o servidor recusa e diz qual formato serve. Os valores vêm da tabela, não daqui */
-const TABELA = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const TABELA = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const LANDING = TABELA.formatos.landing_page.base, PAGINA = TABELA.adicionais.pagina_extra.valor;
 
 test('landing com até 2 páginas extras: continua landing, pelo preço da tabela', async () => {
