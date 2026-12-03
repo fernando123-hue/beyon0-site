@@ -78,6 +78,18 @@ test('logo depois de "Em uma frase", um atalho leva à seção de quando a Beyon
   assert.match(LIMPA, /<h2>Em uma frase<\/h2>\s*<p>(?:(?!<\/p>)[\s\S])*<\/p>\s*<p class="priv__atalho">Recebeu um e-mail ou uma mensagem nossa oferecendo um site\? <a href="#quando-procuramos">Veja de onde veio o contato e como pedir para parar\.<\/a><\/p>/);
 });
 
+/* (2ª revisão 03/12, N1) as âncoras caem em itens de lista, separados por um vão menor que a folga das âncoras: sem o recuo,
+   sobrava meia linha do item anterior no alto da tela. O item pousa a uma distância do alto que cabe dentro do vão */
+test('âncora em item de /privacidade pousa dentro do vão da lista, sem sobra do item anterior', () => {
+  const css = ler('privacidade.css');
+  const rem = re => Number((css.match(re) || [])[1]);
+  const folga = rem(/^html \{ scroll-padding-top: ([\d.]+)rem; \}/m);
+  const recuo = rem(/\.priv li\[id\] \{ scroll-margin-top: (-?[\d.]+)rem; \}/);
+  const vao = rem(/\.priv ul \{[^}]*gap: ([\d]*\.?\d+)rem/);
+  const pouso = folga + recuo;
+  assert.ok(pouso >= 0 && pouso <= vao, 'folga ' + folga + ' + recuo ' + recuo + ' = ' + pouso + 'rem; o vão é ' + vao + 'rem');
+});
+
 /* (revisão 03/12, M2) abrir o e-mail pede uma imagem a este site: a página diz. O que sustenta o "não usa para saber se foi aberto":
    o endereço é fixo (captacao/mensagens/assinatura-email.mjs, sem parâmetro) e o pedido da imagem não passa por código nosso
    (run_worker_first só /api/*, docs/testes/worker.test.mjs) */

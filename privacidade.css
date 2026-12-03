@@ -28,6 +28,8 @@ body { font-size: 1rem; line-height: 1.7; }
 .priv .priv__atalho a { display: block; padding: .3rem 0; text-wrap: balance; }
 /* sem barra fixa aqui: a âncora pousa dentro do vão que há acima do título, sem sobra cortada do trecho anterior */
 html { scroll-padding-top: 1.5rem; }
+/* o vão entre itens de lista (.9rem) é menor que essa folga: a âncora num item recua para pousar dentro dele */
+.priv li[id] { scroll-margin-top: -.75rem; }
 .priv .priv__junto { white-space: nowrap; }
 .priv .priv__voltar { margin-top: 3rem; }
 .priv__voltar a { font-family: var(--mono); font-size: var(--fs-rotulo); letter-spacing: var(--tr-ctrl); text-transform: uppercase; display: inline-flex; align-items: center; min-height: 44px; }
