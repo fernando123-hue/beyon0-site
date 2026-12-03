@@ -181,11 +181,15 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
   assert.ok(priv.includes('Depoimento e portfólio: o seu consentimento (artigo 7º, inciso I)'), 'a base legal do depoimento e do portfólio');
   assert.ok(!/Quem indica um negócio|chave Pix que você informar|recompensa/.test(priv), 'a indicação paga saiu (dono, 2026-10-14): nada de guardar o Pix de quem indica');
   /* 30/11: o e-mail do domínio passa por dois operadores, e a página diz quais (sem inventar prazo de guarda) */
-  assert.match(priv, /Cloudflare \([^)]*encaminhamento dos e-mails enviados a contato@beyonzero\.com\.br[^)]*\), Google \(Gmail, onde esses e-mails ficam guardados\)/, 'a Cloudflare e o Google (Gmail) como operadores do e-mail do domínio');
+  assert.match(priv, /Cloudflare \([^)]*encaminhamento dos e-mails enviados a contato@beyonzero\.com\.br[^)]*\), Google \(Gmail, onde esses e-mails ficam guardados, e também os e-mails que a Beyon Zero manda a negócios que procura e as respostas deles\)/, 'a Cloudflare e o Google (Gmail) como operadores do e-mail do domínio');
   assert.match(priv, /Última atualização: 3 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
   /* 03/12: o leitor automático das respostas por e-mail está na política antes de ser ligado */
-  for (const trecho of ['um programa da Beyon Zero pode ler a resposta', 'sem inteligência artificial', 'Um pedido claro para parar é atendido na hora',
-    'por 90 dias', 'nunca o endereço, o assunto ou o texto', 'pedir que uma pessoa reveja o que o programa decidiu']) assert.ok(priv.includes(trecho), 'privacidade sem: ' + trecho);
+  for (const trecho of ['um programa da Beyon Zero pode ler a resposta', 'sem inteligência artificial', 'por 90 dias', 'pedir que uma pessoa reveja o que o programa decidiu',
+    /* revisão de 03/12: o texto diz o que o código faz, com as exceções, e tudo o que a leitura deixa guardado */
+    'o que vem de um endereço para o qual escrevemos ou o que responde a um e-mail nosso', 'não houve conversa antes e você não é cliente', 'Respostas automáticas, como a de férias, são deixadas de lado',
+    'não copia o assunto nem o texto', 'No registro do negócio fica também o que aconteceu', 'entra na lista de bloqueio',
+    'Leitura das respostas aos nossos e-mails por um programa: o legítimo interesse (artigo 7º, inciso IX)', 'os e-mails que mandamos a você e as suas respostas ficam na caixa']) assert.ok(priv.includes(trecho), 'privacidade sem: ' + trecho);
+  assert.ok(!/Um pedido claro para parar é atendido na hora|nunca o endereço, o assunto ou o texto|abre só o que é resposta/.test(priv), 'a privacidade promete mais do que o leitor faz');
   assert.match(priv, /Registro\.br \(o registro do domínio[^)]*CPF ou CNPJ[^)]*do titular\)/, 'o Registro.br em "Com quem os dados são tratados"');
   assert.match(ler('privacidade.html'), /<a href="https:\/\/www\.anthropic\.com\/legal\/privacy"[^>]*>anthropic\.com\/legal\/privacy<\/a>/);
 });
