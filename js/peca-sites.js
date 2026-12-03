@@ -57,11 +57,11 @@
      falando com qualquer negócio; os tipos são opcionais e amplos. O nome vem no começo (sem "da"/"do", que
      erraria o gênero de muitos nomes) */
   var NICHOS = {
-    padrao: { t: ['Seu cliente te encontra, entende e ', 'chama em 1 minuto', '.'], comNome: ['', '{n}', ': o cliente encontra, entende e chama em 1 minuto.'], cta: 'Fale com a gente', btn: 'Chamar no WhatsApp', form: 'Fale com a gente', rec: ['Serviços', 'Depoimentos', 'Como chegar', 'WhatsApp'] },
+    padrao: { t: ['Seu cliente te encontra, entende e ', 'chama em 1 minuto', '.'], comNome: ['', '{n}', ': o cliente encontra, entende e chama em 1 minuto.'], cta: 'Fale com a gente', btn: 'Chamar no WhatsApp', form: 'Fale com a gente', rec: ['Serviços', 'Depoimentos', 'Contato', 'WhatsApp'] },
     servicos: { t: ['', '{n}', ': o serviço certo, com orçamento na hora.'], cta: 'Pedir orçamento', btn: 'Pedir orçamento', form: 'Pedir orçamento', rec: ['Serviços', 'Como funciona', 'Depoimentos', 'WhatsApp'] },
-    comercio: { t: ['', '{n}', ': o que você procura, a um clique.'], cta: 'Ver produtos', btn: 'Ver catálogo', form: 'Receber ofertas', rec: ['Catálogo', 'Entrega', 'Trocas', 'WhatsApp'] },
-    saude: { t: ['', '{n}', ': sua consulta marcada sem esperar.'], cta: 'Agendar', btn: 'Agendar no WhatsApp', form: 'Agendar consulta', rec: ['Convênios', 'Agenda online', 'Como chegar', 'WhatsApp'] },
-    organizacao: { t: ['', '{n}', ': associe-se sem sair de casa.'], cta: 'Associe-se', btn: 'Quero me associar', form: 'Quero me associar', rec: ['Benefícios', 'Convênios', 'Notícias', 'Associe-se'] }
+    comercio: { t: ['', '{n}', ': o que você procura, a um clique.'], cta: 'Ver produtos', btn: 'Ver produtos', form: 'Receber ofertas', rec: ['Produtos', 'Entrega', 'Trocas', 'WhatsApp'] },
+    saude: { t: ['', '{n}', ': sua consulta marcada sem esperar.'], cta: 'Agendar', btn: 'Agendar no WhatsApp', form: 'Agendar consulta', rec: ['Convênios', 'Especialidades', 'Endereço', 'WhatsApp'] },
+    organizacao: { t: ['', '{n}', ': associe-se sem sair de casa.'], cta: 'Associe-se', btn: 'Quero me associar', form: 'Quero me associar', rec: ['Benefícios', 'Convênios', 'Quem somos', 'Associe-se'] }
   };
   /* o tipo de site: as chaves são as do orçamento (api/_vendas/precos.mjs); a frase é a dos antigos cartões, mais curta */
   var FORMATOS = {

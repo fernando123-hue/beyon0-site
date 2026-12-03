@@ -31,14 +31,9 @@ test('o atendente é vendido como chat no site (Decisões 28/10): sem teste grá
 });
 
 test('a copy diz o que o cliente ganha antes de falar da ferramenta, sem esconder que é IA (dono, 02/12)', () => {
-  const auto = semComentarios(ler('automacao.html'));
-  const secao = auto.match(/<section class="section" id="atendente"[\s\S]*?<\/p>\s*<\/div>/)[0];
-  assert.match(secao, /<h2 id="atendente-titulo">Fora do horário,<br> seu site atende\.<\/h2>/);
-  assert.match(secao, /<p class="lead">Quem responde é um atendente de IA dentro do seu site/);
   const home = semComentarios(ler('index.html'));
   assert.match(home, /<span class="servico__para">Fácil de ler no celular do&nbsp;seu&nbsp;cliente\.<\/span>/);
-  assert.match(home, /<h3 id="servico-2-t">Atendente de IA no seu site<\/h3>/);
-  assert.match(home, /<p id="servico-2-p">Seu cliente tira dúvidas sem esperar por você\. O&nbsp;atendente /);
+  assert.doesNotMatch(home, /servico-2-t/, 'o atendente saiu da oferta (dono, 03/12)');
 });
 
 /* o ouro entre páginas: o testar do package.json é lista fechada, então ele roda daqui (docs/testes/ouro-entre-paginas.test.mjs) */
