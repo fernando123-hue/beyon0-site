@@ -1039,6 +1039,17 @@ export const SABOTAGENS = [
     de: "if (it.material_bloqueado_apagar === true) r.material_bloqueado++;", para: "/* (sem a contagem) */" },
   { nome: '(G) /privacidade perde a regra dos 60 dias', fonte: 'privacidade.html', testes: ['docs/testes/privacidade-material.test.mjs'],
     de: 'o material fica guardado por 60 dias e depois é apagado', para: 'o material é apagado no dia seguinte' },
+  /* ---- a assinatura de e-mail (03/12) ---- */
+  { nome: '(assinatura) /privacidade volta a dizer, com outra redação, que o e-mail conta de onde veio o contato', fonte: 'privacidade.html', testes: ['docs/testes/privacidade-prazos.test.mjs'],
+    de: 'Os dados não são vendidos nem alugados.', para: 'O e-mail também informa de onde veio o contato. Os dados não são vendidos nem alugados.' },
+  { nome: '(assinatura) /privacidade deixa de dizer que a logo não serve para saber se o e-mail foi aberto', fonte: 'privacidade.html', testes: ['docs/testes/privacidade-prazos.test.mjs'],
+    de: 'e a Beyon Zero não as usa para saber se o', para: 'e a Beyon Zero as usa para saber se o' },
+  { nome: '(assinatura) o atalho do alto de /privacidade leva à seção errada', fonte: 'privacidade.html', testes: ['docs/testes/privacidade-prazos.test.mjs'],
+    de: 'href="#quando-procuramos"', para: 'href="#orcamento"' },
+  { nome: '(assinatura) a logo escura sai sem a liberação para ser carregada de fora', fonte: '_headers', testes: ['docs/testes/cabecalhos.test.mjs'],
+    de: '/assinatura/beyon-zero-escura.png', para: '/assinatura/beyon-zero-escur.png' },
+  { nome: '(assinatura) a montagem publica qualquer arquivo posto na pasta assinatura/', fonte: 'cloudflare/montar-publico.mjs', testes: ['docs/testes/publico.test.mjs'],
+    de: '/^assinatura\\/beyon-zero-(escura|clara)\\.png$/, ', para: '/^assinatura\\//, ' },
   { nome: '(C) a contestação revertida com projeto destrava sozinha (o pausado volta sem a mão)', arquivo: '20261119120000_seguranca_pagamentos.sql', testes: ['docs/testes/seguranca-pagamentos-banco.test.mjs'],
     de: "  r := app.pagamentos_aplicar_base(p);\n", para: "  r := app.pagamentos_aplicar_base(p);\n  if r ->> 'aplicado' = 'contestada_revertida' then update app.projetos set status = 'em_producao' where status = 'pausado' and id = (select pr.projeto_id from app.tentativas_pagamento t2 join app.pagamentos p2 on p2.id = t2.pagamento_id join app.propostas pr on pr.id = p2.proposta_id where t2.provedor = v_prov and t2.provedor_order_id = v_order); end if;\n" },
   /* ---- as revisões de 20/11: fronteira de 1 dia, a marca do estado (S1), o QR (S2), os passos (T1), o site parado (T2) ---- */

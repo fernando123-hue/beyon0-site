@@ -38,3 +38,68 @@ test('a página diz como o contato sai: WhatsApp à mão, e-mail pode ser autom�
   assert.doesNotMatch(texto, /envio um a um/);
   assert.match(texto, /com garantias \(uma mensagem por vez, limite de envios por dia, prazos curtos de guarda e oposição imediata/);
 });
+
+/* Dono, 03/12: o 1º e-mail não diz mais de onde veio o contato, e o botão da assinatura dele leva só a /orcamento. O WhatsApp à mão
+   ainda diz (captacao/mensagens/esqueleto/whatsapp.json: toda "apresentacao" aprovada tem {origem}). A origem e o jeito de parar ficam aqui */
+/* os remendos de quebra de linha (nbsp e o span que segura "e-mail" inteiro) saem antes: não são texto */
+const LIMPA = PAG.replace(/<span class="priv__junto">([^<]*)<\/span>/g, '$1').replace(/&nbsp;/g, ' ');
+const semTags = html => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+/* nenhuma frase, com a redação que for, pode afirmar que uma mensagem conta a origem, a não ser a do WhatsApp (sem falar de e-mail).
+   As negadas ("não diz") saem antes da conferência */
+const CONTA = '(?:diz|dizem|conta|contam|informa|informam|cita|citam|traz|trazem|explica|explicam)';
+const afirmaOrigem = new RegExp('(?<![\\p{L}])' + CONTA + '(?![\\p{L}])[^.]*?(?:de onde (?:veio|vem|achamos|tiramos|conseguimos|pegamos)|a origem)', 'iu');
+const negada = new RegExp('não ' + CONTA, 'giu');
+
+test('nenhuma frase diz que o e-mail, ou toda mensagem, conta de onde veio o contato', () => {
+  const culpadas = semTags(LIMPA).split(/(?<=[.!?])\s+/).filter(f => {
+    const limpa = f.replace(negada, 'NEGADO');
+    return afirmaOrigem.test(limpa) && !(/WhatsApp/.test(limpa) && !/e-mail/i.test(limpa));
+  });
+  assert.deepEqual(culpadas, []);
+});
+
+test('a página não promete que toda mensagem diz a origem; a origem e o como parar continuam nela', () => {
+  const texto = semTags(LIMPA);
+  assert.match(texto, /Dos dados do negócio, as mensagens citam no máximo o nome, o tipo e a cidade\./);
+  assert.match(texto, /A primeira mensagem de WhatsApp diz de onde veio o contato\./);
+  assert.match(texto, /com limite de envios por dia. Ele não diz de onde veio o contato: a origem é a explicada acima, em “De onde vem o contato”\./);
+  assert.match(texto, /De onde vem o contato: do cadastro público de empresas da Receita Federal/);
+  assert.match(texto, /responda “não” \(no WhatsApp\) ou “sair” \(no e-mail\) à própria mensagem/);
+});
+
+test('privacidade a um toque a partir de /orcamento, para onde o botão da assinatura do e-mail leva', () => {
+  assert.match(ler('orcamento.html'), /<footer class="footer orc-rodape">(?:(?!<\/footer>)[\s\S])*<a href="\/privacidade">Privacidade<\/a>/);
+});
+
+/* (revisão 03/12, M3) a seção de quem foi procurado ficava a 11 telas no celular (21 a 320 px): um atalho no alto leva até ela */
+test('logo depois de "Em uma frase", um atalho leva à seção de quando a Beyon Zero procura o negócio', () => {
+  assert.equal(PAG.split('id="quando-procuramos"').length - 1, 1);
+  assert.match(LIMPA, /<h2 id="quando-procuramos">Quando a Beyon Zero procura o seu negócio<\/h2>/);
+  assert.match(LIMPA, /<h2>Em uma frase<\/h2>\s*<p>(?:(?!<\/p>)[\s\S])*<\/p>\s*<p class="priv__atalho">Recebeu um e-mail ou uma mensagem nossa oferecendo um site\? <a href="#quando-procuramos">Veja de onde veio o contato e como pedir para parar\.<\/a><\/p>/);
+});
+
+/* (2ª revisão 03/12, N1) as âncoras caem em itens de lista, separados por um vão menor que a folga das âncoras: sem o recuo,
+   sobrava meia linha do item anterior no alto da tela. O item pousa a uma distância do alto que cabe dentro do vão */
+test('âncora em item de /privacidade pousa dentro do vão da lista, sem sobra do item anterior', () => {
+  const css = ler('privacidade.css');
+  const rem = re => Number((css.match(re) || [])[1]);
+  const folga = rem(/^html \{ scroll-padding-top: ([\d.]+)rem; \}/m);
+  const recuo = rem(/\.priv li\[id\] \{ scroll-margin-top: (-?[\d.]+)rem; \}/);
+  const vao = rem(/\.priv ul \{[^}]*gap: ([\d]*\.?\d+)rem/);
+  const pouso = folga + recuo;
+  assert.ok(pouso >= 0 && pouso <= vao, 'folga ' + folga + ' + recuo ' + recuo + ' = ' + pouso + 'rem; o vão é ' + vao + 'rem');
+});
+
+/* (revisão 03/12, M2) abrir o e-mail pede uma imagem a este site: a página diz. O que sustenta o "não usa para saber se foi aberto":
+   o endereço é fixo (captacao/mensagens/assinatura-email.mjs, sem parâmetro) e o pedido da imagem não passa por código nosso
+   (run_worker_first só /api/*, docs/testes/worker.test.mjs) */
+test('a página diz que a logo da assinatura é carregada deste site, o que a Cloudflare recebe e que não serve para saber se abriu', () => {
+  const secao = LIMPA.slice(LIMPA.indexOf('id="quando-procuramos"'));
+  const item = semTags((secao.slice(0, secao.indexOf('<h2')).match(/<li><strong>A logo na assinatura do e-mail:<\/strong>(?:(?!<\/li>)[\s\S])*<\/li>/) || [''])[0]);
+  for (const trecho of ['a logo no fim dos nossos e-mails é uma imagem guardada neste site',
+    'a Cloudflare, que hospeda o site, recebe dados técnicos desse pedido, como o endereço IP',
+    'em alguns programas, como o Gmail, quem pede a imagem é o servidor do próprio programa',
+    'Há uma versão escura e uma clara, as mesmas para todos: o endereço delas não identifica você nem o negócio',
+    'a Beyon Zero não as usa para saber se o e-mail foi aberto']) assert.ok(item.includes(trecho), 'o item da logo sem: ' + trecho);
+  assert.match(semTags(LIMPA), /ao abrir cada página, como todo servidor de internet, e ao carregar a logo da assinatura dos nossos e-mails/);
+});

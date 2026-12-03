@@ -202,6 +202,12 @@ test('níveis: wrangler.jsonc, _headers, cloudflare/ e a trava anti-publicação
   assert.equal(nivelDoArquivo('wrangler.jsonc').motivo, 'deploy e cabeçalhos da Cloudflare');
   assert.equal(nivelDoArquivo('docs/testes/worker.test.mjs').nivel, 2, 'testes continuam nível 2');
 });
+/* (revisão 03/12, L5) as logos da assinatura de e-mail têm regra própria, no mesmo nível 3 de caminho sem regra: o endereço fica
+   dentro de e-mail já enviado, e trocar o arquivo muda o que a pessoa vê nele */
+test('níveis: assinatura/ está classificada, no nível 3', () => {
+  for (const a of ['assinatura/beyon-zero-escura.png', 'assinatura/beyon-zero-clara.png', 'assinatura/outra.png'])
+    assert.deepEqual(nivelDoArquivo(a), { nivel: 3, motivo: 'logos da assinatura de e-mail: endereço fixo dentro de e-mail já enviado' }, a);
+});
 
 test('recheque: prosa com "Wrangler" e "deploy" soltos (sem ser comando) não é achado', () => {
   for (const b of ['Aviso do Wrangler no deploy do topo', 'o Wrangler faz o deploy so depois do dono', `rodar ${W} dev; depois o deploy`])

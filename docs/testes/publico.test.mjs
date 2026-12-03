@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
 import { montarPublico, ehPublico } from '../../cloudflare/montar-publico.mjs';
 
 const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
@@ -126,4 +127,48 @@ test('sitemap.xml: o lastmod de cada página não é anterior ao último commit 
 test('domínio único (C1): o endereço que a página de resumo imprime é o do DOMINIO', () => {
   const impresso = lerRaiz('resumo.html').match(/<p class="r-impresso">([^<]*)<\/p>/);
   assert.ok(impresso && impresso[1].includes(HOST_DO_DOMINIO), 'resumo impresso: ' + (impresso && impresso[1]));
+});
+
+/* A ASSINATURA DE E-MAIL (dono, 03/12): dois PNG fixos que o programa de e-mail baixa daqui. 360×68 (aparecem a 180×34), o fundo
+   embutido na imagem (onde o programa não troca de modo, a logo nunca some) e a logo sem tocar a borda (sem corte). Só estes dois
+   arquivos sobem da pasta assinatura/ */
+const ASSINATURA = { 'assinatura/beyon-zero-escura.png': [0, 0, 0], 'assinatura/beyon-zero-clara.png': [255, 255, 255] };
+/* PNG RGB de 8 bits sem entrelaçamento: o bastante para estes dois, sem dependência */
+function lerPng(buf) {
+  assert.equal(buf.toString('latin1', 1, 4), 'PNG');
+  const [largura, altura, bits, cor, entrelace] = [buf.readUInt32BE(16), buf.readUInt32BE(20), buf[24], buf[25], buf[28]];
+  const blocos = [];
+  for (let i = 8; i < buf.length; i += 12 + buf.readUInt32BE(i)) blocos.push([buf.toString('latin1', i + 4, i + 8), buf.subarray(i + 8, i + 8 + buf.readUInt32BE(i))]);
+  assert.deepEqual([bits, cor, entrelace], [8, 2, 0], 'RGB de 8 bits, sem canal alfa e sem entrelaçamento');
+  assert.ok(!blocos.some(([n]) => n === 'tRNS'), 'sem cor transparente');
+  const cru = inflateSync(Buffer.concat(blocos.filter(([n]) => n === 'IDAT').map(([, d]) => d)));
+  const passo = largura * 3;
+  const px = Buffer.alloc(passo * altura);
+  for (let y = 0; y < altura; y += 1) {
+    const filtro = cru[y * (passo + 1)];
+    for (let x = 0; x < passo; x += 1) {
+      const a = x >= 3 ? px[y * passo + x - 3] : 0, b = y ? px[(y - 1) * passo + x] : 0, c = x >= 3 && y ? px[(y - 1) * passo + x - 3] : 0;
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      const soma = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][filtro];
+      px[y * passo + x] = (cru[y * (passo + 1) + 1 + x] + soma) & 255;
+    }
+  }
+  return { largura, altura, ponto: (x, y) => [...px.subarray(y * passo + x * 3, y * passo + x * 3 + 3)] };
+}
+test('assinatura de e-mail: os dois PNG sobem, 360×68, opacos, com o fundo embutido, o nome legível e sem corte', () => {
+  const destino = fs.mkdtempSync(path.join(os.tmpdir(), 'publico-ass-'));
+  const saida = montarPublico({ raiz: RAIZ, destino, arquivos: versionados });
+  assert.deepEqual(saida.filter(a => a.startsWith('assinatura/')).sort(), Object.keys(ASSINATURA).sort());
+  for (const [arq, fundo] of Object.entries(ASSINATURA)) {
+    const { largura, altura, ponto } = lerPng(fs.readFileSync(path.join(destino, arq)));
+    assert.deepEqual([largura, altura], [360, 68], arq);
+    for (let x = 0; x < largura; x += 1) for (const y of [0, altura - 1]) assert.deepEqual(ponto(x, y), fundo, arq + ': borda ' + x + ',' + y);
+    for (let y = 0; y < altura; y += 1) for (const x of [0, largura - 1]) assert.deepEqual(ponto(x, y), fundo, arq + ': borda ' + x + ',' + y);
+    /* a palavra "Beyon" contrasta forte com o fundo (a arte trocada, escura no preto ou clara no branco, não passa) */
+    let fortes = 0;
+    for (let x = 80; x < 230; x += 1) for (let y = 0; y < altura; y += 1) if (Math.abs(ponto(x, y)[0] - fundo[0]) > 200) fortes += 1;
+    assert.ok(fortes > 600, arq + ': o nome mal aparece sobre o fundo (' + fortes + ' pontos fortes)');
+  }
+  fs.rmSync(destino, { recursive: true, force: true });
+  for (const a of ['assinatura/outro.png', 'assinatura/x.html', 'assinatura/beyon-zero-escura.png.bak', 'assinatura/a/beyon-zero-clara.png']) assert.equal(ehPublico(a), false, a);
 });
