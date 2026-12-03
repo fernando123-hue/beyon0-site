@@ -192,7 +192,7 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
     'a revisão do que um programa decidiu sozinho', 'Autoridade Nacional de Proteção de Dados (ANPD)',
     /* 3ª revisão: a visita ao exemplo é contada, o que o "privacidade" faz com o pedido de parar, e a caixa desativada */
     'a Beyon Zero anota no registro do negócio que o exemplo foi aberto', 'onde a Cloudflare também recebe dados técnicos de quem abre e conta as visitas',
-    'o bloqueio é feito na hora; nos outros casos, a pessoa confere', 'o endereço não existe ou a caixa foi desativada', 'As duas avaliações (do primeiro contato e da leitura das respostas)',
+    'se a mensagem inteira for um pedido claro, não houve conversa antes e você não é cliente, o bloqueio é feito na hora; nos outros casos, a pessoa confere','o endereço não existe ou a caixa foi desativada', 'As duas avaliações (do primeiro contato e da leitura das respostas)',
     'não copia o assunto nem o texto', 'No registro do negócio fica também o que aconteceu', 'entra na lista de bloqueio',
     'Leitura das respostas aos nossos e-mails por um programa: o legítimo interesse (artigo 7º, inciso IX)', 'os e-mails que mandamos a você e as suas respostas ficam na caixa']) assert.ok(priv.includes(trecho), 'privacidade sem: ' + trecho);
   assert.ok(!/Um pedido claro para parar é atendido na hora|nunca o endereço, o assunto ou o texto|abre só o que é resposta/.test(priv), 'a privacidade promete mais do que o leitor faz');
