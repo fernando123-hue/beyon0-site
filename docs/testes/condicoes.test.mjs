@@ -186,7 +186,10 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
   /* 03/12: o leitor automático das respostas por e-mail está na política antes de ser ligado */
   for (const trecho of ['um programa da Beyon Zero pode ler a resposta', 'sem inteligência artificial', 'por 90 dias', 'pedir que uma pessoa reveja o que o programa decidiu',
     /* revisão de 03/12: o texto diz o que o código faz, com as exceções, e tudo o que a leitura deixa guardado */
-    'o que vem de um endereço para o qual escrevemos ou o que responde a um e-mail nosso', 'não houve conversa antes e você não é cliente', 'Respostas automáticas, como a de férias, são deixadas de lado',
+    'as mensagens vindas de um endereço para o qual escrevemos, mesmo que tratem de outro assunto', 'para quem vira cliente, ele não é apagado automaticamente', 'não houve conversa antes e você não é cliente', 'sem mensagem de volta',
+    'uma única vez, o link do exemplo de site', 'vinda do mesmo e-mail', 'como o aviso de férias, é deixado de lado, a não ser que pareça trazer um pedido para parar', 'Mensagem com “privacidade” no assunto vai sempre para uma pessoa olhar',
+    'ou o e-mail voltou ou não foi entregue', 'essa limpeza não apaga o que está no Gmail', 'o site de exemplo com o nome, o tipo e a cidade do negócio, publicado na Cloudflare',
+    'a revisão do que um programa decidiu sozinho', 'Autoridade Nacional de Proteção de Dados (ANPD)',
     'não copia o assunto nem o texto', 'No registro do negócio fica também o que aconteceu', 'entra na lista de bloqueio',
     'Leitura das respostas aos nossos e-mails por um programa: o legítimo interesse (artigo 7º, inciso IX)', 'os e-mails que mandamos a você e as suas respostas ficam na caixa']) assert.ok(priv.includes(trecho), 'privacidade sem: ' + trecho);
   assert.ok(!/Um pedido claro para parar é atendido na hora|nunca o endereço, o assunto ou o texto|abre só o que é resposta/.test(priv), 'a privacidade promete mais do que o leitor faz');
