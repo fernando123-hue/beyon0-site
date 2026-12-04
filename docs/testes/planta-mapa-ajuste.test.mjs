@@ -87,6 +87,18 @@ test('"sai" nunca tira o nó do site, do hoje, da trava nem da origem (só açã
   assert.ok(tirou >= 6, 'o teste não passa vazio (' + tirou + ' saídas)');
 });
 
+/* (03/12) com a oferta menor, os planos prontos deixaram de trazer o site com o desenho de uma peça: o caso é montado aqui */
+test('"sai" não tira o nó do site nem quando o desenho dele é o da peça', () => {
+  const no = (id, papel, icone) => ({ id, papel, icone, titulo: 'Passo ' + id, frase: 'Uma frase de teste com o tamanho certo' });
+  const plano = congelarFundo({
+    estrutura: 'caminho', nos: [no('a', 'site', 'catalogo'), no('b', 'acao', 'formulario'), no('c', 'acao', 'mensagem')],
+    setas: [{ de: 'a', para: 'b', rotulo: 'segue' }, { de: 'b', para: 'c', rotulo: 'segue' }, { de: 'c', para: 'objetivo', rotulo: 'chega' }],
+    objetivo: { titulo: 'Pedido feito', frase: 'O pedido chega completo para quem atende' }, fecho: 'Um fecho de teste com o tamanho mínimo certo.'
+  });
+  assert.equal(F.validarFormaMapa(plano).ok, true, 'o plano de partida é válido');
+  assert.deepEqual(A.aplicarAjuste(plano, { acao: 'sai', peca: 'catalogo' }), { ok: false, motivo: 'nao_tem' });
+});
+
 test('o que estouraria os limites não vira rascunho: 6 nós, 5 camadas, 2 ajustados (o Zero assume no turno)', () => {
   const no = (id, papel, icone) => ({ id, papel, icone, titulo: 'Passo ' + id, frase: 'Uma frase de teste com o tamanho certo' });
   /* um caminho de 4 nós = 5 camadas com o objetivo: qualquer nó novo no meio faria 6 */
