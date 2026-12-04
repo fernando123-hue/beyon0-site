@@ -30,7 +30,7 @@ test('quebras por faixa: as classes existem, nascem escondidas e a regra do comp
   const css = base();
   assert.match(css, /\.br-xs, \.br-s, \.br-m, \.br-l \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 384\.98px\) \{ \.br-xs \{ display: inline; \} \}/);
-  assert.match(css, /@media \(min-width: 385px\) and \(max-width: 620px\) \{ \.br-s \{ display: inline; \} \}/);
+  assert.match(css, /@media \(min-width: 385px\) and \(max-width: 539\.98px\) \{ \.br-s \{ display: inline; \} \}/);   /* (de 540 em diante o equilíbrio de linhas já quebra bem: "quem procura / o seu negócio") */
   assert.match(css, /@media \(min-width: 621px\) and \(max-width: 980px\) \{ \.br-m \{ display: inline; \} \}/);
   assert.ok(css.indexOf('.br-xs, .br-s, .br-m, .br-l { display: none; }') < css.indexOf('.br-l { display: inline; }'), 'a regra que mostra a .br-l vem depois da que esconde');
   assert.match(css, /\.junto \{ display: inline-block; \}/);
@@ -42,16 +42,59 @@ test('início: os h2 de Serviços e Como funciona quebram por sentido', () => {
   assert.match(h, /<h2 id="metodo-titulo">Primeiro entendemos <span class="junto">o problema\.<\/span><br \/> Depois construímos\.<\/h2>/);
 });
 
+test('início: o h2 de Garantias não termina linha em "que" nem em "em" na tela estreita (a letra de 28 px mudava o equilíbrio a 347 a 359)', () => {
+  const h = semComentarios(ler('index.html'));
+  assert.match(h, /<h2 id="garantias-titulo">Compromissos<br class="br-xs" \/> que valem<br class="br-xs" \/> em todo projeto\.<\/h2>/);
+});
+
+test('título animado: a quebra escondida sai como comentário, não como <span> (com o <span> duas linhas subiam num bloco só)', () => {
+  const js = semComentarios(ler('js/anima.js'));
+  assert.match(js, /br\.parentNode\.replaceChild\(document\.createComment\('br:' \+ br\.className\), br\)/);
+  assert.match(js, /createTreeWalker\(el, NodeFilter\.SHOW_COMMENT\)/, 'ao voltar, o comentário vira <br> de novo');
+  assert.doesNotMatch(js, /data-br/);
+});
+
 test('sites: fecho, pergunta do domínio e linha de cima quebram por sentido', () => {
   const h = semComentarios(ler('sites.html'));
   assert.match(h, /<h2 id="contato-titulo">Me conte<br \/> o que seu site<br \/> precisa <em data-palavras="resolver\|mostrar\|vender">resolver<\/em>\.<\/h2>/);
-  assert.match(h, /<span class="qa__q">Domínio e hospedagem:<br \/> quanto custa por mês e&nbsp;quem&nbsp;paga\?<\/span>/);
+  assert.match(h, /<span class="qa__q">Domínio e hospedagem:<br \/> quanto custa por&nbsp;mês e&nbsp;quem&nbsp;paga\?<\/span>/);   /* ("por mês" junto: o equilíbrio de linhas separava os dois a 375 e 390) */
   assert.match(h, /<span>Criação de sites<span class="hero__sep"> · <\/span>institucional e landing page<\/span>/);
   assert.match(base(), /\.hero__sep \{ display: block; height: 0; overflow: hidden; \}/);
 });
 
-test('o título do fecho encolhe com a tela abaixo de 375 ("o que seu site / precisa resolver" sem palavra solta a mais)', () => {
-  assert.match(semComentarios(ler('css/componentes.css')), /@media \(max-width: 375px\) \{ \.conversa h2 \{ font-size: 11\.2vw; \} \}/);   /* (só ali: acima disso a fonte grande do aparelho continua valendo) */
+test('sites: "Quatro passos," fica na primeira linha e "e você acompanha todos" não se parte fora do sentido', () => {
+  const h = semComentarios(ler('sites.html'));
+  assert.match(h, /<h2 id="metodo-titulo">Quatro passos,<br \/> e você<br class="br-xs br-s br-l" \/> acompanha todos\.<\/h2>/);   /* (com <br>: o espaço fixo e o .junto desfaziam a animação do título) */
+});
+
+test('o título do fecho de /sites encolhe com a tela abaixo de 375 ("o que seu site / precisa resolver" sem palavra solta a mais)', () => {
+  assert.match(semComentarios(ler('css/componentes.css')), /@media \(max-width: 375px\) \{ #contato-titulo \{ font-size: 11\.2vw; \} \}/);   /* (só ali: acima disso a fonte grande do aparelho continua valendo) */
+});
+
+test('o fecho do início não encolhe junto: a regra é só do título de /sites (a letra menor não mudava linha nenhuma ali)', () => {
+  assert.doesNotMatch(semComentarios(ler('css/componentes.css')), /\.conversa h2 \{ font-size: 11\.2vw/);
+  assert.doesNotMatch(ler('index.html'), /id="contato-titulo"/);
+});
+
+test('tela estreita: o título de seção continua menor que o h1, e abaixo de 360 desce para 28 px', () => {
+  const css = base(), tokens = semComentarios(ler('css/tokens.css'));
+  const regra = css.match(/@media \(max-width: 359px\) \{ \.section__head h2 \{ font-size: ([\d.]+)rem; \} \}/);
+  assert.ok(regra, 'css/base.css: falta o degrau do h2 de seção abaixo de 360');
+  assert.equal(regra[1], '1.75');
+  const h1 = css.match(/\.hero--longo h1 \{ font-size: clamp\(([\d.]+)rem, ([\d.]+)vw, ([\d.]+)rem\);/).slice(1).map(Number);
+  const h2 = tokens.match(/--fs-h2: clamp\(([\d.]+)rem, ([\d.]+)rem \+ ([\d.]+)vw, ([\d.]+)rem\);/).slice(1).map(Number);
+  const prende = (min, v, max) => Math.min(Math.max(v, min), max);
+  for (const w of [320, 330, 340, 359, 360, 375, 390, 412, 540, 620]) {
+    const tituloDaPagina = prende(h1[0] * 16, h1[1] * w / 100, h1[2] * 16);
+    const tituloDeSecao = w <= 359 ? Number(regra[1]) * 16 : prende(h2[0] * 16, h2[1] * 16 + h2[2] * w / 100, h2[3] * 16);
+    assert.ok(tituloDeSecao < tituloDaPagina, `a ${w}: h2 ${tituloDeSecao} px contra h1 ${tituloDaPagina} px`);
+  }
+});
+
+test('linha de cima de /sites: só se divide abaixo de 412; dali para cima cabe numa linha, com o "·"', () => {
+  const css = base();
+  assert.match(css, /@media \(max-width: 411\.98px\) \{ \.hero__sep \{/);
+  assert.equal(css.match(/\.hero__sep \{/g).length, 1, 'uma regra só para o separador');
 });
 
 test('sites, exemplo:"em 1 minuto", "na hora" e "seu horário" não se partem; o texto é o mesmo', () => {
@@ -60,12 +103,12 @@ test('sites, exemplo:"em 1 minuto", "na hora" e "seu horário" não se partem; o
   assert.ok(bloco, 'js/peca-sites.js: juntar() sumiu');
   const juntar = vm.runInNewContext(bloco[0] + '\njuntar;');
   const casos = {
-    ': o cliente encontra, entende e chama em 1 minuto.': ': o cliente encontra, entende e chama em 1 minuto.',
-    'chama em 1 minuto': 'chama em 1 minuto',
-    ': o serviço certo, com orçamento na hora.': ': o serviço certo, com orçamento na hora.',
-    ': peça seu horário pelo celular.': ': peça seu horário pelo celular.',
-    ': o que você procura, a um clique.': ': o que você procura, a um clique.',
-    ': associe-se sem sair de casa.': ': associe-se sem sair de casa.',
+    ': o cliente encontra, entende e chama em 1 minuto.': ': o cliente encontra, entende e chama em\u00a01\u00a0minuto.',
+    'chama em 1 minuto': 'chama em\u00a01\u00a0minuto',
+    ': o serviço certo, com orçamento na hora.': ': o serviço certo, com orçamento na\u00a0hora.',
+    ': peça seu horário pelo celular.': ': peça seu\u00a0horário pelo celular.',
+    ': o que você procura, a um clique.': ': o que você procura, a\u00a0um\u00a0clique.',
+    ': associe-se sem sair de casa.': ': associe-se sem sair de\u00a0casa.',
     'Studio Aurora': 'Studio Aurora'
   };
   for (const [entra, sai] of Object.entries(casos)) assert.equal(juntar(entra), sai);
@@ -76,12 +119,23 @@ test('sites, exemplo:"em 1 minuto", "na hora" e "seu horário" não se partem; o
 test('resumo: o título quebra depois de "de IA", o "Voltar ao site" não se parte e os dois vãos do risco se igualam', () => {
   const h = semComentarios(ler('resumo.html')), css = semComentarios(ler('resumo.css'));
   assert.match(h, /<h1>O atendente de&nbsp;IA <br \/>vai ser&nbsp;testado <em>primeiro&nbsp;aqui<\/em>\.<\/h1>/);
-  assert.match(css, /h1 \{ font-size: clamp\(1\.875rem, 8\.6vw, 2\.9rem\);/);
   assert.match(css, /\.r-nav \{[^}]*flex-wrap: wrap;/);
   assert.match(css, /\.r-nav__voltar \{[^}]*white-space: nowrap;/);
-  assert.match(css, /@media \(max-width: 380px\) \{ \.r-nav__voltar \{ font-size: \.66rem; letter-spacing: \.04em; \} \}/);   /* (a 360 fica ao lado da logo) */
   assert.match(css, /\.r-cta \{ padding: 2\.7rem 0 1rem; \}/);
   assert.match(css, /\.r-btn \{[^}]*margin-top: 0;/);
+});
+
+test('resumo: o título só encolhe até 338, onde a quebra precisa; dali para cima fica no tamanho de sempre', () => {
+  const css = semComentarios(ler('resumo.css'));
+  assert.match(css, /h1 \{ font-size: clamp\(2\.1rem, 8vw, 2\.9rem\);/);
+  assert.match(css, /@media \(max-width: 338px\) \{ h1 \{ font-size: 1\.875rem; \} \}/);   /* (a 320, "O atendente de IA" numa linha) */
+  assert.ok(css.indexOf('h1 { font-size: clamp(2.1rem') < css.indexOf('@media (max-width: 338px) { h1 {'), 'o degrau estreito vem depois da regra geral, senão não vale');
+});
+
+test('resumo: o "Voltar ao site" só encolhe de 340 a 374; de 375 em diante já cabe no tamanho normal', () => {
+  const css = semComentarios(ler('resumo.css'));
+  assert.match(css, /@media \(min-width: 340px\) and \(max-width: 374\.98px\) \{ \.r-nav__voltar \{ font-size: \.66rem; letter-spacing: \.04em; \} \}/);
+  assert.equal(css.match(/@media[^{]*\{ \.r-nav__voltar \{/g).length, 1, 'nenhuma outra faixa mexe no "Voltar ao site"');
 });
 
 test('imagem de compartilhamento: a descrição fala da imagem real (só a marca), sem anunciar o que está fora da oferta', () => {

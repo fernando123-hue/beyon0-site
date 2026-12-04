@@ -12,11 +12,12 @@ h1 { font-size: clamp(2.6rem, 13vw, 4rem); line-height: .96; letter-spacing: -.0
 h2 { font-size: var(--fs-h2); line-height: 1.04; letter-spacing: -.03em; max-width: 22ch; }
 h3 { font-size: var(--h3-linha); font-weight: 400; line-height: 1.2; letter-spacing: -.015em; }   /* um peso só em todas as larguras (rodada 8) */
 /* QUEBRAS POR SENTIDO (acabamento do celular, 04/12): uma classe por faixa de largura, acumuláveis no mesmo <br>;
-   .br-xs até 384, .br-s de 385 a 620, .br-m de 621 a 980, .br-l no computador (regra logo abaixo). <br> e não
-   &nbsp; nos títulos animados: o SplitText junta o espaço fixo e a quebra se perdia */
+   .br-xs até 384, .br-s de 385 a 539, .br-m de 621 a 980, .br-l no computador (regra logo abaixo); de 540 a 620
+   o equilíbrio de linhas já quebra no sentido. <br> e não &nbsp; nos títulos animados: o SplitText junta o espaço
+   fixo e a quebra se perdia */
 .br-xs, .br-s, .br-m, .br-l { display: none; }
 @media (max-width: 384.98px) { .br-xs { display: inline; } }
-@media (min-width: 385px) and (max-width: 620px) { .br-s { display: inline; } }
+@media (min-width: 385px) and (max-width: 539.98px) { .br-s { display: inline; } }
 @media (min-width: 621px) and (max-width: 980px) { .br-m { display: inline; } }
 /* trecho que anda junto: só se parte quando sozinho já não cabe na linha (nunca alarga a tela) */
 .junto { display: inline-block; }
@@ -48,6 +49,8 @@ p em, li em { font-style: normal; font-weight: 500; color: var(--t1); }
 /* ---- LAYOUT — três respiros ---- */
 .section { max-width: var(--maxw); margin: 0 auto; padding: var(--sp-2) var(--pad) clamp(24px, 5vw, 48px); }
 .section__head { margin-bottom: clamp(24px, 4vw, 48px); }
+/* tela de 320 a 359: o h1 longo chega a 30 px, e o título de seção fica um degrau abaixo dele */
+@media (max-width: 359px) { .section__head h2 { font-size: 1.75rem; } }
 /* o deslocamento das âncoras vem só do scroll-padding-top do html (o
    scroll-margin das seções somava e o clique caía 80px mais baixo) */
 #perdas.section { padding-top: var(--sp-1); }       /* puxa a rolagem depois do hero (a home abre com "Onde o cliente se perde") */
@@ -318,7 +321,7 @@ html:not(.js) .barra.is-oculta { transform: none; opacity: 1; pointer-events: au
 .hero__sub { color: var(--t2); max-width: 38ch; font-size: clamp(1rem, .9rem + .5vw, 1.3125rem); line-height: 1.5; margin-bottom: 1.4rem; }
 /* o hero longo (Automação): h1 de 4 linhas em 390 em vez de 5 */
 .hero--longo h1 { font-size: clamp(1.875rem, 9.4vw, 3rem); line-height: 1.04; letter-spacing: -.028em; }   /* (segue a tela até 320: o piso de 36 px quebrava "O atendente / de IA" e dava 3 linhas à frase "Sites que explicam o seu negócio") */
-@media (max-width: 620px) { .hero__sep { display: block; height: 0; overflow: hidden; } }   /* no celular a linha de cima quebra no lugar do "·", que ficava pendurado no fim */
+@media (max-width: 411.98px) { .hero__sep { display: block; height: 0; overflow: hidden; } }   /* onde a linha de cima não cabe inteira, ela quebra no lugar do "·", que ficava pendurado no fim; de 412 em diante cabe numa linha */
 .hero__actions { display: flex; flex-direction: column; gap: .5rem; }
 .hero__actions .btn { width: 100%; }
 /* no celular o segundo CTA vira link de texto: um botão só na primeira tela */
