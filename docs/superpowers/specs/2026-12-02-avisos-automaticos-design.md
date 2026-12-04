@@ -121,3 +121,26 @@ diferente e, por tocar `wrangler.jsonc`, o "sim" do dono no push.
    resposta não há o que implementar.
 2. O lembrete do restante pode sair sozinho no 2º e no 3º dia, mesmo sem a suspensão automática?
 3. Os textos atuais do painel servem de base, ou prefere reescrever antes?
+
+
+## Como ficou (04/12, primeira entrega: o servidor, desligado)
+
+Decisões do dono: saída A (o e-mail é pedido no passo do material, com o consentimento do cliente), lembretes sozinhos, textos do painel como base
+(o dono lê antes de ligar). Entregue: migration `20261204120000`, `api/_entrega/avisos-automaticos.mjs` (+ `avisos-textos.mjs`), a ação `aviso-email`
+e o passo na rotina diária. `BZ_AVISOS` fica vazio.
+
+Pontos que a revisão (04/12) fez entrar:
+- **A rotina só lê o que pode sair** (`app.rotinas_avisos_devidos`: tem e-mail, não saiu nesta ocorrência, não está reservado, menos de 3 falhas), então o teto
+  de 6 por rodada não é gasto por quem não deu e-mail.
+- **Ocorrência** = o "desde" da fila do painel. Uma nova prévia é outro aviso e sai de novo; a mesma ocorrência nunca sai duas vezes.
+- **Resultado incerto** (tempo esgotado, rede caída) PARA a insistência: o e-mail pode ter saído e repetir duplicaria. O aviso segue na fila do painel.
+  Cada tentativa leva um link e uma chave de idempotência novos (o Resend recusa a mesma chave com outro corpo).
+- **Orçamento**: 4 subpedidos por aviso, só começa um com folga para os 4 e para a retenção; a retenção roda antes dos avisos.
+- **Registro que o dono recusaria** (pedido bloqueado entre a reserva e o resultado): o e-mail já saiu; fica no log (sem dado pessoal) e a marca de enviado
+  impede o segundo.
+- **Retenção**: 30 dias depois de concluído ou encerrado; 90 dias se suspenso e parado.
+- Nomes das funções com prefixo que o transporte de produção aceita (`vendas_`, `rotinas_`): o PGlite dos testes não tem essa lista.
+
+Falta (segunda entrega): o campo na tela do material (celular primeiro, 320 e 390), a frase na página de privacidade (e-mail dos avisos, até 30 dias
+depois de concluído ou encerrado; revisão de voz) e, se valer a pena, o gancho imediato depois de prévia/no ar (hoje a rotina diária cobre em até 24 h).
+**Não ligar `BZ_ENTREGA` + `BZ_AVISOS` antes da página de privacidade e da leitura dos textos pelo dono.**

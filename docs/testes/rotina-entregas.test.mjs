@@ -165,3 +165,26 @@ test('B1: um item torto da lista de entregas NÃO some calado: a rotina registra
   assert.match(por.prazo_vencido.mensagem, /^1 entrega\(s\) com o prazo vencido/, 'o outro item continua contado');
   await db.exec('delete from app.alertas; delete from app.rotinas_execucoes');
 });
+
+test('avisos automáticos pela rotina diária: desligada nada sai; ligada (produção) o aviso devido de quem deu o e-mail sai uma vez e a retenção roda', async () => {
+  const c = await entregaEm(db, 'previa');
+  await rpc('vendas_aviso_email_salvar', { conversa_id: c.conversa_id, visitante_id: c.visitante_id, email: 'cliente@empresa.com.br' });
+  await forcarEntrega(db, c, { aviso_previa_desde: new Date().toISOString() });
+  const enviados = [];
+  const fetch = async (url, init) => { enviados.push({ url: String(url), corpo: JSON.parse(init.body) }); return new Response('{"id":"x"}', { status: 200 }); };
+  const chamar = env => executar(new Request('http://x/api/rotinas?acao=diaria', { headers: { authorization: 'Bearer ' + CRON, 'x-forwarded-for': '203.0.113.9' } }),
+    { CRON_SECRET: CRON, ...env }, { banco: rpc, armazem: { remover: async () => {} }, metricas: null, fetch });
+  const logs = [], orig = console.log; console.log = (...a) => logs.push(a.join(' '));
+  try {
+    await chamar({});   /* (sem BZ_AVISOS) */
+    await chamar({ BZ_AVISOS: 'ligado', RESEND_API_KEY: 're_chave_de_teste_123' });   /* (ligado, mas local: só vale em produção) */
+    assert.equal(enviados.length, 0, 'desligado ou fora de produção, nada sai');
+    const r = await chamar({ BZ_AVISOS: 'ligado', BZ_PLATAFORMA: 'cloudflare', RESEND_API_KEY: 're_chave_de_teste_123' });
+    assert.equal(r.status, 200);
+    assert.equal(enviados.length, 1); assert.deepEqual(enviados[0].corpo.to, ['cliente@empresa.com.br']);
+    await chamar({ BZ_AVISOS: 'ligado', BZ_PLATAFORMA: 'cloudflare', RESEND_API_KEY: 're_chave_de_teste_123' });
+    assert.equal(enviados.length, 1, 'a rotina seguinte não repete');
+  } finally { console.log = orig; }
+  assert.ok(logs.some(l => /"avisos":\{"enviados":1/.test(l)), 'o resumo dos avisos entra no log da rotina: ' + logs.join(' | ').slice(0, 400));
+  assert.ok(!logs.join('\n').includes('cliente@empresa.com.br'), 'o log da rotina não leva o e-mail');
+});

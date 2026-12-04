@@ -98,16 +98,17 @@ export async function executar(request, env, deps = {}) {
     if (entregas.ilegiveis > 0) falhas.push(entregas.ilegiveis + ' entrega(s) com prazo ilegível (veja "entregas.mjs listar")');
   }
   catch (e) { falhou('entregas', e); }
-  /* (avisos automáticos, 04/12; spec 2026-12-02) os avisos devidos que a fila do painel traz, por e-mail, para quem informou o e-mail no passo do material. Só com
-     BZ_AVISOS=ligado em produção; até 6 avisos por rotina (cada um gasta até 4 subpedidos, dentro do orçamento). O que o evento do painel já mandou não repete (a reserva) */
-  let avisos = null;
-  if (avisosLigados(env)) {
-    try { avisos = await enviarAvisos({ banco, env, enviador: criarEnviador({ chave: env.RESEND_API_KEY, fetch: deps.fetch }).contado(gasto.contar) }); }
-    catch (e) { falhou('avisos', e); }
-  }
-  /* a retenção do e-mail dos avisos (30 dias depois de concluído ou encerrado). Migration ainda não aplicada não é falha da rotina: só não há e-mail para apagar */
+  /* a retenção do e-mail dos avisos (30 dias depois de concluído ou encerrado), ANTES dos avisos: é 1 subpedido que não pode faltar. Migration ainda não aplicada
+     não é falha da rotina: só não há e-mail para apagar */
   try { await banco('rotinas_avisos_reter', {}); }
   catch (e) { if (!(e && (e.codigo === 'PGRST202' || e.codigo === '42883'))) falhou('retenção dos avisos', e); }
+  /* (avisos automáticos, 04/12; spec 2026-12-02) os avisos devidos que a fila do painel traz, por e-mail, para quem informou o e-mail no passo do material. Só com
+     BZ_AVISOS=ligado em produção; até 6 avisos por rotina, cada um com 4 subpedidos e só se sobrar folga (gasto.restantes). O que o evento do painel já mandou não repete (a reserva) */
+  let avisos = null;
+  if (avisosLigados(env)) {
+    try { avisos = await enviarAvisos({ banco, env, enviador: criarEnviador({ chave: env.RESEND_API_KEY, fetch: deps.fetch }).contado(gasto.contar), restantes: gasto.restantes }); }
+    catch (e) { falhou('avisos', e); }
+  }
   const metricas = deps.metricas || bancoMetricas(env);
   if (metricas && metricas.ligado) {
     try { await gasto.contar(iso => metricas.apagarAntigos(iso))(new Date(Date.now() - RETENCAO_METRICAS_DIAS * 864e5).toISOString()); }

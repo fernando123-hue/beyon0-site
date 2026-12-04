@@ -203,13 +203,20 @@ test('avisos: o e-mail sai do banco 30 dias depois de concluído ou encerrado, e
   assert.equal((await entregaDe(velha)).aviso_email, null);
   assert.equal((await entregaDe(recente)).aviso_email, 'a@b.com', 'concluída há pouco fica');
   assert.equal((await entregaDe(aberta)).aviso_email, 'a@b.com', 'pedido aberto nunca perde o e-mail por idade');
+  /* suspenso e nunca retomado: 90 dias (a promessa não pode depender de o pedido chegar a "concluída") */
+  const suspensa = await entregaEm(db, 'suspensa'), suspensaRecente = await entregaEm(db, 'suspensa');
+  for (const c of [suspensa, suspensaRecente]) await db.query("update app.entregas set aviso_email = 'a@b.com', aviso_email_em = now() where conversa_id = $1", [c.conversa_id]);
+  await db.query("update app.entregas set updated_at = now() - interval '91 days' where conversa_id = $1", [suspensa.conversa_id]);
+  await rpc('rotinas_avisos_reter', {});
+  assert.equal((await entregaDe(suspensa)).aviso_email, null);
+  assert.equal((await entregaDe(suspensaRecente)).aviso_email, 'a@b.com');
 });
 
 test('avisos: só o service_role executa as funções e a tabela de reservas é fechada', async () => {
   for (const papel of ['anon', 'authenticated']) {
     for (const [f, p] of [['vendas_aviso_email_salvar', { conversa_id: randomUUID(), visitante_id: randomUUID(), email: 'a@b.com' }],
       ['vendas_aviso_reservar', { org_slug: ORG_SLUG, conversa_id: randomUUID(), momento: 'previa' }],
-      ['vendas_aviso_resultado', { org_slug: ORG_SLUG, conversa_id: randomUUID(), momento: 'previa', enviado: true }], ['rotinas_avisos_reter', {}]]) {
+      ['vendas_aviso_resultado', { org_slug: ORG_SLUG, conversa_id: randomUUID(), momento: 'previa', enviado: true }], ['rotinas_avisos_reter', {}], ['rotinas_avisos_devidos', { org_slug: ORG_SLUG }]]) {
       const e = await erroDe(como(db, papel, q => q(`select app.${f}($1::jsonb)`, [JSON.stringify(p)])));
       assert.equal(e?.codigo, '42501', papel + ' não executa ' + f);
     }
@@ -263,7 +270,7 @@ test('avisos (enviador): o aviso devido sai UMA vez, com o link de retomada, e a
   const { init, corpo } = f.chamadas[0];
   assert.deepEqual(corpo.to, ['cliente@empresa.com.br']);
   assert.equal(corpo.subject, 'A prévia do seu site está pronta');
-  assert.equal(init.headers['idempotency-key'], 'aviso/' + c.conversa_id + '/previa');
+  assert.match(init.headers['idempotency-key'], new RegExp('^aviso/' + c.conversa_id + '/previa/[0-9a-f]{16}$'));
   const codigo = corpo.text.match(/#retomar=([A-Za-z0-9_-]+)/)?.[1];
   assert.ok(codigo, corpo.text);
   assert.ok(corpo.text.startsWith('Olá,') && corpo.text.includes('Beyon Zero') && corpo.html.includes('href="' + linkDaRetomada(codigo) + '"'));
@@ -280,10 +287,53 @@ test('avisos (enviador): sem e-mail o aviso fica na fila do painel e nada sai; c
   const sem = await previaDevida(null), com = await previaDevida('outro@empresa.com.br');
   const f = resendFalso();
   const r = await rodarAvisos(f, { conversaId: sem.conversa_id });
-  assert.equal(r.enviados, 0); assert.equal(r.sem_email, 1); assert.equal(f.chamadas.length, 0);
+  assert.equal(r.enviados, 0); assert.equal(f.chamadas.length, 0);
   assert.equal((await rpc('vendas_avisos_lista', { org_slug: ORG_SLUG })).itens.some(i => i.conversa_id === sem.conversa_id), true, 'segue na fila do painel');
   const r2 = await rodarAvisos(f, { conversaId: com.conversa_id });
   assert.equal(r2.enviados, 1); assert.deepEqual(f.chamadas.map(x => x.corpo.to[0]), ['outro@empresa.com.br']);
+});
+
+test('avisos (enviador): o teto por rodada só conta quem pode receber: pedidos sem e-mail não ocupam as vagas', async () => {
+  for (let i = 0; i < 4; i++) await previaDevida(null);   /* (mais antigos que o de baixo? todos "agora"; a ordem é pelo desde) */
+  const com = await previaDevida('ultimo@empresa.com.br');
+  await forcarEntrega(db, com, { aviso_previa_desde: new Date(Date.now() + 3600e3).toISOString() });   /* o mais novo da fila */
+  const f = resendFalso();
+  const r = await rodarAvisos(f, { maxItens: 1, conversaId: null });
+  assert.equal(r.enviados, 1); assert.equal(f.chamadas.length, 1);
+  assert.deepEqual(f.chamadas[0].corpo.to, ['ultimo@empresa.com.br'], 'mesmo sendo o último da fila, e o teto de 1, ele sai');
+  assert.equal((await rpc('rotinas_avisos_devidos', { org_slug: ORG_SLUG })).itens.some(i => i.conversa_id === com.conversa_id), false, 'e não volta');
+});
+
+test('avisos (enviador): uma nova ocorrência do mesmo aviso (outra prévia) é enviada de novo; a mesma ocorrência, não', async () => {
+  const c = await previaDevida();
+  const f = resendFalso();
+  assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id })).enviados, 1);
+  assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id })).enviados, 0);
+  /* o cliente pediu ajustes, a prévia v2 foi registrada: o aviso "prévia" volta a valer com outro "desde" */
+  await forcarEntrega(db, c, { aviso_previa_desde: new Date(Date.now() + 5000).toISOString() });
+  assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id })).enviados, 1, 'prévia nova, aviso novo');
+  assert.equal(f.chamadas.length, 2);
+  assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id })).enviados, 0);
+  assert.notEqual(f.chamadas[0].init.headers['idempotency-key'], f.chamadas[1].init.headers['idempotency-key']);
+});
+
+test('avisos (enviador): o envio que o registro do dono recusou fica no log (sem dado pessoal) e não se repete', async () => {
+  const c = await previaDevida();
+  const f = resendFalso();
+  const bancoQueRecusa = (nome, p) => nome === 'vendas_aviso_resultado' && p.enviado ? rpc(nome, p).then(r => ({ ...r, registro: { ok: false } })) : rpc(nome, p);
+  const { r, log } = await comLog(() => enviarAvisos({ banco: bancoQueRecusa, env: ENV_AVISOS, enviador: criarEnviador({ chave: ENV_AVISOS.RESEND_API_KEY, fetch: f.fetch }), conversaId: c.conversa_id }));
+  assert.equal(r.enviados, 1);
+  assert.match(log, /aviso enviado, mas não registrado/); assert.ok(!log.includes('cliente@empresa.com.br'));
+  assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id })).enviados, 0, 'a marca de enviado fica: nada de segundo e-mail');
+});
+
+test('avisos (enviador): sem folga no orçamento da rotina nenhum aviso começa (nunca para no meio, entre o envio e o registro)', async () => {
+  const c = await previaDevida();
+  const f = resendFalso();
+  const r = await rodarAvisos(f, { conversaId: c.conversa_id, restantes: () => 4 });
+  assert.equal(r.enviados, 0); assert.equal(r.sem_orcamento, 1); assert.equal(f.chamadas.length, 0);
+  assert.equal(await envioDe(c, 'previa'), undefined, 'nem reservou');
+  assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id, restantes: () => 5 })).enviados, 1);
 });
 
 test('avisos (enviador): recusa do Resend libera a reserva e conta a falha; três seguidas param a insistência', async () => {
@@ -293,25 +343,25 @@ test('avisos (enviador): recusa do Resend libera a reserva e conta a falha; trê
     for (let i = 0; i < 4; i++) await rodarAvisos(f, { conversaId: c.conversa_id });
   });
   assert.equal(f.chamadas.length, 3, 'a quarta rodada não tenta');
+  assert.equal(new Set(f.chamadas.map(x => x.init.headers['idempotency-key'])).size, 3, 'cada tentativa leva outro link e outra chave (o Resend recusa a mesma chave com outro corpo)');
   const e = await envioDe(c, 'previa');
   assert.equal(e.falhas, 3); assert.equal(e.enviado_em, null); assert.equal(e.reservado_ate, null);
   assert.ok(log.includes('aviso não saiu') && !log.includes('cliente@empresa.com.br'));
   assert.equal((await rpc('vendas_avisos_lista', { org_slug: ORG_SLUG })).itens.some(i => i.conversa_id === c.conversa_id), true, 'o dono ainda vê o aviso na fila');
 });
 
-test('avisos (enviador): tempo esgotado ou rede caída deixa a reserva (o e-mail pode ter saído): nada de segundo envio', async () => {
+test('avisos (enviador): tempo esgotado ou rede caída (o e-mail pode ter saído) PARA a insistência: o dono decide pela fila do painel', async () => {
   const c = await previaDevida();
   const erroTempo = Object.assign(new Error('t'), { name: 'TimeoutError' });
   const f = resendFalso(() => erroTempo);
   const { r } = await comLog(() => rodarAvisos(f, { conversaId: c.conversa_id }));
   assert.equal(r.incertos, 1); assert.equal(r.enviados, 0);
   const e = await envioDe(c, 'previa');
-  assert.ok(e.reservado_ate && !e.enviado_em && e.falhas === 0, 'reserva mantida');
+  assert.ok(!e.enviado_em && e.falhas === 3 && e.reservado_ate === null, 'parou de vez');
   const f2 = resendFalso();
-  assert.equal((await rodarAvisos(f2, { conversaId: c.conversa_id })).enviados, 0, 'a reserva ainda vale: não reenvia');
-  assert.equal(f2.chamadas.length, 0);
-  await db.query('update app.avisos_envios set reservado_ate = now() - interval \'1 minute\' where conversa_id = $1', [c.conversa_id]);
-  assert.equal((await rodarAvisos(f2, { conversaId: c.conversa_id })).enviados, 1, 'vencida a reserva, tenta de novo (o Resend deduplica pela mesma chave)');
+  assert.equal((await rodarAvisos(f2, { conversaId: c.conversa_id })).enviados, 0);
+  assert.equal(f2.chamadas.length, 0, 'nem agora nem depois: repetir poderia mandar o mesmo aviso duas vezes');
+  assert.equal((await rpc('vendas_avisos_lista', { org_slug: ORG_SLUG })).itens.some(i => i.conversa_id === c.conversa_id), true, 'segue na fila do painel');
 });
 
 test('avisos (enviador): falha do banco não derruba a rodada; o orçamento esgotado sobe; link de retomada que falha não deixa nada sair', async () => {
