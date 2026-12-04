@@ -13,7 +13,7 @@ import { planoPadrao } from '../../api/_vendas/planta-padrao.mjs';
 import { planoDoCaso } from '../../api/_vendas/mapa-padrao.mjs';
 import { custoUsd, RESERVA_USD, PAPEIS, TETOS } from '../../api/_ia/config.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const clone = o => JSON.parse(JSON.stringify(o));
 const NOMES5 = ['atualizar_briefing', 'estimar', 'pedir_contato', 'sugerir_solucao_ia', 'encaminhar_diagnostico'];
 const EIXOS = ['volume', 'repeticao', 'urgencia', 'pessoas', 'informacao'];

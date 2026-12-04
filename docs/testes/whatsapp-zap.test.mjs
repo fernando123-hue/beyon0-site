@@ -16,6 +16,8 @@ import { criarResponder, AVISO_IA } from '../../api/_whatsapp/responder.mjs';
 import { LIMITES_DE_TESTE } from './_pedido.mjs';
 
 const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+/* a última tabela que vendia o atendente de IA: devolver o item à tabela devolve a ferramenta (dono, 03/12) */
+const REGRAS_COM_ATENDENTE = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const DE_TELA = ['desenhar_planta', 'ler_caso', 'pedir_contato', 'encaminhar_diagnostico'];
 
 test('o prompt do site fica IGUAL (sem canal ou canal site); o do Zap é o do site + o bloco no fim', () => {
@@ -34,7 +36,9 @@ test('ferramentas no Zap: sem planta, leitura, pedir_contato e recado em toda et
     for (const n of DE_TELA) assert.ok(!zap.includes(n), String(etapa) + ' ' + n);
     assert.deepEqual(ferramentas(REGRAS, { etapa, planta: true, leitura: true, canal: 'site' }), ferramentas(REGRAS, { etapa, planta: true, leitura: true }));
   }
-  assert.deepEqual(ferramentas(REGRAS, { etapa: 'descoberta', canal: 'zap' }).map(f => f.name), ['atualizar_briefing', 'estimar', 'sugerir_solucao_ia', 'preparar_pedido']);   /* (Z1b) o pedido pelo Zap, no fim */
+  /* (Z1b) o pedido pelo Zap, no fim. (03/12) com a tabela do rascunho (v7) o atendente de IA está fora: sem sugerir_solucao_ia */
+  assert.deepEqual(ferramentas(REGRAS, { etapa: 'descoberta', canal: 'zap' }).map(f => f.name), ['atualizar_briefing', 'estimar', 'preparar_pedido']);
+  assert.deepEqual(ferramentas(REGRAS_COM_ATENDENTE, { etapa: 'descoberta', canal: 'zap' }).map(f => f.name), ['atualizar_briefing', 'estimar', 'sugerir_solucao_ia', 'preparar_pedido']);
 });
 
 /* um provedor que anota o que o modelo recebeu e responde pelo simulado */

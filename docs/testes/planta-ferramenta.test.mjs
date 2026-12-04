@@ -15,7 +15,7 @@ import { validarPlano } from '../../api/_vendas/planta-esquema.mjs';
 import { criarSimulada } from '../../api/_ia/simulado.mjs';
 import M from '../../js/orcamento-mapa-forma.js';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const clone = o => JSON.parse(JSON.stringify(o));
 const fx = n => clone(JSON.parse(fs.readFileSync(new URL('./fixtures/planta/' + n + '.json', import.meta.url), 'utf8')));
 const NOMES5 = ['atualizar_briefing', 'estimar', 'pedir_contato', 'sugerir_solucao_ia', 'encaminhar_diagnostico'];
@@ -493,7 +493,7 @@ test('plantaLigada: só "ligada" liga (o resto, inclusive "true", "1" e maiúscu
    oficial ficou sem a galeria: pedir uma peça nova ou tirar uma também redesenha */
 test('desenhar_planta: pedir uma peça nova no site (ou tirar uma) também redesenha o mapa', () => {
   const d = ferramentaPlanta().description;
-  assert.match(d, /pedir uma peça nova no site \(galeria, formulário, agendamento\) ou tirar uma/);
+  assert.match(d, /pedir uma peça nova no site \(galeria, formulário\) ou tirar uma/);
 });
 
 /* (revisão técnica, 29/11) o resultado da ferramenta mandava "diga em uma frase que montou o mapa", contra a meia frase do PREFIXO_PLANTA */

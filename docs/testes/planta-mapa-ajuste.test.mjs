@@ -10,7 +10,10 @@ import { planoDoCaso, CHAVES_DO_MAPA } from '../../api/_vendas/mapa-padrao.mjs';
 import { validarPlano } from '../../api/_vendas/planta-esquema.mjs';
 
 const require = createRequire(import.meta.url);
-const A = require('../../js/mapa-ajuste.js');
+/* (dono, 03/12) a MECÂNICA do ajuste é exercitada com a tabela que vende todas as peças (lista vazia do que está fora); o bloqueio do que saiu
+   da oferta tem teste próprio em oferta-caminhos.test.mjs */
+const MODULO = require('../../js/mapa-ajuste.js');
+const A = { ...MODULO, aplicarAjuste: (plano, ajuste) => MODULO.aplicarAjuste(plano, ajuste, []) };
 const F = require('../../js/orcamento-mapa-forma.js');
 
 const congelarFundo = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(congelarFundo); Object.freeze(o); } return o; };
@@ -156,9 +159,10 @@ test('entrada ruim nunca lança: plano inválido, ajuste sem forma, ação fora 
 test('rotear: palavras viram { acao, peca } só quando há UMA peça e nada ambíguo; o resto fica com o Zero (null)', () => {
   const casos = [
     ['quero também um formulário de pedido', { acao: 'entra', peca: 'formulario' }],
-    ['coloca a agenda online', { acao: 'entra', peca: 'agendamento' }],
-    ['põe o mapa de como chegar', { acao: 'entra', peca: 'mapa' }],
-    ['quero um catálogo com as peças', { acao: 'entra', peca: 'catalogo' }],
+    /* fora da oferta (dono, 03/12): não entram pelas palavras dela; tirar continua valendo, logo abaixo */
+    ['coloca a agenda online', null],
+    ['põe o mapa de como chegar', null],
+    ['quero um catálogo com as peças', null],
     ['adiciona uma galeria com os trabalhos', { acao: 'entra', peca: 'galeria' }],
     ['tira o agendamento', { acao: 'sai', peca: 'agendamento' }],
     ['pode remover o formulário', { acao: 'sai', peca: 'formulario' }],

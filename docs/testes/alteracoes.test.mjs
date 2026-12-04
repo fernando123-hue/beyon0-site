@@ -11,7 +11,7 @@ import { comFases } from './_motor-fases.mjs';
 import { contraste } from '../../api/_vendas/direcao.mjs';
 import { criarSimulada } from '../../api/_ia/simulado.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const BRIEFING = { negocio: { nome: 'Clínica Sorriso', segmento: 'odontologia', cidade: 'Niterói' }, servicos: ['Implantes', 'Clareamento'] };
 const ia = criarSimulada();
 async function tresDirecoes() {

@@ -28,6 +28,8 @@
   var ehObjeto = function (o) { return !!o && typeof o === 'object' && !Array.isArray(o); };
   /* a flag: com ela ligada o estado sempre traz planta_editavel (api/_vendas/fluxo.mjs); desligada, a chave nem existe */
   var ligada = function (E) { return ehObjeto(E) && typeof E.planta_editavel === 'boolean'; };
+  /* o que a tabela ativa não vende, quando o servidor manda (senão vale o padrão de js/mapa-ajuste.js: escondido) */
+  var foraDe = function (E) { return ehObjeto(E) && Array.isArray(E.fora_da_oferta) ? E.fora_da_oferta : undefined; };
 
   function criar(win) {
     var doc = win.document;
@@ -150,8 +152,8 @@
       if (!aj.falhou && !aj.oficial && st.E) ajustar(st.E);
       if (aj.falhou || !aj.oficial || aj.carga !== 'pronta' || !st.campo) return;
       try {
-        var texto = st.campo.value, pedido = texto.trim() ? win.BZMapaAjuste.rotear(texto) : null;
-        var r = pedido ? win.BZMapaAjuste.aplicarAjuste(aj.oficial, pedido) : null;
+        var texto = st.campo.value, pedido = texto.trim() ? win.BZMapaAjuste.rotear(texto, foraDe(st.E)) : null;
+        var r = pedido ? win.BZMapaAjuste.aplicarAjuste(aj.oficial, pedido, foraDe(st.E)) : null;
         if (r && r.ok) { desenharEsboco(r.plano, '', pedido); return; }
         /* (PR 3a) o esboço que veio da reação fica enquanto ela continua a MESMA frase (o texto de agora começa com o que foi lido) */
         if (!pedido && aj.doServidor && aj.esboco && texto.trim().indexOf(aj.doServidor) === 0 && !desdiz(texto.trim().slice(aj.doServidor.length))) return;
@@ -175,17 +177,17 @@
        o plano sai do mesmo aplicarAjuste (tabela fixa, revalidado), então o servidor só escolhe a peça, nunca o desenho */
     function prontoParaAjuste() { return !aj.falhou && !!aj.oficial && aj.carga === 'pronta' && !!st.campo && !!win.BZMapaAjuste && !!win.BZMapa; }
     function precisaDoServidor(texto) {
-      try { return typeof texto === 'string' && !!texto.trim() && prontoParaAjuste() && !aj.firme && win.BZMapaAjuste.rotear(texto) === null; }
+      try { return typeof texto === 'string' && !!texto.trim() && prontoParaAjuste() && !aj.firme && win.BZMapaAjuste.rotear(texto, foraDe(st.E)) === null; }
       catch (e) { falharAjuste(e); return false; }
     }
     function ajusteDoServidor(ajuste, texto) {
       try {
         if (!prontoParaAjuste() || aj.firme || typeof texto !== 'string') return false;
         var agora = st.campo.value.trim();
-        if (!agora || agora !== texto.trim() || win.BZMapaAjuste.rotear(agora) !== null) return false;
+        if (!agora || agora !== texto.trim() || win.BZMapaAjuste.rotear(agora, foraDe(st.E)) !== null) return false;
         /* (revisão técnica 1) a reação da frase de AGORA voltou sem ajuste ("nada", trava, limite): o esboço do servidor que estava na tela sai */
         if (!ehObjeto(ajuste)) { if (aj.doServidor && aj.esboco) voltarAoOficial(); return false; }
-        var r = win.BZMapaAjuste.aplicarAjuste(aj.oficial, { acao: ajuste.acao, peca: ajuste.peca });
+        var r = win.BZMapaAjuste.aplicarAjuste(aj.oficial, { acao: ajuste.acao, peca: ajuste.peca }, foraDe(st.E));
         if (!r || !r.ok) return false;
         desenharEsboco(r.plano, agora, { acao: ajuste.acao, peca: ajuste.peca });
         return aj.doServidor === agora;
@@ -294,7 +296,7 @@
     function rascunhoDoAjuste(ajuste) {
       try {
         if (!prontoParaAjuste() || !ehObjeto(ajuste) || typeof ajuste.acao !== 'string' || typeof ajuste.peca !== 'string') return null;
-        var r = win.BZMapaAjuste.aplicarAjuste(aj.oficial, { acao: ajuste.acao, peca: ajuste.peca });
+        var r = win.BZMapaAjuste.aplicarAjuste(aj.oficial, { acao: ajuste.acao, peca: ajuste.peca }, foraDe(st.E));
         return r && r.ok ? { acao: ajuste.acao, peca: ajuste.peca } : null;
       } catch (e) { falharAjuste(e); return null; }
     }

@@ -9,7 +9,7 @@ import { estadoParaModelo } from '../../api/_vendas/agente.mjs';
 import { estimar } from '../../api/_vendas/precos.mjs';
 import { sugestoesDaConversa } from '../../api/_vendas/catalogo.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const chaveEmPreparo = Object.keys(REGRAS.adicionais).find(k => REGRAS.adicionais[k].em_preparo === true);
 const chaveDaLoja = Object.keys(REGRAS.adicionais).find(k => Array.isArray(REGRAS.adicionais[k].requer) && REGRAS.adicionais[k].requer.includes('loja_plataforma'));
 

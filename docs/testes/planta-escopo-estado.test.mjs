@@ -65,7 +65,7 @@ test('quantidade de mensagens não avança nada: 12 mensagens sem briefing nem p
 });
 
 test('análise: o que o Zero anotou no briefing (formato, funcionalidades, páginas, urgência) é nível 1, sem valor', () => {
-  const E = estado({ briefing: { projeto: { formato: 'institucional', urgencia: true }, funcionalidades: ['agendamento', 'whatsapp'] } });
+  const E = estado({ briefing: { projeto: { formato: 'institucional', urgencia: true }, funcionalidades: ['integracao', 'whatsapp'] } });
   const r = estadoDoEscopo(E, null, {});
   assert.equal(r.estado, 'analise');
   assert.equal(r.rotulo, 'Escopo em análise');
@@ -73,11 +73,11 @@ test('análise: o que o Zero anotou no briefing (formato, funcionalidades, pági
   assert.equal(r.valor, null);
   assert.deepEqual(NIVEIS_DE(r), { entrega: 1, escopo: 0, integracoes: 1, prazo: 1 });
   assert.equal(r.dims.entrega.texto, 'Site com várias páginas');
-  assert.equal(r.dims.integracoes.texto, 'Agendamento online +1');
+  assert.equal(r.dims.integracoes.texto, 'Integração com sistema +1');
   assert.equal(r.dims.prazo.texto, 'Com urgência');
-  const p = estadoDoEscopo(estado({ briefing: { projeto: { paginas: 4 }, funcionalidades: ['blog'] } }), null, {});
+  const p = estadoDoEscopo(estado({ briefing: { projeto: { paginas: 4 }, funcionalidades: ['galeria'] } }), null, {});
   assert.equal(p.dims.escopo.nivel, 1);
-  assert.equal(p.dims.escopo.texto, '4 páginas · Blog');
+  assert.equal(p.dims.escopo.texto, '4 páginas · Galeria');
 });
 
 test('estimativa preliminar: a simulação com valor; as 4 dimensões em nível 1 com os textos da tabela', () => {
@@ -109,9 +109,9 @@ test('escopo: páginas extras somam às incluídas, extras que não são integra
    para nenhum lado contar diferente do outro (nada de ler o "+1" do texto) */
 test('integrações: a dimensão leva a contagem (n) da mesma lista do texto; pendente não tem número', () => {
   assert.equal(estadoDoEscopo(null, null, {}).dims.integracoes.n, undefined, 'pendente: sem número (o palco mostra —)');
-  const briefing = estadoDoEscopo(estado({ briefing: { projeto: { formato: 'institucional' }, funcionalidades: ['agendamento', 'whatsapp', 'blog'] } }), null, {});
-  assert.equal(briefing.dims.integracoes.texto, 'Agendamento online +1');
-  assert.equal(briefing.dims.integracoes.n, 2, 'o blog é escopo, não integração');
+  const briefing = estadoDoEscopo(estado({ briefing: { projeto: { formato: 'institucional' }, funcionalidades: ['integracao', 'whatsapp', 'galeria', 'agendamento', 'blog', 'ia', 'catalogo', 'idioma'] } }), null, {});
+  assert.equal(briefing.dims.integracoes.texto, 'Integração com sistema +1');
+  assert.equal(briefing.dims.integracoes.n, 2, 'a galeria é escopo, não integração; o que está fora da oferta (dono, 03/12) não conta');
   assert.equal(estadoDoEscopo(null, simulado(), {}).dims.integracoes.n, 1);
   const so = estadoDoEscopo(null, simulado({ estimativa: Object.assign({}, simulado().estimativa, { itens: [{ chave: 'imagens', nome: 'Curadoria de imagens', qtd: 1 }] }) }), {});
   assert.equal(so.dims.integracoes.texto, 'Só as do pacote');
@@ -252,7 +252,7 @@ test('o que pode mudar o valor: a urgência pela tabela (com o percentual do cat
   assert.ok(r.detalhes.podeMudar.includes('Precisar antes do prazo: +30% no valor'));
   assert.ok(r.detalhes.podeMudar.some((t) => /extras que você escolher abaixo do preço/.test(t)));
   const semPct = estadoDoEscopo(null, simulado({ urgencia_pct: null }), {});
-  assert.ok(semPct.detalhes.podeMudar.includes('Precisar antes do prazo (acréscimo da tabela)'));
+  assert.ok(!semPct.detalhes.podeMudar.some((t) => /antes do prazo/.test(t)), 'tabela sem urgência (v7): a tela não fala dela');
   const urg = estadoDoEscopo(null, simulado({ urgencia: true }), {});
   assert.ok(urg.detalhes.podeMudar.some((t) => /urgência/.test(t) && /tabela/.test(t)));
   assert.ok(!urg.detalhes.podeMudar.includes('Precisar antes do prazo: +30% no valor'));
@@ -348,7 +348,7 @@ test('segurança: prazo e percentual fora do plausível (0 a 1000) não viram te
   assert.equal(longe.dims.prazo.texto, 'A definir');
   for (const pct of [5000, -3, 0, 'abc']) {
     const r = estadoDoEscopo(null, simulado({ urgencia_pct: pct }), {});
-    assert.ok(r.detalhes.podeMudar.includes('Precisar antes do prazo (acréscimo da tabela)'), String(pct));
+    assert.ok(!r.detalhes.podeMudar.some((t) => /antes do prazo/.test(t)), String(pct));
   }
   assert.ok(estadoDoEscopo(null, simulado({ urgencia_pct: 1000 }), {}).detalhes.podeMudar.includes('Precisar antes do prazo: +1000% no valor'));
   const paginas = estadoDoEscopo(null, simulado({ paginas_incluidas: 100000 }), {});

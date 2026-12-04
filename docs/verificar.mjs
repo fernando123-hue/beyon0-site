@@ -259,12 +259,12 @@ await cenario('passagem-menu', CELULAR, async page => {
 await cenario('passagem-ancora', DESKTOP, async page => {
   await page.goto(BASE + '/', { waitUntil: 'load' });
   await page.evaluate(() => sessionStorage.setItem('bz-passagem', String(Date.now())));
-  await page.goto(BASE + '/automacao#faq', { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + '/sites#faq', { waitUntil: 'domcontentloaded' });
   const chegando = await estadoPassagem(page);
   await page.waitForTimeout(2500);
   const s = await estadoPassagem(page);
   const rolou = await page.evaluate(() => Math.round(scrollY));
-  return { ok: chegando.classes === 'passagem-chega,chega-automacao,passagem-ancora' && inteira(s) && rolou > 0,
+  return { ok: chegando.classes === 'passagem-chega,chega-sites,passagem-ancora' && inteira(s) && rolou > 0,
     info: `chegou=${chegando.classes} depois: opacidade=${s.opacidade} escala=${s.escala} classes=${s.classes} rolagem=${rolou}` };
 });
 
@@ -401,7 +401,7 @@ await cenario('giro-reduz', CELULAR, async page => {
     ativa: [...document.querySelectorAll('.giro__frase')].findIndex(f => f.classList.contains('is-ativa')),
     camadas: document.querySelectorAll('.giro__camada').length
   }));
-  const nome = /heading "O cliente chama\. Seu site responde\."/.test(nomeNaTroca);
+  const nome = /heading "Um site à altura do seu negócio\."/.test(nomeNaTroca);
   return { ok: r.ativa === 0 && r.camadas === 0 && nome, info: `frase=${r.ativa + 1} camadas=${r.camadas} nome-na-troca=${nome}` };
 });
 

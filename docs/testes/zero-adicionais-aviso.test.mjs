@@ -17,7 +17,7 @@ import { montarLocal } from '../banco-local.mjs';
 import { atender } from '../../api/vendas.mjs';
 import { LIMITES_DE_TESTE } from './_pedido.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 
 test('adicionais: o prompt traz a frase da tela de cada adicional automático (mesma fonte), e só dos que se vendem', () => {
   const s = montarSistema(REGRAS);

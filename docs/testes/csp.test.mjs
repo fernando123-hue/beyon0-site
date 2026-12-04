@@ -198,18 +198,23 @@ test('logo: as páginas usam a logo em SVG, sem estilo nem cor embutidos e com o
    verdade (botões; a régua de horas é um slider com valor falado). */
 test('peça do Atendente: CSP, nada sai da página e controles acessíveis', () => {
   const html = readFileSync(new URL('automacao.html', RAIZ), 'utf8');
+  /* (a peça saiu da página junto com a oferta do atendente, dono 03/12; o arquivo fica, e o que vale para o código dele segue conferido) */
+  const naPagina = html.includes('data-plantao');
+  if (!naPagina) assert.doesNotMatch(html, /peca-atendente/, 'automacao.html: carrega a peça que não mostra');
   for (const [marca, js] of [['data-plantao', 'js/peca-atendente.js']]) {
+    const codigo = readFileSync(new URL(js, RAIZ), 'utf8');
+    assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(codigo), js + ': texto só como texto');
+    assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|location\s*=|location\.href\s*=|history\.(push|replace)State|localStorage/.test(codigo), js + ': nada sai pela rede, pela URL nem fica guardado');
+    if (!naPagina) continue;
     const peca = (html.match(new RegExp('<div class="[a-z]+" ' + marca + '[\\s\\S]*?<\\/article>')) || [])[0];
     assert.ok(peca, 'automacao.html: o cartão sem a peça ' + marca);
     assert.ok(!/style="/.test(peca), 'automacao.html: estilo embutido na peça ' + marca + ' (a CSP bloqueia)');
     assert.ok(/<button type="button"/.test(peca), 'a peça ' + marca + ' precisa de botões de verdade');
-    const codigo = readFileSync(new URL(js, RAIZ), 'utf8');
-    assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(codigo), js + ': texto só como texto');
-    assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|location\s*=|location\.href\s*=|history\.(push|replace)State|localStorage/.test(codigo), js + ': nada sai pela rede, pela URL nem fica guardado');
     const guardados = (codigo.match(/sessionStorage\.setItem/g) || []).length;
     const noClique = (codigo.match(/quero\.addEventListener\('click'[\s\S]*?\n  \}\);/) || [''])[0];
     assert.equal((noClique.match(/sessionStorage\.setItem/g) || []).length, guardados, js + ': só o clique do botão de ação guarda algo para a outra página');
   }
+  if (!naPagina) return;
   const plantao = (html.match(/<div class="plantao__slider"[^>]*>/) || [''])[0];
   for (const a of ['role="slider"', 'tabindex="0"', 'aria-label=', 'aria-valuemin=', 'aria-valuemax=', 'aria-valuenow=', 'aria-valuetext=']) assert.ok(plantao.includes(a), 'régua de horas sem ' + a);
 });

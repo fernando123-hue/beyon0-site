@@ -13,6 +13,7 @@ import { criarFreio, ipDe } from '../_freio.mjs';
 import { criarGastoLocal } from '../_classificador/sombra.mjs';
 import { ErroIA } from '../_ia/provedor.mjs';
 import { TETOS } from '../_ia/config.mjs';
+import { foraDaOferta } from './oferta.mjs';
 import { reacaoLigada, LIMITES_REACAO, textoParaReacao, montarPedidoReacao, conferirReacao, conferirAjuste } from './reacao.mjs';
 
 const exigir = (cond, status, msg) => { if (!cond) throw new Recusa(status, msg); };
@@ -31,7 +32,7 @@ const GASTO = criarGastoLocal();
 const logPadrao = dados => console.error(JSON.stringify({ origem: 'reacao', ...dados }));
 
 export function criarAcoesDaReacao({ ia, env, custoDoDia, visitante, donoDaConversa, etapas, gravarChamadas, somarCusto, segundoPlano, requestId = null,
-  freios = FREIOS, gasto = GASTO, hoje = hojeEmBrasilia, log = logPadrao }) {
+  freios = FREIOS, gasto = GASTO, hoje = hojeEmBrasilia, log = logPadrao, regras = async () => null }) {
   const sem = (seq, motivo) => ({ reacao: null, seq, motivo });
   /* o registro e o custo, sem segurar a resposta; falhar aqui só vira log (o gasto local já contou) */
   const registrar = (conversaId, vid, custo) => segundoPlano(Promise.resolve()
@@ -59,7 +60,10 @@ export function criarAcoesDaReacao({ ia, env, custoDoDia, visitante, donoDaConve
     let r;
     /* (Fase 3, PR 3a) com o mapa na tela, o Haiku também escolhe a peça do ajuste; só o booleano verdadeiro vale */
     const mapa = corpo.mapa === true;
-    try { r = await ia.mensagem(montarPedidoReacao(texto, { mapa })); }
+    /* (03/12) o ajuste segue a tabela ativa; sem ela (ou se a leitura falhar), o que saiu da oferta fica de fora */
+    const ativa = mapa ? await Promise.resolve().then(() => regras()).catch(() => null) : null;
+    const fora = ativa ? foraDaOferta(ativa.regras) : undefined;
+    try { r = await ia.mensagem(montarPedidoReacao(texto, { mapa, fora })); }
     catch (e) {
       const custo = (e && e.custo_usd) || 0;
       gasto.somar(hoje(), Math.max(custo, LIMITES_REACAO.custo_minimo_usd));
@@ -71,7 +75,7 @@ export function criarAcoesDaReacao({ ia, env, custoDoDia, visitante, donoDaConve
     gasto.somar(hoje(), custo);
     registrar(corpo.conversa_id, vid, custo);
     const c = conferirReacao(r.json, texto);
-    const ajuste = mapa ? conferirAjuste(r.json, texto) : null;
+    const ajuste = mapa ? conferirAjuste(r.json, texto, fora) : null;
     /* (o ajuste no log é só a peça da tabela, nunca o texto: mede quantos pedidos o servidor resolveu quando o aparelho não soube) */
     log({ nivel: 'info', evento: 'reação', motivo: c.anotacao || !ajuste ? c.motivo : 'ajuste', ms: Date.now() - t0, custo_usd: custo, seq, request_id: requestId,
       ...(mapa ? { mapa: true, ajuste: ajuste ? ajuste.acao + ':' + ajuste.peca : null } : {}) });
