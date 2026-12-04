@@ -100,3 +100,9 @@ test('privacidade: o código da visita e o aceite do Google falam do recado e do
   assert.ok(p.includes('de onde a visita veio (por exemplo, um anúncio) e se você tocou em “Deixar um recado” ou em “Monte seu orçamento” (só o clique e de qual botão'), 'a frase aprovada do Google');
   assert.doesNotMatch(p, /mensagem pronta do WhatsApp|clicou para conversar no WhatsApp|apagar o código antes de enviar/);
 });
+
+test('privacidade: as frases do "não guarda" excetuam o recado, que fica guardado no banco', () => {
+  const p = pagina('privacidade.html');
+  assert.ok(p.includes('Fora do orçamento (página /orcamento) e do recado, este site não guarda o que você escreve'), 'a frase aprovada do resumo');
+  assert.ok(p.includes('fora do orçamento e do recado (abaixo), não guarda nada do que você digita'), 'a mesma correção em "Navegar no site"');
+});
