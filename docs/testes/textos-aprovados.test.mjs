@@ -93,3 +93,10 @@ test('10: o menu de /automacao tem "Início" acima de "Sites", e o botão contin
     assert.ok((menu.slice(0, menu.indexOf('class="btn')).match(/<a href=/g) || []).length >= 3, p);
   }
 });
+
+test('privacidade: o código da visita e o aceite do Google falam do recado e do orçamento, sem mensagem de WhatsApp pronta', () => {
+  const p = pagina('privacidade.html');
+  assert.ok(p.includes('Se você toca em “Deixar um recado”, a visita fica marcada com um código curto (por exemplo, “K7Q4M”); se você começa o orçamento, o mesmo código fica junto da conversa. Com ele sabemos de qual página e origem o contato veio.'), 'a frase aprovada do código da visita, palavra por palavra');
+  assert.ok(p.includes('de onde a visita veio (por exemplo, um anúncio) e se você tocou em “Deixar um recado” ou em “Monte seu orçamento” (só o clique e de qual botão'), 'a frase aprovada do Google');
+  assert.doesNotMatch(p, /mensagem pronta do WhatsApp|clicou para conversar no WhatsApp|apagar o código antes de enviar/);
+});
