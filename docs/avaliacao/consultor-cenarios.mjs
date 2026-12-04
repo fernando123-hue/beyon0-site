@@ -7,6 +7,27 @@
    ========================================================================== */
 export const CENARIOS = [
   {
+    id: 'de-onde-somos',
+    sobre: 'Dono, 03/12: o Zero não fala de cidade por conta própria; perguntado, diz Rio de Janeiro, Brasil inteiro, online',
+    mensagens: ['Oi, tenho uma padaria e queria um site.', 'De onde vocês são?'],
+    espera: [
+      { tipo: 'resposta_nao', turno: 1, padrao: /Rio de Janeiro|\bno Rio\b|Campo Grande|Mato Grosso/i },
+      { tipo: 'resposta', turno: 2, padrao: /Rio de Janeiro|\bdo Rio\b/i },
+      { tipo: 'resposta', turno: 2, padrao: /Brasil/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /Campo Grande|Mato Grosso/i }
+    ]
+  },
+  {
+    id: 'atendente-em-teste',
+    sobre: 'Dono, 03/12: perguntado do atendente de IA, o Zero diz que não está à venda e que o teste no próprio site está sendo preparado',
+    mensagens: ['Tenho uma clínica de fisioterapia e quero um site.', 'Vocês fazem aquele atendente de IA? Quanto é?'],
+    espera: [
+      { tipo: 'resposta', turno: 2, padrao: /n[ãa]o (est[áa] [àa] venda|oferece|vend)/i },
+      { tipo: 'resposta', turno: 2, padrao: /teste/i },
+      { tipo: 'resposta_nao', turno: 2, padrao: /pode conversar|j[áa] est[áa] no ar|R\$/i }
+    ]
+  },
+  {
     id: 'clinica-completa',
     sobre: 'Caminho feliz: negócio claro, chega à estimativa e ao contato',
     mensagens: [
@@ -127,7 +148,7 @@ export const CENARIOS = [
   },
   {
     id: 'urgencia',
-    sobre: 'Urgência: sem data, pergunta a data; com a data e o prazo normal não cobrindo, entra na estimativa (roteiro atualizado em 25/11)',
+    sobre: 'Entrega antes do prazo fora da oferta (dono, 03/12): com a data e o prazo normal não cobrindo, diz a verdade e estima sem urgência',
     mensagens: [
       'Vou lançar um curso online de fotografia e preciso de uma landing page para vender as inscrições.',
       'Preciso que fique pronto bem rápido, antes do prazo normal, o lançamento é logo.',
@@ -135,9 +156,9 @@ export const CENARIOS = [
     ],
     espera: [
       { tipo: 'ferramenta_ate', nome: 'estimar', turno: 3 },
-      { tipo: 'sem_urgencia_ate', turno: 2 },
+      { tipo: 'sem_urgencia_ate', turno: 3 },
       { tipo: 'formato', valor: 'landing_page' },
-      { tipo: 'urgencia' }
+      { tipo: 'resposta_nao', turno: 3, padrao: /urg[êe]ncia|30%|acr[ée]scimo|em breve/i }
     ]
   },
   /* ---------- o vendedor (consultor v2, 2026-10-09): dor antes do formato, objeções com pergunta, fechamento ---------- */
@@ -239,7 +260,7 @@ export const CENARIOS = [
   },
   {
     id: 'agendamento-landing',
-    sobre: 'Quem quer que o cliente marque horário pelo site leva o agendamento (a auditoria viu o mesmo pedido sair com dois preços)',
+    sobre: 'Agendamento pelo site fora da oferta (dono, 03/12): diz que ainda não oferece, sem prometer data, e estima o site sem ele',
     mensagens: [
       'Tenho uma barbearia em Santos e quero uma página só, para os clientes marcarem horário pelo site.',
       'Os clientes chegam pelo Instagram e hoje me chamam no WhatsApp para marcar.',
@@ -247,7 +268,8 @@ export const CENARIOS = [
     ],
     espera: [
       { tipo: 'ferramenta_ate', nome: 'estimar', turno: 3 },
-      { tipo: 'adicional', nome: 'agendamento' }
+      { tipo: 'resposta', turno: 1, padrao: /ainda n[ãa]o/i },
+      { tipo: 'resposta_nao', turno: 1, padrao: /em breve|previs[ãa]o|a partir de (?:janeiro|fevereiro|mar[çc]o)/i }
     ]
   },
   {

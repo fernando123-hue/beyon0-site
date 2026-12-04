@@ -43,6 +43,12 @@
   var sem = function (obj, chave) { var c = Object.assign({}, obj); delete c[chave]; return c; };
   var com = function (obj, chave, valor) { var c = Object.assign({}, obj); c[chave] = valor; return c; };
   var todosExtras = function () { return catalogo ? catalogo.extras.principais.concat(catalogo.extras.mais) : []; };
+  /* só os extras que o catálogo de agora ainda traz */
+  var soDoCatalogo = function (marcados) {
+    var ha = todosExtras().map(function (x) { return x.chave; }), o = {};
+    Object.keys(marcados || {}).forEach(function (k) { if (ha.indexOf(k) >= 0) o[k] = marcados[k]; });
+    return o;
+  };
 
   /* ---------- as respostas (dos toques da conversa) ---------- */
   function respostas() {
@@ -121,10 +127,17 @@
         /* (superada por outra conta: responde o que a ÚLTIMA responder, para quem espera não tratar como falha uma conta que só foi trocada) */
         if (meu !== seq) return emVoo || ultimaDeu;
         var fmt = formato || res.recomendacao.formato;
-        if (catalogoDe !== fmt) {
+        /* (03/12) a tabela trocou com a aba aberta: os extras e a urgência da tela passam a ser os de agora (o preço já veio sem o que saiu) */
+        var trocou = !!catalogo && res.versao !== catalogo.versao;
+        if (catalogoDe !== fmt || trocou) {
           var cat = await API.catalogo(fmt, r.ramo);
           if (meu !== seq) return emVoo || ultimaDeu;
           catalogo = cat; catalogoDe = fmt;
+          if (trocou) {
+            extras = soDoCatalogo(extras); urgencia = urgencia && !!cat.urgencia; sugestoesDe = null;
+            pedido = com(pedido, 'urgencia', pedido.urgencia && !!cat.urgencia);   /* (a conta já voltou sem ela) */
+            escolhas = { formato: escolhas.formato, extras: extras, urgencia: urgencia };
+          }
           if ($('o-ajustar').hidden === false) montarExtras();
         }
         /* o 1º preço com valor no formato recomendado ensina à tela os extras da recomendação. Sem valor, segue a
@@ -253,6 +266,7 @@
       });
     });
     $('o-ajustar').querySelector('.orc-ajustar__mais').hidden = !catalogo.extras.mais.length;
+    $('o-x-urgencia-caixa').hidden = !catalogo.urgencia;   /* (tabela sem urgência: a caixa não aparece) */
     if (catalogo.urgencia) $('o-x-urgencia-texto').textContent = 'Preciso antes do prazo: +' + catalogo.urgencia.acrescimo_percentual + '% no valor';
     atualizarExtras();
   }

@@ -89,7 +89,9 @@ test('sem consultor: a dor por toques e "Não sei", depois o resumo fixo das lis
   assert.match(p.falas().at(-1), /Toque no que for a sua cara/);
   await ate(p, 'Pelo Instagram', 'Paciente marca e falta', 'Pronto');
   assert.deepEqual(p.enviados, [], 'nada vai à conversa com a IA');
-  assert.match(p.falas().at(-1), /^Pelo que você contou, quem chega pelo Instagram cai numa página sua que deixa a pessoa marcar/);
+  /* (03/12) a marcação de horário pelo site saiu da oferta: o resumo fala em PEDIR horário, que o dono do negócio confirma */
+  assert.match(p.falas().at(-1), /^Pelo que você contou, quem chega pelo Instagram cai numa página sua que deixa a pessoa pedir um horário, que você confirma\. O pedido de horário chega por escrito, com o dia que a pessoa prefere\./);
+  assert.doesNotMatch(p.falas().at(-1), /marcar sem precisar te chamar|horários livres|marca ali mesmo/);
   assert.deepEqual(puro(p.T.situacao()), ['instagram', 'falta_consulta']);
   await new Promise(r => setTimeout(r, 1300));
   assert.deepEqual(p.eventos, ['bz:valor-liberado']);

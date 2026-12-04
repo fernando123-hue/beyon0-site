@@ -88,12 +88,12 @@ test('domínio único (C1): os dados estruturados (JSON-LD) só apontam para o D
       for (const u of urls) assert.ok(u === DOMINIO + '/' || u.startsWith(DOMINIO + '/'), arq + ': ' + u);
     }
   }
-  assert.ok(total >= 15, 'endereços conferidos: ' + total);
-  assert.ok(blocos >= 6, 'index (2), sites (2) e automacao (2): ' + blocos);
+  assert.ok(total >= 12, 'endereços conferidos: ' + total);
+  assert.ok(blocos >= 4, 'index (2) e sites (2); o atendente está fora da oferta (dono, 03/12): ' + blocos);
 });
 test('domínio único (C1): sitemap.xml e robots.txt', () => {
   const locs = [...lerRaiz('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
-  assert.deepEqual(locs, [DOMINIO + '/', DOMINIO + '/sites', DOMINIO + '/automacao', DOMINIO + '/orcamento', DOMINIO + '/privacidade']);
+  assert.deepEqual(locs, [DOMINIO + '/', DOMINIO + '/sites', DOMINIO + '/orcamento', DOMINIO + '/privacidade']);
   assert.match(lerRaiz('robots.txt'), new RegExp('^Sitemap: ' + DOMINIO.replace(/[.]/g, '[.]') + '/sitemap[.]xml$', 'm'));
 });
 /* 24/11: o Search Console recusou o sitemap inteiro ("Erro na análise, linha 2", 0 páginas encontradas desde 21/11): o comentário trazia
@@ -114,7 +114,7 @@ test('sitemap.xml é XML válido: declaração na 1ª linha, comentário sem "--
 const RASO = execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: RAIZ, encoding: 'utf8' }).trim() === 'true';
 test('sitemap.xml: o lastmod de cada página não é anterior ao último commit dela nem futuro', { skip: RASO ? 'checkout raso: lastmod NÃO conferido' : false }, () => {
   const entradas = [...lerRaiz('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/g)];
-  assert.equal(entradas.length, 5, 'as 5 páginas do sitemap têm lastmod');
+  assert.equal(entradas.length, 4, 'as 4 páginas do sitemap têm lastmod');
   const amanha = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   for (const [, loc, lastmod] of entradas) {
     assert.match(lastmod, /^\d{4}-\d{2}-\d{2}$/, loc + ': lastmod em AAAA-MM-DD');

@@ -55,15 +55,13 @@ test('o menu e o rodapé dizem "Atendente de IA" onde antes diziam "Automação 
   assert.match(semComentarios(ler('index.html')), /<a href="\/automacao">Atendente de IA<\/a>[\s\S]*<\/footer>/, 'rodapé do Início');
 });
 
-test('/automacao é a página do atendente: título, descrição, JSON-LD e FAQ falam do atendente no site', () => {
+test('/automacao é o endereço do atendente, em teste e fora da venda: sem dados estruturados de serviço e fora da busca (dono, 03/12)', () => {
   const h = ler('automacao.html');
   assert.match(h, /<title>[^<]*Atendente de IA[^<]*<\/title>/);
-  assert.match(h, /<meta name="description" content="[^"]*atendente[^"]*"/i);
+  assert.match(h, /<meta name="description" content="Estamos preparando o teste de um atendente de IA[^"]*ainda não está à venda[^"]*"/);
   assert.match(h, /<meta property="og:title" content="[^"]*Atendente de IA/);
-  const blocos = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
-  const servico = blocos.find(b => b['@type'] === 'Service');
-  assert.ok(servico && /atendente/i.test(servico.name), 'JSON-LD Service sem o atendente');
-  assert.doesNotMatch(JSON.stringify(blocos), /Diagnóstico de IA|Agentes de IA|Inteligência sobre dados|Sistemas e interfaces/);
+  assert.match(h, /<meta name="robots" content="noindex/);
+  assert.doesNotMatch(h, /application\/ld\+json/);
 });
 
 test('/automacao não vende o que saiu: diagnóstico, capacidades, o fluxo "toque num pedido", teste grátis, atendente no WhatsApp, planos e áudio', () => {
@@ -79,16 +77,12 @@ test('/automacao não vende o que saiu: diagnóstico, capacidades, o fluxo "toqu
   for (const f of ['js/peca-automacao.js', 'css/peca-automacao.css']) assert.ok(!fs.existsSync(new URL('../../' + f, import.meta.url)), f + ' ficou morto');
 });
 
-test('/automacao é mínima e não rasa: o que é, o que resolve, como funciona, a peça, o FAQ e o fecho com orçamento e recado', () => {
+test('/automacao diz a verdade em uma tela e leva ao que se vende, sem peça, FAQ nem botão de contratar o atendente', () => {
   const h = semComentarios(ler('automacao.html'));
-  for (const id of ['atendente', 'processo', 'faq', 'contato']) assert.match(h, new RegExp('<section[^>]*id="' + id + '"'), 'seção #' + id);
-  assert.match(h, /data-plantao/, 'a peça do atendente (chat no canto de um site de exemplo)');
+  assert.match(h, /<h1[^>]*>O atendente de&nbsp;IA <br \/>vai ser&nbsp;testado <em>primeiro&nbsp;aqui<\/em>\.<\/h1>/);
   assert.match(h, /<a[^>]*href="\/orcamento"[^>]*>[^<]*Monte seu orçamento/, 'CTA "Monte seu orçamento"');
-  assert.match(h, /data-recado(-abrir)?[\s>=]/, 'um local de recado');
-  const perguntas = [...h.matchAll(/<span class="qa__q">([^<]+)<\/span>/g)].map(m => m[1]);
-  assert.ok(perguntas.length >= 5 && perguntas.length <= 8, 'FAQ curto: ' + perguntas.length);
-  assert.ok(perguntas.some(q => /pessoa|equipe|dono/i.test(q)), 'o FAQ explica quando chama uma pessoa');
-  assert.ok(perguntas.some(q => /IA|rob[ôo]/.test(q)), 'o FAQ diz que é IA');
+  assert.match(h, /<a[^>]*href="\/sites"[^>]*>Ver sites/);
+  assert.doesNotMatch(h, /data-plantao|class="qa"|Quero o atendente|data-recado-origem="automacao"[^>]*class="btn|peca-atendente/);
 });
 
 test('páginas com recado carregam js/recado.js e liberam o Turnstile (script, frame e connect) na <meta> e nos cabeçalhos', () => {
@@ -130,11 +124,11 @@ test('limpeza do #65 (MEDIUM): sem sessionStorage "bz-formato" sem leitor, sem -
   assert.equal((inicio.match(/<ul class="servico__formatos"[\s\S]*?<\/ul>/)[0].match(/<li>/g) || []).length, 2, 'os 2 formatos de /sites');
 });
 
-test('a página do atendente não promete o valor "no orçamento" (o orçamento só calcula sites) e o botão principal abre o recado', () => {
-  const html = fs.readFileSync(new URL('../../automacao.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(html, /valor aparece no orçamento|O valor sai do orçamento|veja o valor antes de pagar/i);
-  const botoes = html.match(/<button[^>]*class="btn btn--primary[^"]*"[^>]*>/g) || [];
-  assert.ok(botoes.length >= 3 && botoes.every(b => /data-recado-abrir/.test(b)), 'hero, conversa e barra do celular abrem o recado');
+test('a página do atendente não promete valor nem abre pedido dele: o recado fica só no rodapé, como nas outras páginas', () => {
+  const html = semComentarios(ler('automacao.html'));
+  assert.doesNotMatch(html, /valor aparece no orçamento|O valor sai do orçamento|veja o valor antes de pagar|mensalidade/i);
+  assert.equal((html.match(/data-recado-abrir/g) || []).length, 1);
+  assert.match(html, /<p class="footer__contato"><button type="button" data-recado-abrir/);
 });
 
 test('erros do orçamento não mandam mais falar pelo WhatsApp (a saída é o recado)', () => {

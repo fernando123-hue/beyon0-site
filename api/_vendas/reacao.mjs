@@ -55,12 +55,21 @@ export function textoParaReacao(bruto) {
    da tabela do aparelho (js/mapa-ajuste.js, opção A): o texto do nó é sempre o da tabela, nunca o do modelo. Sem `mapa`, o pedido é o de hoje. */
 export const PECAS_DO_AJUSTE = Object.freeze(Object.keys(AJUSTE.PECAS));
 const ACOES_DO_AJUSTE = Object.freeze(['entra', 'sai']);
-const SISTEMA_COM_MAPA = SISTEMA_REACAO + '\n' + [
-  'A pessoa já vê na tela o mapa do site dela. Se o texto PEDE para pôr ou para tirar UMA destas peças do site, devolva em ajuste a acao "entra" ou "sai" e a peca:',
-  'whatsapp (conversa pelo WhatsApp), formulario (formulário de pedido), agendamento (agenda de horários), mapa (como chegar), catalogo (catálogo ou cardápio), galeria (fotos dos trabalhos), blog (artigos).',
-  'Pergunta, dúvida, peça fora da lista, mais de uma peça ou nenhum pedido: acao "nada" e peca vazia.',
-  'Negação ("não quero", "não precisa"), condição ("se der", "talvez", "quem sabe") ou desistência ("esquece", "deixa pra lá"): acao "nada".'
-].join('\n');
+const NOME_DA_PECA = Object.freeze({ whatsapp: 'conversa pelo WhatsApp', formulario: 'formulário de pedido', agendamento: 'agenda de horários', mapa: 'como chegar', catalogo: 'catálogo ou cardápio', galeria: 'fotos dos trabalhos', blog: 'artigos' });
+/* (03/12) fora: o que a tabela ativa não vende (api/_vendas/oferta.mjs); essas peças só podem SAIR de um mapa antigo */
+function sistemaComMapa(fora) {
+  const lista = ks => ks.map(k => k + ' (' + NOME_DA_PECA[k] + ')').join(', ');
+  const soSai = PECAS_DO_AJUSTE.filter(k => fora.includes(k));
+  return SISTEMA_REACAO + '\n' + [
+    'A pessoa já vê na tela o mapa do site dela. Se o texto PEDE para pôr ou para tirar UMA destas peças do site, devolva em ajuste a acao "entra" ou "sai" e a peca.',
+    'Peças que podem entrar ou sair: ' + lista(PECAS_DO_AJUSTE.filter(k => !fora.includes(k))) + '.',
+    ...(soSai.length ? ['Só para TIRAR de um mapa antigo, nunca "entra" (a Beyon Zero ainda não oferece): ' + lista(soSai) + '. Pedido para pôr uma destas: acao "nada".'] : []),
+    'Pergunta, dúvida, peça fora da lista, mais de uma peça ou nenhum pedido: acao "nada" e peca vazia.',
+    'Negação ("não quero", "não precisa"), condição ("se der", "talvez", "quem sabe") ou desistência ("esquece", "deixa pra lá"): acao "nada".'
+  ].join('\n');
+}
+/* a lista que vale: a do chamador (a tabela ativa); sem ela, o padrão do aparelho (escondido) */
+const listaFora = fora => (Array.isArray(fora) ? fora : AJUSTE.FORA_DA_OFERTA);
 const ESQUEMA_COM_MAPA = Object.freeze({
   type: 'object', additionalProperties: false, required: ['anotacao', 'entendeu', 'ajuste'],
   properties: {
@@ -72,17 +81,18 @@ const ESQUEMA_COM_MAPA = Object.freeze({
 
 /* json do modelo -> { acao, peca } do conjunto fechado, ou null (só as duas chaves voltam; "nada", peça fora da tabela ou tipo errado = null).
    (revisão técnica 2) texto com pergunta também é null, como no roteador do aparelho: pergunta não é pedido, o Zero decide no turno */
-export function conferirAjuste(json, texto = '') {
+export function conferirAjuste(json, texto = '', fora) {
   if (String(texto).includes('?')) return null;
   const a = json && typeof json === 'object' ? json.ajuste : null;
   if (!a || typeof a !== 'object' || typeof a.acao !== 'string' || typeof a.peca !== 'string') return null;
   if (!ACOES_DO_AJUSTE.includes(a.acao) || !PECAS_DO_AJUSTE.includes(a.peca)) return null;
+  if (a.acao === 'entra' && listaFora(fora).includes(a.peca)) return null;
   return { acao: a.acao, peca: a.peca };
 }
 
 /* "<" e ">" do visitante viram \u003c/\u003e: ele não fecha a marca para escrever fora dela (o mesmo cuidado do briefing na geração) */
-export const montarPedidoReacao = (texto, { mapa = false } = {}) => ({
-  papel: 'reacao', sistema: mapa === true ? SISTEMA_COM_MAPA : SISTEMA_REACAO, esquema: mapa === true ? ESQUEMA_COM_MAPA : ESQUEMA_REACAO,
+export const montarPedidoReacao = (texto, { mapa = false, fora } = {}) => ({
+  papel: 'reacao', sistema: mapa === true ? sistemaComMapa(listaFora(fora)) : SISTEMA_REACAO, esquema: mapa === true ? ESQUEMA_COM_MAPA : ESQUEMA_REACAO,
   mensagens: [{ role: 'user', content: '<texto>' + String(texto).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '</texto>' }]
 });
 

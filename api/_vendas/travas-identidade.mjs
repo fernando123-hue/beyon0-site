@@ -109,7 +109,7 @@ const AFIRMA_PESSOA = [
   rx`\baqui\s+(?:e|tem)\s+(?:so\s+)?(?:atendimento\s+(?:humano|de verdade|pessoal|feito\s+por\s+(?:pessoas|gente|humanos?|alguem))|gente(?:\s+de verdade)?|(?:uma?\s+)?(?:humano|pessoa)(?:\s+de verdade)?|conversa\s+de\s+(?:gente|pessoa|verdade))\b`,
   rx`\b(?:falando|falo|respondo|atendo|escrevo)\s+como\s+(?:uma?\s+)?(?:pessoa|humano|humana|dono)\b`,
   rx`\bsou\s+(?:tambem\s+)?(?:um\s+|uma\s+)?(?:empreendedor\w*|empresari[oa]|pai|mae|casad[oa]|solteir[oa]|brasileir[oa]|autonom[oa]|freelancer)\b`,
-  rx`\bsou\s+(?:aqui\s+)?d[eo]\s+(?:campo grande|ms|mato grosso)\b`
+  rx`\bsou\s+(?:aqui\s+)?d[eo]\s+(?:campo grande|ms|mato grosso|rio(?:\s+de\s+janeiro)?)\b`
 ];
 /* "tem uma pessoa de verdade aqui / do outro lado": é identidade quando o Zero diz de si; é CONSELHO de site quando fala do cliente
    ("Mostre no site que há uma pessoa de verdade atendendo", "Seu cliente precisa ver que tem uma pessoa de verdade do outro lado do WhatsApp") */

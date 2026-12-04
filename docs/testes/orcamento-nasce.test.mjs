@@ -13,7 +13,7 @@ const N = require('../../js/orcamento-nasce.js');
 test('sem ramo não há miniatura; com ramo, o nome do ramo e a chamada do tipo de negócio', () => {
   for (const r of [null, undefined, {}, { objetivos: ['agendamentos'] }, { ramo: 'inexistente' }, { ramo: '__proto__' }, 'saude', 7]) assert.equal(N.planoDoSite(r, R), null, JSON.stringify(r));
   const p = N.planoDoSite({ ramo: 'saude', objetivos: [] }, R);
-  assert.deepEqual([p.ramo, p.nome, p.titulo, p.pecas], ['saude', 'Saúde', 'Agende em 1 toque', []]);
+  assert.deepEqual([p.ramo, p.nome, p.titulo, p.pecas], ['saude', 'Saúde', 'Peça um\u00a0horário pelo\u00a0celular', []]);
 });
 
 test('todo ramo da lista fechada tem uma chamada, e todo objetivo tem a sua peça (nenhuma opção fica sem desenho)', () => {
@@ -70,7 +70,7 @@ test('pintar: o 1º ramo mostra a miniatura, cada peça nova entra (uma vez), a 
   N.pintar(d, N.planoDoSite({ ramo: 'saude', objetivos: ['agendamentos'] }, R));
   assert.equal(cx.hidden, false);
   assert.equal(d.nos['o-nasce-nome'].textContent, 'Seu site · Saúde');
-  assert.deepEqual(lista.children.map(l => l.textContent), ['Agenda de horários']);
+  assert.deepEqual(lista.children.map(l => l.textContent), ['Pedido de horário']);
   assert.match(lista.children[0].className, /is-nova/);
   const primeira = lista.children[0], animou = titulo.animou;
   N.pintar(d, N.planoDoSite({ ramo: 'saude', objetivos: ['agendamentos', 'pedidos_whatsapp'] }, R));
@@ -80,7 +80,7 @@ test('pintar: o 1º ramo mostra a miniatura, cada peça nova entra (uma vez), a 
   N.pintar(d, N.planoDoSite({ ramo: 'saude', objetivos: ['pedidos_whatsapp'] }, R));
   assert.deepEqual(lista.children.map(l => l.getAttribute('data-peca')), ['pedidos_whatsapp'], 'o "Mudar" tirou uma: a peça sai');
   N.pintar(d, N.planoDoSite({ ramo: 'beleza', objetivos: [] }, R));
-  assert.equal(titulo.textContent, 'Seu horário, sem espera'); assert.ok(titulo.animou > animou, 'o título mudou: anima');
+  assert.equal(titulo.textContent, 'Peça o\u00a0seu\u00a0horário'); assert.ok(titulo.animou > animou, 'o título mudou: anima');
   assert.equal(lista.children.length, 0);
   N.pintar(d, null);
   assert.equal(cx.hidden, true, 'sem ramo de novo, escondida');
@@ -743,6 +743,6 @@ test('a seção dos modelos: lead curto, a regra do ajuste dita, sem a descriç�
 test('os títulos da miniatura quebram só pelo sentido (espaço que não quebra)', () => {
   const T = N.TITULOS;
   assert.ok(T.servicos.includes('Peça o seu orçamento em 1 toque'));
-  assert.ok(T.saude.includes('em 1 toque'));
+  assert.ok(T.saude.includes('um\u00a0horário') && T.saude.includes('pelo\u00a0celular'));
   assert.ok(T.educacao.includes('a matrícula'));
 });

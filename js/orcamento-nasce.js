@@ -22,8 +22,8 @@
      (regra do dono): "em 1 toque" e "a matrícula" presos por espaço que não quebra; "Peça o seu orçamento" inteiro (revisão visual da Fase 2) */
   var TITULOS = Object.freeze({
     servicos: 'Peça o seu orçamento em 1 toque',
-    saude: 'Agende em 1 toque',
-    beleza: 'Seu horário, sem espera',
+    saude: 'Peça um horário pelo celular',
+    beleza: 'Peça o seu horário',
     alimentacao: 'Peça agora pelo celular',
     comercio: 'Veja e peça pelo celular',
     educacao: 'Conheça e faça a matrícula',
@@ -33,9 +33,9 @@
   /* a peça que cada objetivo acrescenta ao site */
   var PECAS = Object.freeze({
     pedidos_whatsapp: 'Botão do WhatsApp',
-    achado_google: 'Aparece no Google e no mapa',
-    agendamentos: 'Agenda de horários',
-    vender_online: 'Loja com pedido online',
+    achado_google: 'Claro para quem procura',
+    agendamentos: 'Pedido de horário',
+    vender_online: 'Como fazer o pedido',
     apresentar: 'Quem somos e o que fazemos',
     campanha: 'Página da campanha'
   });

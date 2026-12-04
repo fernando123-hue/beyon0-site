@@ -19,7 +19,7 @@
   /* as mesmas listas de api/_classificador/contrato.mjs (um teste confere), com o texto que a tela mostra */
   var RAMOS = congelar({ servicos: 'Serviços', saude: 'Saúde', beleza: 'Beleza', alimentacao: 'Alimentação', comercio: 'Comércio',
     educacao: 'Educação', associacao: 'Associação ou entidade', outro: 'Outro' });
-  var OBJETIVOS = congelar({ pedidos_whatsapp: 'Receber pedidos e orçamentos pelo WhatsApp', achado_google: 'Ser achado no Google e no mapa',
+  var OBJETIVOS = congelar({ pedidos_whatsapp: 'Receber pedidos e orçamentos pelo WhatsApp', achado_google: 'Ser achado no Google',
     agendamentos: 'Agendamentos', vender_online: 'Vender online', apresentar: 'Apresentar a empresa', campanha: 'Uma campanha ou lançamento' });
   var SITE_ATUAL = congelar({ nao: 'Não tenho site', instagram: 'Só o Instagram', tenho_site: 'Tenho site', so_endereco: 'Tenho só o endereço (.com.br)' });
   var MATERIAL = congelar({ tenho: 'Tenho', parte: 'Tenho uma parte', nao: 'Não tenho' });
@@ -80,8 +80,8 @@
   var FAZ = congelar({
     pedidos_whatsapp: 'leva a pessoa direto para o seu WhatsApp, já sabendo o que você faz',
     achado_google: 'organiza o que você faz do jeito que quem procura no Google entende',
-    agendamentos: 'deixa a pessoa marcar sem precisar te chamar',
-    vender_online: 'mostra os produtos com preço e leva até a compra',
+    agendamentos: 'deixa a pessoa pedir um horário, que você confirma',
+    vender_online: 'explica o que você vende e leva a pessoa a pedir pelo WhatsApp',
     apresentar: 'mostra o seu trabalho do jeito que você quer ser visto',
     campanha: 'dá à sua campanha uma página só dela'
   });
@@ -89,11 +89,11 @@
     responde_na_mao: 'Preço e horário ficam na página, e você responde menos coisa na mão.',
     pergunta_e_some: 'A dúvida mais comum já tem resposta ali, antes de a pessoa desistir.',
     nao_me_acham: 'Fica fácil entender quem você é e o que você faz.',
-    falta_consulta: 'Quem marca já sai com o dia e a hora por escrito.',
-    horario_vago: 'Os horários livres ficam à vista para quem quer marcar.',
+    falta_consulta: 'O pedido de horário chega por escrito, com o dia que a pessoa prefere.',
+    horario_vago: 'Quem quer um horário encontra ali como pedir.',
     visita_perdida: 'O pedido de visita chega organizado, com o que você precisa saber.',
     pedido_perdido: 'O pedido chega organizado, sem se perder na correria.',
-    pergunta_estoque: 'O que você tem fica à vista, com o jeito de pedir.',
+    pergunta_estoque: 'O jeito de perguntar e de pedir fica claro na página.',
     matricula_demora: 'Quem quer se matricular já encontra o caminho ali.',
     ninguem_sabe: 'Os eventos ficam num lugar só, fácil de passar adiante.'
   });

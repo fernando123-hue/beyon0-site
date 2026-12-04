@@ -14,7 +14,7 @@ const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v3-atelier-ar
 const V4 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v4-arquivada.json', import.meta.url), 'utf8'));
 const V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8'));
 /* a tabela atual (v6, 2026-12-01): a v5 sem a loja virtual */
-const V6 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const V6 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 const copia = () => JSON.parse(JSON.stringify(REGRAS));
 /* a tabela com o teto de 10 dias e os limites antigos (ver _motor-fases.mjs): a lógica de fases e limites do motor */
 const MOTOR = comFases(REGRAS);
@@ -587,7 +587,7 @@ test('v6: o SQL de ativação arquiva a v5 (com a loja), grava a v6 como ativa e
   const { novoBanco, erroDe } = await import('./_banco.mjs');
   const { sqlDeAtivacao } = await import('../fase2/gerar-ativar-sql.mjs');
   const sql = fs.readFileSync(new URL('../fase2/regras-v6-ativar.sql', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const json = fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
+  const json = fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
   assert.equal(sql, sqlDeAtivacao(json, 'aprovada pelo dono em 2026-12-01 (chat): Pode tirar (loja virtual fora da venda automatica ate existir uma loja piloto montada e medida).'), 'o arquivo não ficou para trás da tabela atual');
   assert.doesNotMatch(sql, /loja_plataforma/);
   const db = await novoBanco();

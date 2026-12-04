@@ -10,7 +10,10 @@ import { planoDoCaso, CHAVES_DO_MAPA } from '../../api/_vendas/mapa-padrao.mjs';
 import { validarPlano } from '../../api/_vendas/planta-esquema.mjs';
 
 const require = createRequire(import.meta.url);
-const A = require('../../js/mapa-ajuste.js');
+/* (dono, 03/12) a MECÂNICA do ajuste é exercitada com a tabela que vende todas as peças (lista vazia do que está fora); o bloqueio do que saiu
+   da oferta tem teste próprio em oferta-caminhos.test.mjs */
+const MODULO = require('../../js/mapa-ajuste.js');
+const A = { ...MODULO, aplicarAjuste: (plano, ajuste) => MODULO.aplicarAjuste(plano, ajuste, []) };
 const F = require('../../js/orcamento-mapa-forma.js');
 
 const congelarFundo = (o) => { if (o && typeof o === 'object') { Object.values(o).forEach(congelarFundo); Object.freeze(o); } return o; };
@@ -82,6 +85,18 @@ test('"sai" nunca tira o nó do site, do hoje, da trava nem da origem (só açã
     assert.ok(['acao', 'conversa', 'volta', 'ajustado'].includes(saiu[0].papel), chave + ' ' + peca + ': ' + saiu[0].papel);
   }
   assert.ok(tirou >= 6, 'o teste não passa vazio (' + tirou + ' saídas)');
+});
+
+/* (03/12) com a oferta menor, os planos prontos deixaram de trazer o site com o desenho de uma peça: o caso é montado aqui */
+test('"sai" não tira o nó do site nem quando o desenho dele é o da peça', () => {
+  const no = (id, papel, icone) => ({ id, papel, icone, titulo: 'Passo ' + id, frase: 'Uma frase de teste com o tamanho certo' });
+  const plano = congelarFundo({
+    estrutura: 'caminho', nos: [no('a', 'site', 'catalogo'), no('b', 'acao', 'formulario'), no('c', 'acao', 'mensagem')],
+    setas: [{ de: 'a', para: 'b', rotulo: 'segue' }, { de: 'b', para: 'c', rotulo: 'segue' }, { de: 'c', para: 'objetivo', rotulo: 'chega' }],
+    objetivo: { titulo: 'Pedido feito', frase: 'O pedido chega completo para quem atende' }, fecho: 'Um fecho de teste com o tamanho mínimo certo.'
+  });
+  assert.equal(F.validarFormaMapa(plano).ok, true, 'o plano de partida é válido');
+  assert.deepEqual(A.aplicarAjuste(plano, { acao: 'sai', peca: 'catalogo' }), { ok: false, motivo: 'nao_tem' });
 });
 
 test('o que estouraria os limites não vira rascunho: 6 nós, 5 camadas, 2 ajustados (o Zero assume no turno)', () => {
@@ -156,9 +171,10 @@ test('entrada ruim nunca lança: plano inválido, ajuste sem forma, ação fora 
 test('rotear: palavras viram { acao, peca } só quando há UMA peça e nada ambíguo; o resto fica com o Zero (null)', () => {
   const casos = [
     ['quero também um formulário de pedido', { acao: 'entra', peca: 'formulario' }],
-    ['coloca a agenda online', { acao: 'entra', peca: 'agendamento' }],
-    ['põe o mapa de como chegar', { acao: 'entra', peca: 'mapa' }],
-    ['quero um catálogo com as peças', { acao: 'entra', peca: 'catalogo' }],
+    /* fora da oferta (dono, 03/12): não entram pelas palavras dela; tirar continua valendo, logo abaixo */
+    ['coloca a agenda online', null],
+    ['põe o mapa de como chegar', null],
+    ['quero um catálogo com as peças', null],
     ['adiciona uma galeria com os trabalhos', { acao: 'entra', peca: 'galeria' }],
     ['tira o agendamento', { acao: 'sai', peca: 'agendamento' }],
     ['pode remover o formulário', { acao: 'sai', peca: 'formulario' }],

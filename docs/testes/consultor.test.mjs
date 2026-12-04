@@ -10,7 +10,7 @@ import { executarTurno } from '../../api/_vendas/agente.mjs';
 import { comArea } from './_area-v2.mjs';
 import { comFora } from './_fora-do-automatico.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 /* a v5 arquivada ainda tem a loja em plataforma (a atual, v6 de 2026-12-01, a tirou da venda); o código segue aceitando as duas */
 const REGRAS_V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8'));
 /* a v3 arquivada (com o Atelier): o prompt continua certo para as tabelas antigas, que podem estar ativas num ambiente até a v4 ser gravada */

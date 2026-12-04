@@ -10,7 +10,7 @@ import { comFora } from './_fora-do-automatico.mjs';
 import { ErroIA } from '../../api/_ia/provedor.mjs';
 import { redigir, semPrecoNoTexto, semPrecoComMarca, pareceInjecao } from '../../api/_vendas/seguranca.mjs';
 
-const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+const REGRAS = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
 /* a v5 arquivada, ainda com a loja em plataforma (a atual, v6 de 2026-12-01, a tirou da venda): o código segue aceitando as duas */
 const REGRAS_V5 = JSON.parse(fs.readFileSync(new URL('../fase2/regras-v5-arquivada.json', import.meta.url), 'utf8'));
 const nova = () => ({ etapa: 'descoberta', briefing: {}, mensagens: [], estimativa: null });
@@ -405,7 +405,7 @@ test('adaptador Anthropic: problema da CONTA (cobrança, permissão, modelo sumi
 test('o turno manda só user/assistant em messages; o estado vai no 2º bloco do sistema; histórico redigido', async () => {
   const { executarTurno } = await import('../../api/_vendas/agente.mjs');
   const { criarAnthropic } = await import('../../api/_ia/anthropic.mjs');
-  const regras = JSON.parse((await import('node:fs')).readFileSync(new URL('../fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+  const regras = JSON.parse((await import('node:fs')).readFileSync(new URL('../fase2/regras-v6-arquivada.json', import.meta.url), 'utf8'));
   const pedidos = [];
   const cliente = { beta: { messages: { create: async p => { pedidos.push(p); return { model: 'claude-haiku-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }], usage: { input_tokens: 1, output_tokens: 1 } }; } } } };
   const ia = criarAnthropic({}, cliente);

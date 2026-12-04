@@ -47,6 +47,9 @@
   /* o que o Zero anota no briefing (api/_vendas/briefing.mjs, FUNCIONALIDADES): de ligação e de conteúdo */
   var FUNC_INTEGRACAO = congelar({ agendamento: 'Agendamento online', whatsapp: 'WhatsApp', formulario: 'Formulário', integracao: 'Integração com sistema', ia: 'Atendente de IA', automacao: 'Automação', catalogo: 'Catálogo de produtos', loja: 'Loja online' });
   var FUNC_ESCOPO = congelar({ blog: 'Blog', area_restrita: 'Área com login', idioma: 'Outro idioma', galeria: 'Galeria', depoimentos: 'Depoimentos' });
+  /* fora da oferta (dono, 2026-12-03): o que ela pediu não aparece como parte do site. Quem manda é a tabela ativa: o servidor passa a lista
+     dela (estado.fora_da_oferta) quando difere deste padrão. O que um orçamento antigo já cobrou continua legível pelos itens, em INTEGRACOES */
+  var FORA_DA_OFERTA = congelar(['agendamento', 'blog', 'catalogo', 'idioma', 'ia', 'mapa']);
   /* a leitura (BZ_PLANTA): as listas fechadas de js/orcamento-planta-forma.js (o teste prende), com os rótulos que o radar antigo escrevia */
   var EIXOS = congelar(['volume', 'repeticao', 'urgencia', 'pessoas', 'informacao']);
   var NIVEIS = congelar(['nao_falou', 'comentou', 'deixou_claro']);
@@ -74,6 +77,10 @@
   function dim(nivel, texto, n) { if (!texto) return null; var d = { nivel: nivel, texto: texto }; if (typeof n === 'number') d.n = n; return d; }
 
   /* ---------- as fontes: o pedido salvo, a simulação, o briefing ---------- */
+  function vendaveis(funcs, E) {
+    var fora = objeto(E) && E.fora_da_oferta instanceof Array ? E.fora_da_oferta : FORA_DA_OFERTA;
+    return funcs.filter(function (f) { return fora.indexOf(f) < 0; });
+  }
   function pacoteConfirmado(E) { return objeto(E) && objeto(E.conversa) && (E.conversa.tem_contato === true || naLista(ETAPAS_DO_PACOTE, E.conversa.etapa)); }
   function doSalvo(E) {
     var e = objeto(E) && objeto(E.estimativa) ? E.estimativa : null;
@@ -101,7 +108,7 @@
     var b = objeto(E) && objeto(E.conversa) && objeto(E.conversa.briefing) ? E.conversa.briefing : null;
     if (!b) return null;
     var p = objeto(b.projeto) ? b.projeto : {};
-    return { formato: typeof p.formato === 'string' ? p.formato : null, paginas: plausivel(p.paginas), urgencia: p.urgencia === true, funcs: lista(b.funcionalidades) || [] };
+    return { formato: typeof p.formato === 'string' ? p.formato : null, paginas: plausivel(p.paginas), urgencia: p.urgencia === true, funcs: vendaveis(lista(b.funcionalidades) || [], E) };
   }
 
   /* ---------- as 4 dimensões, cada uma pela 1ª fonte que sabe ---------- */
@@ -186,9 +193,10 @@
   /* só enquanto o preço está aberto nas perguntas (a tela tem os extras e a urgência) */
   function podeMudar(sim) {
     if (!sim || !sim.comValor) return [];
+    /* a urgência só aparece se a tabela a traz (o percentual vem do catálogo dela) */
     var urg = sim.urgencia ? 'Tirar a urgência: o valor e o prazo voltam aos da tabela'
-      : sim.urgenciaPct !== null && sim.urgenciaPct > 0 ? 'Precisar antes do prazo: +' + sim.urgenciaPct + '% no valor' : 'Precisar antes do prazo (acréscimo da tabela)';
-    return [urg, 'Mais páginas ou extras que você escolher abaixo do preço'];
+      : sim.urgenciaPct !== null && sim.urgenciaPct > 0 ? 'Precisar antes do prazo: +' + sim.urgenciaPct + '% no valor' : '';
+    return (urg ? [urg] : []).concat('Mais páginas ou extras que você escolher abaixo do preço');
   }
 
   /* ---------- o estado ---------- */

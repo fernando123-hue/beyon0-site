@@ -20,14 +20,18 @@ import { criarArmazemLocal } from '../api/_material/armazem-local.mjs';
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 
+/* a tabela de ENSAIO do ambiente local, a dos testes de fluxo e do E2E: a v6, com todos os extras, para as mecânicas (extras, prazo,
+   urgência) seguirem exercitadas. A OFERTA de hoje (v7, dono 2026-12-03) tem os testes dela em docs/testes/oferta-nao-validada.test.mjs;
+   para subir o local com ela: montarLocal({ regras: 'regras-rascunho-v1.json' }) */
+export const TABELA_DE_ENSAIO = 'regras-v6-arquivada.json';
 export async function montarLocal({ base = 'http://127.0.0.1:8899', regras = true } = {}) {
   const db = await novoBanco();
   await db.exec(`insert into app.organizacoes (slug, nome) values ('beyon-zero', 'Beyon Zero')`);
   await semearAtendenteDeTeste(db);
   if (regras) {
-    const r = JSON.parse(fs.readFileSync(new URL('./fase2/regras-rascunho-v1.json', import.meta.url), 'utf8'));
+    const r = JSON.parse(fs.readFileSync(new URL('./fase2/' + (typeof regras === 'string' ? regras : TABELA_DE_ENSAIO), import.meta.url), 'utf8'));
     await db.query(`insert into app.regras_comerciais (org_id, versao, status, regras, fontes, aprovada_em)
-      select id, 1, 'ativa', $1::jsonb, 'RASCUNHO ativado só no ambiente local', now() from app.organizacoes where slug = 'beyon-zero'`, [JSON.stringify(r)]);
+      select id, 1, 'ativa', $1::jsonb, 'tabela ativada só no ambiente local', now() from app.organizacoes where slug = 'beyon-zero'`, [JSON.stringify(r)]);
   }
   const segredo = randomBytes(32);
   const refreshes = new Map();

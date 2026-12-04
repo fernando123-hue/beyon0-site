@@ -35,7 +35,7 @@ const paginas = readdirSync(RAIZ).filter(f => f.endsWith('.html'))
   .filter(p => p.html.includes('"FAQPage"'));
 
 test('há páginas com FAQPage para conferir', () => {
-  assert.ok(paginas.length >= 2, 'esperava sites e automação: ' + paginas.map(p => p.f).join(', '));
+  assert.ok(paginas.some(p => p.f === 'sites.html'), 'esperava sites: ' + paginas.map(p => p.f).join(', '));   /* (o FAQ do atendente saiu com a oferta: dono, 03/12) */
 });
 
 for (const { f, html } of paginas) {

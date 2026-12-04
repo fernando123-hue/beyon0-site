@@ -32,6 +32,7 @@ import { Recusa } from './recusa.mjs';
 import { regrasAtivas, esquecerRegras } from './regras-ativas.mjs';
 import { criarAcoesDoPedido } from './fluxo-pedido.mjs';
 import { marcaDoPedidoZap } from './pedido-zap.mjs';
+import { foraDaOferta, ehOPadraoDaTela, semRetirados, naoPrometer } from './oferta.mjs';
 import { criarAcoesDaRetomada } from './fluxo-retomada.mjs';
 import { criarAcoesDosAjustes } from './fluxo-ajustes.mjs';
 import { criarAcoesDosExtras } from './fluxo-extras.mjs';
@@ -482,13 +483,15 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     const regras = await regrasAtivas(banco, opcoes);
     exigir(regras, 503, TABELA_EM_ATUALIZACAO);
     const tabela = regras.regras;
-    const rec = (await classificar('recomendar_pacote', { respostas: corpo?.respostas, formatos: Object.keys(tabela.formatos) })).dados;
+    const rec = (await classificar('recomendar_pacote', { respostas: corpo?.respostas, formatos: Object.keys(tabela.formatos), adicionais: Object.keys(tabela.adicionais) })).dados;
     exigir(!rec.erros, 400, 'Respostas inválidas.');
     const formato = typeof corpo?.formato === 'string' && Object.hasOwn(tabela.formatos, corpo.formato) ? corpo.formato : rec.formato;
     /* os adicionais da recomendação só entram se a pessoa ficou no formato recomendado; os extras dela vencem os da recomendação */
-    const adicionais = { ...(formato === rec.formato ? rec.adicionais : {}), ...extrasDoCorpo(corpo?.extras) };
+    /* (03/12) o extra que saiu da oferta, marcado numa aba aberta antes da troca, não entra na conta (a versão diferente avisa) */
+    const adicionais = { ...(formato === rec.formato ? rec.adicionais : {}), ...semRetirados(extrasDoCorpo(corpo?.extras), tabela) };
     if (landingGrandeDemais(formato, adicionais, tabela)) throw new Recusa(400, LANDING_GRANDE, { formato_sugerido: 'institucional' });
-    const e = estimar({ formato, adicionais, urgencia: corpo?.urgencia === true }, tabela);
+    /* (tabela sem urgência, v7: uma aba aberta antes da troca ainda pode mandá-la; o preço sai sem ela e a versão diferente avisa) */
+    const e = estimar({ formato, adicionais, urgencia: corpo?.urgencia === true && !!tabela.multiplicadores?.urgencia }, tabela);
     if (e.erros) throw new Recusa(400, e.erros[0]);
     return { regras, rec, e, formato };
   }
@@ -507,7 +510,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     ...criarAcoesDoLink({ banco, visitante, visitantes, segredoFreio, env }),
     ...criarAcoesDaPrevia({ banco, visitante, estado, env }),
     ...criarAcoesDoRecado({ banco, visitantes, segredoFreio, env, segundoPlano }),
-    ...criarAcoesDaReacao({ ia, env, custoDoDia: () => banco('vendas_custo_dia', { org_slug: ORG }).then(d => d.custo_usd), visitante, donoDaConversa, etapas: CONVERSA_ABERTA, gravarChamadas, somarCusto, segundoPlano, requestId }),
+    ...criarAcoesDaReacao({ ia, env, custoDoDia: () => banco('vendas_custo_dia', { org_slug: ORG }).then(d => d.custo_usd), visitante, donoDaConversa, etapas: CONVERSA_ABERTA, gravarChamadas, somarCusto, segundoPlano, requestId, regras: () => regrasAtivas(banco, CACHE) }),
 
     /* começar: cria o visitante anônimo e a conversa, com a origem da visita (das métricas, sem dado pessoal) */
     async sessao({ corpo }) {
@@ -550,12 +553,15 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       const briefingLimpo = semChavesDaPlanta(briefingBruto);
       if (e.conversa && briefingLimpo !== briefingBruto) e.conversa = { ...e.conversa, briefing: briefingLimpo };
       const planta = plantaLigada(env) ? ((regulado) => ({ planta: montarPlanta(briefingBruto, { regulado, turnos: e.conversa?.turnos, mensagensNaJanela: (e.mensagens || []).length }), leitura: leituraParaTela(briefingBruto, { regulado }), planta_editavel: precoAberto(e.conversa?.etapa, e.pedido?.status) }))(!!nichoDaSessao({ briefing: e.conversa?.briefing, mensagens: e.mensagens })) : null;
+      /* (03/12) o que a tabela ativa não vende (api/_vendas/oferta.mjs): o painel não o lista como parte do site, e a tela recebe a lista
+         só quando difere do padrão dela. Sem a tabela, fica o padrão (tudo escondido) */
+      const fora = foraDaOferta((await regrasAtivas(banco, CACHE).catch(() => null))?.regras ?? null);
       /* (dono, 15/11) com os modelos prontos, o Zero recomenda um, pelo objetivo que a pessoa deu (regra fixa, api/_vendas/recomendacao.mjs) */
       const recomendacao = recomendar(e.conversa?.briefing, e.direcoes);
       /* (opção a do dono, revisão de segurança) o aviso do conselho que ainda não foi dito: o cartão que abre o pedido o mostra, sem turno de modelo */
       const nichoDoAviso = e.estimativa ? (nichoDaSessao({ briefing: briefingBruto, mensagens: e.mensagens }) || (nichoReguladoDaSessao({ briefing: briefingBruto, mensagens: e.mensagens }) ? NICHO_GENERICO : null)) : null;
       const avisoNoCartao = nichoDoAviso && avisoPendente(nichoDoAviso, jaDito(e.mensagens)) ? avisoFixo(nichoDoAviso) : null;
-      return { ...e, ...(recomendacao ? { recomendacao } : {}), ...(avisoNoCartao ? { aviso_conselho: avisoNoCartao } : {}), painel: montarPainel(e.conversa?.briefing, { regulado: !!nichoDaSessao({ briefing: e.conversa?.briefing, mensagens: e.mensagens }) }), fila_cheia: Number(naFila) >= limitesPedido.fila_confirmados, modo_direcoes: modo, entrega_ligada: entregaLigada(env),
+      return { ...e, ...(recomendacao ? { recomendacao } : {}), ...(avisoNoCartao ? { aviso_conselho: avisoNoCartao } : {}), painel: montarPainel(e.conversa?.briefing, { regulado: !!nichoDaSessao({ briefing: e.conversa?.briefing, mensagens: e.mensagens }), fora }), ...(ehOPadraoDaTela(fora) ? {} : { fora_da_oferta: fora }), fila_cheia: Number(naFila) >= limitesPedido.fila_confirmados, modo_direcoes: modo, entrega_ligada: entregaLigada(env),
         ...(planta ? { ...(planta.planta ? { planta: planta.planta } : {}), ...(planta.leitura ? { leitura: planta.leitura } : {}), planta_editavel: planta.planta_editavel, ...(reacaoLigada(env) ? { reacao: true, ...coerenciaNoEstado(briefingBruto, e.mensagens) } : {}) } : {}),
         /* (fluxo novo, spec §2) a tela segura o valor até o caso ser entendido; fora do fluxo novo a chave não existe (a resposta é a de hoje) */
         ...(fluxoConversa(briefingBruto) ? { valor_liberado: valorLiberado({ briefing: briefingBruto, estimativa: e.estimativa, mensagens: e.mensagens }) } : {}) };   /* (a tela troca "alguns minutos" por "até 24 horas úteis") */
@@ -641,12 +647,13 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
         est = { ...est, conversa: { ...est.conversa, briefing: fusao.briefing } };
       }
       const respondeDor = !!(resp && resp.dados.responde === 'dor');
-      /* (mapa vivo, Fase 3, PR 3b) o esboço firme que a tela mostrou: só { acao, peca } da tabela; qualquer outra coisa é ignorada (nunca vira plano) */
-      const rascunho = rascunhoDoCorpo(corpo?.rascunho);
       exigir(est.conversa.turnos < TETOS.turnos_por_conversa, 429, 'Esta conversa ficou longa. Deixe um recado: seu briefing já está salvo.');
       await dentroDoCusto(est);
       const regras = await regrasAtivas(banco);
       exigir(regras, 503, 'A tabela de valores está em atualização. Seu briefing está salvo; deixe um recado.');
+      /* (mapa vivo, Fase 3, PR 3b) o esboço firme que a tela mostrou: só { acao, peca } da tabela do aparelho, e nunca o que está fora da
+         oferta; qualquer outra coisa é ignorada (nunca vira plano) */
+      const rascunho = rascunhoDoCorpo(corpo?.rascunho, foraDaOferta(regras.regras));
       if (pareceInjecao(msg)) await banco('vendas_registrar_evento', { conversa_id: corpo.conversa_id, visitante_id: vid, tipo: 'tentativa_bloqueada' }).catch(() => {});
       await reservarIa(corpo.conversa_id, vid, request);
       try {
@@ -722,7 +729,9 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
         try {
           /* (spec 2026-11-15 §5) saúde e advocacia: as regras do conselho no prompt e a conferência antes de gravar */
           const nicho = nichoReguladoDaSessao({ briefing: p.briefing, mensagens: est.mensagens });
-          const g = await gerarDirecaoGarantida({ ia, briefing: p.briefing, estrategia: p.estrategia, numero: p.numero, fatores: p.fatores, nicho, semente: String(corpo.conversa_id), hoje: new Date().toISOString().slice(0, 10),
+          /* (03/12) o que os modelos não podem prometer (a tabela ativa não vende e este orçamento não cobrou); sem a tabela, nada disso */
+          const ativa = await regrasAtivas(banco, CACHE).catch(() => null);
+          const g = await gerarDirecaoGarantida({ ia, briefing: p.briefing, estrategia: p.estrategia, numero: p.numero, fatores: p.fatores, nicho, semente: String(corpo.conversa_id), hoje: new Date().toISOString().slice(0, 10), semOferta: naoPrometer(ativa?.regras ?? null, p.fatores),
             aoCair: ({ etapa, motivo }) => console.error(JSON.stringify({ origem: 'vendas', nivel: 'aviso', request_id: requestId || null, evento: 'degrau da geração caiu', etapa, motivo })) });
           if (g.degrau !== 'opus') console.error(JSON.stringify({ origem: 'vendas', nivel: 'aviso', request_id: requestId || null, evento: 'direção de reserva usada', degrau: g.degrau, motivos: g.motivos }));
           await somarCusto(corpo.conversa_id, vid, g.custo_usd);   /* (antes de gravar: a Opus já cobrou, dê certo ou não a gravação) */

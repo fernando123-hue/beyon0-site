@@ -103,8 +103,11 @@ export function validarRegras(r) {
     for (const [k, x] of Object.entries(a)) if (objeto(x) && !x.fora_do_automatico && !ok.has(k)) erros.push('adicionais.' + k + '.requer: dependência circular, nunca chega a um formato');
   }
   const m = r.multiplicadores || {};
-  for (const k of ['urgencia', 'complexidade_alta']) if (!numero(m[k]?.fator, 1, 3)) erros.push('multiplicadores.' + k + '.fator: 1 a 3');
-  if (!numero(m.urgencia?.prazo_fator, 0.3, 1)) erros.push('multiplicadores.urgencia.prazo_fator: 0,3 a 1');
+  /* a urgência (entrega antes do prazo) é OPCIONAL desde a tabela v7 (dono, 2026-12-03: fora da oferta até medir o prazo normal);
+     se a tabela a traz, vale a mesma regra de sempre */
+  const comUrgencia = m.urgencia !== undefined;
+  for (const k of comUrgencia ? ['urgencia', 'complexidade_alta'] : ['complexidade_alta']) if (!numero(m[k]?.fator, 1, 3)) erros.push('multiplicadores.' + k + '.fator: 1 a 3');
+  if (comUrgencia && !numero(m.urgencia?.prazo_fator, 0.3, 1)) erros.push('multiplicadores.urgencia.prazo_fator: 0,3 a 1');
   const l = r.limites || {};
   if (!numero(l.valor_max_automatico, 100, 1e7)) erros.push('limites.valor_max_automatico');
   /* o teto do PROJETO (fase 1 + fase seguinte); o de cima vale por fase */
@@ -143,6 +146,7 @@ export function validarFatores(f, regras) {
     if (landing.paginas_incluidas + aMais > LANDING_MAX_PAGINAS) erros.push(LANDING_GRANDE);
   }
   if (f.urgencia !== undefined && typeof f.urgencia !== 'boolean') erros.push('urgencia: sim ou não');
+  else if (f.urgencia === true && !objeto(regras.multiplicadores?.urgencia)) erros.push('urgencia: a entrega antes do prazo padrão não é oferecida; estime sem ela');
   if (f.complexidade !== undefined && !['normal', 'alta'].includes(f.complexidade)) erros.push('complexidade: normal ou alta');
   if (erros.length) return { erros };
   return { dados: { formato: f.formato, paginas, adicionais, urgencia: f.urgencia === true, complexidade: f.complexidade || 'normal' } };
