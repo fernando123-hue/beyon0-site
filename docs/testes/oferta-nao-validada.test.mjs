@@ -173,7 +173,7 @@ test('painel do escopo: sem urgência na tabela, a tela não fala dela', () => {
 
 test('a fala fixa sobre o atendente não promete que vem', () => {
   assert.doesNotMatch(ATENDENTE_FIXO, /em preparo|em breve|ainda vai/i);
-  assert.match(ATENDENTE_FIXO, /ainda não oferece/);
+  assert.match(ATENDENTE_FIXO, /^Ainda não oferecemos o atendente de IA/);
 });
 
 test('páginas: sem oferta do atendente (só o link e a linha do teste), sem como contratá-lo, e sem a pergunta do editor', () => {

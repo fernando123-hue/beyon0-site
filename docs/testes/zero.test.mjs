@@ -948,7 +948,8 @@ test('painel na tela: a página liga o módulo, o CSS e o ponto de montagem; o f
 
 test('painel: a rota de estado liga o filtro de nicho regulado (o nicho vale a sessão: briefing e o que a pessoa disse)', () => {
   const fluxo = fs.readFileSync(new URL('../../api/_vendas/fluxo.mjs', import.meta.url), 'utf8');
-  assert.match(fluxo, /montarPainel\(e\.conversa\?\.briefing,\s*\{\s*regulado:\s*!!nichoDaSessao\(\{\s*briefing:\s*e\.conversa\?\.briefing,\s*mensagens:\s*e\.mensagens\s*\}\)\s*\}\)/, 'o estado passa regulado ao painel');
+  assert.match(fluxo, /montarPainel\(e\.conversa\?\.briefing,\s*\{\s*regulado:\s*!!nichoDaSessao\(\{\s*briefing:\s*e\.conversa\?\.briefing,\s*mensagens:\s*e\.mensagens\s*\}\),\s*fora\s*\}\)/, 'o estado passa regulado ao painel, e junto o que a tabela ativa não vende');
+  assert.match(fluxo, /const fora = foraDaOferta\(\(await regrasAtivas\(banco,\s*CACHE\)\.catch\(\(\) => null\)\)\?\.regras \?\? null\);/, 'o que está fora vem da tabela ativa; sem tabela, fecha');
 });
 
 test('passo seguinte do código: sem frase entre aspas para o modelo copiar nem o termo interno "direções" (achado do teste com o modelo real no staging, 03/11)', async () => {
@@ -1079,7 +1080,7 @@ test('travas de promessa: o texto fixo não dispara a si mesmo nem a outra trava
   assert.equal(semMensalidadeDoAtendente('O atendente tem mensalidade.').texto, ATENDENTE_FIXO);
   assert.match(SUPORTE_FIXO, /não há suporte contínuo/, 'o texto de suporte nega o suporte contínuo');
   assert.doesNotMatch(SUPORTE_FIXO, /arquivos|seu site|fica seu/i, 'o texto fixo não afirma propriedade nem portabilidade do site (CDC): o prompt não confirma isso');
-  assert.match(ATENDENTE_FIXO, /ainda não oferece/, 'o texto do atendente diz que ainda não é oferecido (dono, 03/12)');
+  assert.match(ATENDENTE_FIXO, /^Ainda não oferecemos o atendente de IA/, 'o texto do atendente diz que ainda não é oferecido (dono, 03/12)');
 });
 
 test('travas de promessa: entrada estranha não quebra nem demora (texto vazio, só espaço, 1.500 letras iguais, 190 "suporte")', () => {

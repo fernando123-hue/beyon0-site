@@ -67,7 +67,7 @@ export function blocoRegulado(nicho, registroBruto) {
 /* (03/12) o que está fora da oferta não aparece prometido no modelo, mesmo que o briefing peça (as chaves: api/_vendas/oferta.mjs) */
 function blocoDoQueNaoSeFaz(chaves) {
   const nomes = nomesDoQueNaoSeFaz(chaves);
-  return nomes.length ? '\n\nA BEYON ZERO AINDA NÃO FAZ: ' + nomes.join('; ') + '. Não crie seção, item, botão nem frase que prometa isso, mesmo que o briefing peça; onde caberia, o caminho é o WhatsApp ou o formulário.' : '';
+  return nomes.length ? '\n\nA BEYON ZERO AINDA NÃO FAZ: ' + nomes.join('; ') + '. Não crie seção, item, botão nem frase que prometa isso, mesmo que o briefing solicite; onde caberia, o caminho é o WhatsApp ou o formulário do negócio.' : '';
 }
 /* o refazer só começa se a 1ª chamada deixou tempo para outra igual dentro do prazo da função (revisão do PR) */
 export const PRAZO_GERACAO_MS = 280000;

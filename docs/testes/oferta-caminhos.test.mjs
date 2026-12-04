@@ -186,8 +186,8 @@ test('atendente em teste: o Zero diz a mesma verdade, sem vender, sem preço e s
     assert.match(s, /A Beyon Zero ainda não oferece:[^\n]*atendente de IA no site do cliente/, 'segue fora da venda');
   }
   assert.ok(!ferramentas(V7).find(f => f.name === 'estimar').input_schema.properties.adicionais.properties.atendente_ia_essencial);
-  assert.match(ATENDENTE_FIXO, /ainda não oferece o atendente de IA: estamos preparando o teste no nosso próprio site\./);
-  assert.match(ATENDENTE_FIXO, /Não tenho preço, mensalidade nem prazo dele\./);
+  /* (03/12) a frase exata, na primeira pessoa da empresa */
+  assert.equal(ATENDENTE_FIXO, 'Ainda não oferecemos o atendente de IA: estamos preparando o teste no nosso próprio site. Não temos preço, mensalidade nem prazo dele.');
   assert.doesNotMatch(ATENDENTE_FIXO, /pode conversar|em breve/i);
 });
 
