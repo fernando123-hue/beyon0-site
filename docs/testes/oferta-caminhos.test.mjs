@@ -163,7 +163,7 @@ test('atendente em teste, versão sem o balão: a página, o resumo e o início 
   const a = semComentarios(ler('automacao.html')), r = semComentarios(ler('resumo.html')), i = semComentarios(ler('index.html'));
   assert.match(a, /<p class="hero__status"><span class="dot" aria-hidden="true"><\/span><span>Atendente de IA<\/span><\/p>/);
   for (const [nome, h] of [['automacao', a], ['resumo', r]]) {
-    assert.match(h, /<h1[^>]*>O atendente de&nbsp;IA vai ser&nbsp;testado <em>primeiro(&nbsp;| )aqui<\/em>\.<\/h1>/, nome);
+    assert.match(h, /<h1[^>]*>O atendente de&nbsp;IA (<br \/>)?vai ser&nbsp;testado <em>primeiro(&nbsp;| )aqui<\/em>\.<\/h1>/, nome);
     assert.match(h, /Estamos preparando o teste no nosso próprio(&nbsp;| )site\./, nome);
     assert.match(h, /ainda não está à(&nbsp;| )venda/, nome);
     assert.match(h, /<meta name="description" content="Estamos preparando o teste de um atendente de IA no site da própria Beyon Zero\. Ele ainda não está à venda\."/, nome);

@@ -79,7 +79,7 @@ test('/automacao não vende o que saiu: diagnóstico, capacidades, o fluxo "toqu
 
 test('/automacao diz a verdade em uma tela e leva ao que se vende, sem peça, FAQ nem botão de contratar o atendente', () => {
   const h = semComentarios(ler('automacao.html'));
-  assert.match(h, /<h1[^>]*>O atendente de&nbsp;IA vai ser&nbsp;testado <em>primeiro&nbsp;aqui<\/em>\.<\/h1>/);
+  assert.match(h, /<h1[^>]*>O atendente de&nbsp;IA <br \/>vai ser&nbsp;testado <em>primeiro&nbsp;aqui<\/em>\.<\/h1>/);
   assert.match(h, /<a[^>]*href="\/orcamento"[^>]*>[^<]*Monte seu orçamento/, 'CTA "Monte seu orçamento"');
   assert.match(h, /<a[^>]*href="\/sites"[^>]*>Ver sites/);
   assert.doesNotMatch(h, /data-plantao|class="qa"|Quero o atendente|data-recado-origem="automacao"[^>]*class="btn|peca-atendente/);
