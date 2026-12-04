@@ -108,6 +108,8 @@ export async function executar(request, env, deps = {}) {
   if (avisosLigados(env)) {
     try { avisos = await enviarAvisos({ banco, env, enviador: criarEnviador({ chave: env.RESEND_API_KEY, fetch: deps.fetch }).contado(gasto.contar), restantes: gasto.restantes }); }
     catch (e) { falhou('avisos', e); }
+    /* o e-mail saiu, mas o registro do dono foi recusado: o aviso segue na fila do painel (o dono NÃO deve mandar de novo) e, no "no ar", a contagem do restante não abriu */
+    if (avisos && avisos.sem_registro > 0) falhas.push(avisos.sem_registro + ' aviso(s) enviado(s) por e-mail sem registro (veja a fila de avisos do painel: não mande de novo)');
   }
   const metricas = deps.metricas || bancoMetricas(env);
   if (metricas && metricas.ligado) {

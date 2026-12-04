@@ -200,7 +200,7 @@ test('B9 (revisão, servidor): o balde cheio responde 503 com tentarDepois (o na
 });
 
 test('avisos: o cliente informa, troca e tira o e-mail dos avisos; e-mail ruim e chave a mais são recusados; outro visitante não alcança', async () => {
-  const { n, c } = await ateEntregaCriada(cen, local);
+  const { n, c } = await ateEntregaCriada(cen, local, { env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' } });
   const avisar = email => n.chamar('POST', 'aviso-email', { conversa_id: c, email });
   assert.ok(Object.hasOwn(ACOES.POST, 'aviso-email'));
   const ok = await avisar('  Cliente@Exemplo.com.br ');
@@ -212,7 +212,7 @@ test('avisos: o cliente informa, troca e tira o e-mail dos avisos; e-mail ruim e
   }
   assert.equal((await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'a@c.com', extra: 1 })).status, 400, 'chave a mais');
   assert.equal((await n.chamar('POST', 'aviso-email', { conversa_id: 'nao-uuid', email: 'a@c.com' })).status, 400);
-  const outro = cen.navegador({ env: { BZ_ENTREGA: 'ligada' }, armazem: local.armazem }); await outro.iniciar();
+  const outro = cen.navegador({ env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' }, armazem: local.armazem }); await outro.iniciar();
   assert.equal((await outro.chamar('POST', 'aviso-email', { conversa_id: c, email: 'intruso@c.com' })).status, 404);
   assert.equal((await local.db.query('select aviso_email from app.entregas where conversa_id = $1', [c])).rows[0].aviso_email, 'cliente@exemplo.com.br', 'o intruso não mexeu');
   const tira = await avisar(null);
@@ -221,7 +221,16 @@ test('avisos: o cliente informa, troca e tira o e-mail dos avisos; e-mail ruim e
 });
 
 test('avisos: o e-mail dos avisos não vai para o material nem para o estado devolvido ao navegador', async () => {
-  const { n, c } = await ateEntregaCriada(cen, local);
+  const { n, c } = await ateEntregaCriada(cen, local, { env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' } });
   await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'segredo@exemplo.com' });
   assert.ok(!JSON.stringify(await cen.estado(n, c)).includes('segredo@exemplo.com'));
+});
+
+test('avisos: sem BZ_AVISOS a ação não coleta e-mail nenhum (503, nada gravado); "ligada" também liga', async () => {
+  const { n, c } = await ateEntregaCriada(cen, local);   /* (a entrega ligada, os avisos não) */
+  const r = await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'cliente@exemplo.com.br' });
+  assert.equal(r.status, 503); assert.match(r.corpo.erro, /ainda não estão disponíveis/);
+  assert.equal((await local.db.query('select aviso_email from app.entregas where conversa_id = $1', [c])).rows[0].aviso_email, null);
+  const lig = await ateEntregaCriada(cen, local, { env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligada' } });
+  assert.equal((await lig.n.chamar('POST', 'aviso-email', { conversa_id: lig.c, email: 'cliente@exemplo.com.br' })).status, 200);
 });

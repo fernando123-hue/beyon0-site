@@ -143,4 +143,14 @@ Pontos que a revisão (04/12) fez entrar:
 
 Falta (segunda entrega): o campo na tela do material (celular primeiro, 320 e 390), a frase na página de privacidade (e-mail dos avisos, até 30 dias
 depois de concluído ou encerrado; revisão de voz) e, se valer a pena, o gancho imediato depois de prévia/no ar (hoje a rotina diária cobre em até 24 h).
+
+Limites conhecidos, aceitos nesta entrega:
+- **Um link de retomada vale por vez** (regra antiga de `vendas_criar_retomada`): cada aviso cria um link novo e invalida o anterior ainda não usado
+  (o do dono, à mão, também). Quem não abriu o e-mail da prévia, por exemplo, recebe outro link no aviso seguinte. Se o envio falha, o link novo não chegou e o antigo
+  já morreu: o aviso volta na rotina seguinte (recusa conhecida) ou fica na fila do painel (incerto).
+- **Resposta 429 do Resend** devolve a reserva sem contar falha e encerra a rodada; **5xx** é incerto (como tempo esgotado); outro 4xx conta 1 das 3 falhas.
+- **O e-mail dos avisos vive enquanto o pedido está aberto** e sai 30 dias depois de concluído ou encerrado (90 se suspenso e parado); um pedido que fica
+  anos aberto, sem material, mantém o e-mail (a página de privacidade deve dizer isso com essas palavras).
+- **`aviso-email` só responde com `BZ_AVISOS` ligado** (assim nenhum e-mail é coletado antes de o dono ligar). `BZ_AVISOS` aceita "ligado" e "ligada".
+
 **Não ligar `BZ_ENTREGA` + `BZ_AVISOS` antes da página de privacidade e da leitura dos textos pelo dono.**

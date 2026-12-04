@@ -19,6 +19,7 @@ import { iniciarPrazo, calcularEntregarAte, isoNoFuso } from '../_material/prazo
 import { podarDados } from '../_material/pacote.mjs';
 import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
 import { emailPermitido } from '../_pagamentos/confirmacao.mjs';
+import { avisosHabilitados } from '../_entrega/avisos-automaticos.mjs';
 
 export const FRASES = Object.freeze({
   conversaInvalida: 'Conversa inválida.',
@@ -44,7 +45,8 @@ export const FRASES = Object.freeze({
   passo: 'Esta etapa não está disponível agora.',
   indisponivel: 'Esta etapa ainda não está disponível.',
   armazem: 'O envio de arquivos está indisponível agora. Tente de novo em instantes.',
-  email: 'Confira o e-mail e tente de novo.'
+  email: 'Confira o e-mail e tente de novo.',
+  avisosDesligados: 'Os avisos por e-mail ainda não estão disponíveis.'
 });
 
 const soCom = (corpo, chaves) => !!corpo && typeof corpo === 'object' && !Array.isArray(corpo) && Object.keys(corpo).every(k => chaves.includes(k));
@@ -164,6 +166,7 @@ export function criarAcoesDoMaterial({ banco, visitante, estado, armazem, segred
        O e-mail é um dado À PARTE do material: não vai para a captação, vive até 30 dias depois de concluído/encerrado
        e o envio só roda com BZ_AVISOS=ligado. Nada disso vai para o log. */
     async avisoEmail({ request, corpo }) {
+      if (!avisosHabilitados(env)) throw new Recusa(503, FRASES.avisosDesligados);   /* (sem BZ_AVISOS nenhum e-mail é coletado: a página de privacidade precisa falar dele antes de o dono ligar) */
       if (!soCom(corpo, ['conversa_id', 'email']) || !ehUuid(corpo.conversa_id)) throw new Recusa(400, FRASES.conversaInvalida);
       const bruto = corpo.email === null || corpo.email === undefined ? '' : corpo.email;
       if (typeof bruto !== 'string' || bruto.length > 320) throw new Recusa(422, FRASES.email);

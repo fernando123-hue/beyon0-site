@@ -5,7 +5,7 @@
    que tem o e-mail dos avisos: 1) RESERVA no banco (app.vendas_aviso_reservar: só quem reserva envia; o evento e a rotina podem chegar juntos); 2) cria o link de
    retomada (uso único, 7 dias; só o hash vai ao banco); 3) envia pelo Resend; 4) registra pelo MESMO caminho do dono
    (app.vendas_aviso_resultado → o registro do dono: é o registro do "no ar" que abre a contagem dos 3 dias do restante).
-   • Interruptor: só com BZ_AVISOS=ligado, só em produção (a origem do link) e com a chave do Resend. Desligado, nada é lido nem reservado.
+   • Interruptor: só com BZ_AVISOS=ligado (ou ligada), só em produção (a origem do link) e com a chave do Resend. Desligado, nada é lido nem reservado.
    • Recusa do Resend (HTTP): libera a reserva e conta a falha; 3 seguidas e o aviso fica só na fila do painel (o dono manda à mão).
      Tempo esgotado ou rede caída: o e-mail pode ter saído e repetir mandaria o mesmo aviso duas vezes; então a insistência PARA (resultado
      incerto = 3 falhas) e o aviso fica na fila do painel, para o dono decidir. Cada tentativa leva um link novo (e uma chave de idempotência nova).
@@ -21,12 +21,14 @@ import { ambienteDe } from '../_ambiente.mjs';
 import { SemOrcamento } from '../_orcamento.mjs';
 import { textoDo } from './avisos-textos.mjs';
 
-export const avisosLigados = env => String((env && env.BZ_AVISOS) || '').trim() === 'ligado' && ambienteDe(env) === 'producao';
+/* o interruptor aceita "ligado" e "ligada" (a entrega usa "ligada": quem digita um no lugar do outro não fica com o recurso mudo) */
+export const avisosHabilitados = env => /^ligad[oa]$/.test(String((env && env.BZ_AVISOS) || '').trim());
+export const avisosLigados = env => avisosHabilitados(env) && ambienteDe(env) === 'producao';
 const CHAVE_VALIDA = /^[A-Za-z0-9_-]{8,200}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_ITENS_POR_RODADA = 6;   /* 4 subpedidos por aviso: a rotina diária tem 45 e já gasta boa parte */
 export const SUBPEDIDOS_POR_AVISO = 4;
-const FOLGA_FINAL = 1;   /* o que fica para a retenção do e-mail, depois dos avisos */
+const FOLGA_FINAL = 1;   /* o que fica para as etapas da rotina que vêm depois dos avisos (a limpeza das métricas) */
 export const linkDaRetomada = codigo => ORIGEM_SITE + '/orcamento#retomar=' + codigo;
 
 /* o corpo do e-mail: "Olá,", o texto do aviso (o link numa linha só, no <a>), a saída para responder e a assinatura */
@@ -66,8 +68,12 @@ export function criarEnviador({ chave, fetch: buscar = globalThis.fetch, timeout
         if (e instanceof SemOrcamento) throw e;
         return { enviado: false, recusado: false, motivo: motivoDoErro(e) };
       }
-      if (!r.ok) return { enviado: false, recusado: true, motivo: 'http ' + r.status };
-      return { enviado: true };
+      if (r.ok) return { enviado: true };
+      /* 429: o Resend não aceitou agora, nada saiu e não é culpa do aviso (não conta falha; a rodada para). 5xx: pode ter enfileirado, então é INCERTO (como o tempo
+         esgotado). O resto (4xx): recusa de verdade, conta 1 das 3 falhas */
+      if (r.status === 429) return { enviado: false, recusado: false, transitorio: true, motivo: 'http 429' };
+      if (r.status >= 500) return { enviado: false, recusado: false, motivo: 'http ' + r.status };
+      return { enviado: false, recusado: true, motivo: 'http ' + r.status };
     }
   };
 }
@@ -76,7 +82,7 @@ const log = (nivel, dados) => (nivel === 'erro' ? console.error : console.warn)(
 
 /* a rodada: lê a fila, reserva e envia. `conversaId` limita a UM pedido (o evento do painel); sem ele, a fila inteira (a rotina) */
 export async function enviarAvisos({ banco, env, enviador, conversaId = null, maxItens = MAX_ITENS_POR_RODADA, restantes = () => Infinity }) {
-  const resumo = { enviados: 0, sem_email: 0, recusados: 0, incertos: 0, pulados: 0, sem_orcamento: 0 };   /* sem_orcamento: quantos ficaram para a próxima rotina */
+  const resumo = { enviados: 0, sem_email: 0, recusados: 0, incertos: 0, pulados: 0, sem_orcamento: 0, sem_registro: 0, transitorios: 0 };   /* sem_orcamento: quantos ficaram para a próxima rotina */
   if (!avisosLigados(env)) return { ...resumo, desligado: true };
   if (!enviador || !enviador.ligado) { log('aviso', { evento: 'avisos não enviados: sem RESEND_API_KEY' }); return { ...resumo, desligado: true }; }
   let itens;
@@ -92,7 +98,7 @@ export async function enviarAvisos({ banco, env, enviador, conversaId = null, ma
     if (restantes() < SUBPEDIDOS_POR_AVISO + FOLGA_FINAL) { resumo.sem_orcamento = fila.length - n; break; }
     const rv = await tentar(() => banco('vendas_aviso_reservar', { org_slug: ORG, conversa_id: item.conversa_id, momento: item.momento }), 'a reserva falhou');
     if (!rv || !rv.ok) { if (rv && rv.motivo === 'sem_email') resumo.sem_email++; else resumo.pulados++; continue; }
-    const resultado = (enviado, incerto = false) => tentar(() => banco('vendas_aviso_resultado', { org_slug: ORG, conversa_id: item.conversa_id, momento: item.momento, enviado, ...(incerto ? { incerto: true } : {}) }), 'o resultado não foi gravado');
+    const resultado = (enviado, modo = null) => tentar(() => banco('vendas_aviso_resultado', { org_slug: ORG, conversa_id: item.conversa_id, momento: item.momento, enviado, ...(modo ? { [modo]: true } : {}) }), 'o resultado não foi gravado');
     /* o link de retomada: se o banco recusar, o aviso volta à fila (a reserva é liberada), nada sai sem o link */
     const codigo = novoCodigoRetomada();
     const criou = await tentar(() => banco('vendas_criar_retomada', { org_slug: ORG, conversa_id: item.conversa_id, codigo_hash: hashDaRetomada(codigo), dias: DIAS_RETOMADA }), 'o link de retomada não foi criado');
@@ -103,11 +109,12 @@ export async function enviarAvisos({ banco, env, enviador, conversaId = null, ma
     if (r.enviado) {
       const reg = await resultado(true);
       /* o e-mail JÁ saiu; se o registro do dono falhou (pedido bloqueado entre a reserva e agora) o aviso segue na fila do painel: fica no log, sem dado pessoal */
-      if (!reg || !reg.ok || (reg.registro && reg.registro.ok === false)) log('erro', { evento: 'aviso enviado, mas não registrado', falha: true, momento: item.momento, conversa_id: item.conversa_id });
+      if (!reg || !reg.ok || (reg.registro && reg.registro.ok === false)) { log('erro', { evento: 'aviso enviado, mas não registrado', falha: true, momento: item.momento, conversa_id: item.conversa_id }); resumo.sem_registro++; }
       resumo.enviados++; continue;
     }
     log('erro', { evento: 'aviso não saiu', falha: true, momento: item.momento, motivo: r.motivo, conversa_id: item.conversa_id });
-    if (r.recusado) { await resultado(false); resumo.recusados++; } else { await resultado(false, true); resumo.incertos++; }   /* (incerto: a insistência para; o dono decide pela fila do painel) */
+    if (r.transitorio) { await resultado(false, 'transitorio'); resumo.transitorios++; break; }   /* (limite do Resend: a reserva é devolvida sem falha e a rodada para) */
+    if (r.recusado) { await resultado(false); resumo.recusados++; } else { await resultado(false, 'incerto'); resumo.incertos++; }   /* (incerto: a insistência para; o dono decide pela fila do painel) */
   }
   return resumo;
 }

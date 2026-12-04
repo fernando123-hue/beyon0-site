@@ -252,8 +252,9 @@ async function previaDevida(email = 'cliente@empresa.com.br') {
 }
 
 test('avisos (enviador): só liga com BZ_AVISOS=ligado em produção; desligado, nem lê a fila', async () => {
-  for (const env of [{}, { BZ_AVISOS: 'ligado' }, { BZ_AVISOS: 'sim', BZ_PLATAFORMA: 'cloudflare' }, { BZ_AVISOS: 'ligado', BZ_PLATAFORMA: 'cloudflare', BZ_AMBIENTE: 'previa' }]) assert.equal(avisosLigados(env), false, JSON.stringify(env));
+  for (const env of [{}, { BZ_AVISOS: 'ligado' }, { BZ_AVISOS: 'ligada' }, { BZ_AVISOS: 'sim', BZ_PLATAFORMA: 'cloudflare' }, { BZ_AVISOS: 'ligado', BZ_PLATAFORMA: 'cloudflare', BZ_AMBIENTE: 'previa' }]) assert.equal(avisosLigados(env), false, JSON.stringify(env));
   assert.equal(avisosLigados(ENV_AVISOS), true);
+  assert.equal(avisosLigados({ ...ENV_AVISOS, BZ_AVISOS: ' ligada ' }), true, 'ligada, como a entrega, também vale');
   const f = resendFalso(); let leu = 0;
   const r = await enviarAvisos({ banco: async () => { leu++; return { itens: [] }; }, env: { BZ_PLATAFORMA: 'cloudflare' }, enviador: criarEnviador({ chave: 're_chave_de_teste_123', fetch: f.fetch }) });
   assert.equal(r.desligado, true); assert.equal(leu, 0); assert.equal(f.chamadas.length, 0);
@@ -323,6 +324,7 @@ test('avisos (enviador): o envio que o registro do dono recusou fica no log (sem
   const bancoQueRecusa = (nome, p) => nome === 'vendas_aviso_resultado' && p.enviado ? rpc(nome, p).then(r => ({ ...r, registro: { ok: false } })) : rpc(nome, p);
   const { r, log } = await comLog(() => enviarAvisos({ banco: bancoQueRecusa, env: ENV_AVISOS, enviador: criarEnviador({ chave: ENV_AVISOS.RESEND_API_KEY, fetch: f.fetch }), conversaId: c.conversa_id }));
   assert.equal(r.enviados, 1);
+  assert.equal(r.sem_registro, 1);
   assert.match(log, /aviso enviado, mas não registrado/); assert.ok(!log.includes('cliente@empresa.com.br'));
   assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id })).enviados, 0, 'a marca de enviado fica: nada de segundo e-mail');
 });
@@ -362,6 +364,20 @@ test('avisos (enviador): tempo esgotado ou rede caída (o e-mail pode ter saído
   assert.equal((await rodarAvisos(f2, { conversaId: c.conversa_id })).enviados, 0);
   assert.equal(f2.chamadas.length, 0, 'nem agora nem depois: repetir poderia mandar o mesmo aviso duas vezes');
   assert.equal((await rpc('vendas_avisos_lista', { org_slug: ORG_SLUG })).itens.some(i => i.conversa_id === c.conversa_id), true, 'segue na fila do painel');
+});
+
+test('avisos (enviador): 429 devolve a reserva sem contar falha e para a rodada; 5xx é incerto (para de vez); outro 4xx é recusa (1 falha)', async () => {
+  const a = await previaDevida('a@empresa.com.br'), b = await previaDevida('b@empresa.com.br');
+  const f429 = resendFalso(() => ({ ok: false, status: 429 }));
+  const r429 = await comLog(() => rodarAvisos(f429));
+  assert.equal(r429.r.transitorios, 1); assert.equal(f429.chamadas.length, 1, 'a rodada parou no primeiro 429');
+  for (const c of [a, b]) { const e = await envioDe(c, 'previa'); assert.ok(!e || (e.falhas === 0 && e.reservado_ate === null && !e.enviado_em), 'sem falha e sem reserva'); }
+  const f500 = resendFalso(() => ({ ok: false, status: 503 }));
+  const r500 = await comLog(() => rodarAvisos(f500, { conversaId: a.conversa_id }));
+  assert.equal(r500.r.incertos, 1); assert.equal((await envioDe(a, 'previa')).falhas, 3, '5xx: o e-mail pode ter saído, então a insistência para');
+  const f422 = resendFalso(() => ({ ok: false, status: 422 }));
+  const r422 = await comLog(() => rodarAvisos(f422, { conversaId: b.conversa_id }));
+  assert.equal(r422.r.recusados, 1); assert.equal((await envioDe(b, 'previa')).falhas, 1);
 });
 
 test('avisos (enviador): falha do banco não derruba a rodada; o orçamento esgotado sobe; link de retomada que falha não deixa nada sair', async () => {

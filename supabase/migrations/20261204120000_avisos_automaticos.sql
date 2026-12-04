@@ -128,7 +128,9 @@ begin
   -- não enviado: recusa conhecida libera a reserva e conta 1 falha; resultado INCERTO (tempo esgotado, rede caída: o e-mail pode ter saído) para a
   -- insistência de uma vez (3 falhas): quem decide é o dono, pela fila do painel; repetir poderia mandar o mesmo aviso duas vezes
   update app.avisos_envios set reservado_ate = null,
-         falhas = case when coalesce((p ->> 'incerto')::boolean, false) then 3 else least(falhas + 1, 10) end
+         falhas = case when coalesce((p ->> 'incerto')::boolean, false) then 3
+                       when coalesce((p ->> 'transitorio')::boolean, false) then falhas   -- (limite do provedor: nada saiu e não é culpa do aviso)
+                       else least(falhas + 1, 10) end
    where conversa_id = v_conversa and momento = v_momento and enviado_em is null;
   return jsonb_build_object('ok', true);
 end $$;

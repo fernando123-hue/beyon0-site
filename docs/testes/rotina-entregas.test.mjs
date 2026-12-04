@@ -188,3 +188,19 @@ test('avisos automáticos pela rotina diária: desligada nada sai; ligada (produ
   assert.ok(logs.some(l => /"avisos":\{"enviados":1/.test(l)), 'o resumo dos avisos entra no log da rotina: ' + logs.join(' | ').slice(0, 400));
   assert.ok(!logs.join('\n').includes('cliente@empresa.com.br'), 'o log da rotina não leva o e-mail');
 });
+
+test('avisos automáticos pela rotina: o e-mail que saiu sem o registro do dono vira falha da rotina (alerta), sem e-mail no log', async () => {
+  const c = await entregaEm(db, 'previa');
+  await rpc('vendas_aviso_email_salvar', { conversa_id: c.conversa_id, visitante_id: c.visitante_id, email: 'sem.registro@empresa.com.br' });
+  await forcarEntrega(db, c, { aviso_previa_desde: new Date().toISOString() });
+  const fetch = async () => new Response('{"id":"x"}', { status: 200 });
+  const banco = (nome, p) => nome === 'vendas_aviso_resultado' && p.enviado ? rpc(nome, p).then(r => ({ ...r, registro: { ok: false } })) : rpc(nome, p);
+  const logs = [], orig = { l: console.log, e: console.error }; console.log = console.error = (...a) => logs.push(a.join(' '));
+  try {
+    await executar(new Request('http://x/api/rotinas?acao=diaria', { headers: { authorization: 'Bearer ' + CRON, 'x-forwarded-for': '203.0.113.9' } }),
+      { CRON_SECRET: CRON, BZ_AVISOS: 'ligado', BZ_PLATAFORMA: 'cloudflare', RESEND_API_KEY: 're_chave_de_teste_123' }, { banco, armazem: { remover: async () => {} }, metricas: null, fetch });
+  } finally { console.log = orig.l; console.error = orig.e; }
+  const todos = logs.join('\n');
+  assert.match(todos, /enviado\(s\) por e-mail sem registro/);
+  assert.ok(!todos.includes('sem.registro@empresa.com.br'));
+});
