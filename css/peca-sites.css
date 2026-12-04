@@ -246,7 +246,7 @@ html.js .planta:not(.is-viva) :is(.planta__formatos, .planta__frase, .planta__re
 @container planta (max-width: 599px) {
   .planta[data-tipo="landing_page"] .pl-form { padding: 24px; }
   .planta[data-tipo="landing_page"] .pl-campo { height: 76px; }
-  .planta[data-tipo="landing_page"] .pl-btn--form { height: 88px; font-size: 26px; letter-spacing: .02em; }
+  .planta[data-tipo="landing_page"] .pl-btn--form { height: 88px; padding: 0 8px; font-size: 23px; letter-spacing: 0; }   /* (16 letras cabem inteiras: "Falar com a loja", "Fale com a gente") */
   .planta[data-tipo="landing_page"] .pl-titulo.is-longo { font-size: 34px; }   /* (nome longo: o botão do formulário passava do pé a 360) */
 }
 
