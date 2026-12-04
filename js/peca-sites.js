@@ -422,7 +422,7 @@
   }
   /* no exemplo, estes pedaços não se partem em duas linhas ("fala com / você"): o espaço entre eles vira fixo.
      Só no texto do exemplo, antes de o nome digitado entrar */
-  var INSEPARAVEIS = ['com você', 'a um toque', 'seu horário', 'a um clique', 'de casa'];
+  var INSEPARAVEIS = ['com você', 'e o orçamento', 'a um toque', 'seu horário', 'a um clique', 'de casa'];
   function juntar(s) {
     return INSEPARAVEIS.reduce(function (t, p) { return t.split(p).join(p.split(' ').join('\u00a0')); }, s);
   }
