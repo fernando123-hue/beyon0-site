@@ -75,13 +75,16 @@
     if (volta) el.classList.add('partindo', tipo === 'words' ? 'partindo--palavras' : 'partindo--linhas');
     /* uma quebra só do desktop (<br class="br-l">, escondida no celular) o SplitText quebra mesmo escondida:
        no celular o título ganhava uma linha ("Três serviços, / um / padrão…"). Enquanto dividido ela vira um
-       <span> vazio marcado (um <wbr> o SplitText também quebrava) e volta a ser <br> no fim */
+       comentário e volta a ser <br> no fim (um <wbr> o SplitText também quebrava; com um <span> vazio ele deixava
+       duas linhas visíveis numa só e elas subiam em bloco) */
     if (volta) [].forEach.call(el.querySelectorAll('br'), function (br) {
       if (getComputedStyle(br).display !== 'none') return;
-      var w = document.createElement('span'); w.className = br.className; w.setAttribute('data-br', ''); br.parentNode.replaceChild(w, br);
+      br.parentNode.replaceChild(document.createComment('br:' + br.className), br);
     });
     var devolverBr = function () {
-      [].forEach.call(el.querySelectorAll('span[data-br]'), function (w) { var br = document.createElement('br'); br.className = w.className; w.parentNode.replaceChild(br, w); });
+      var it = document.createTreeWalker(el, NodeFilter.SHOW_COMMENT), c, guardadas = [];
+      while ((c = it.nextNode())) if (c.data.indexOf('br:') === 0) guardadas.push(c);
+      guardadas.forEach(function (c) { var br = document.createElement('br'); br.className = c.data.slice(3); c.parentNode.replaceChild(br, c); });
     };
     try {
       var sp = tipo === 'words'
