@@ -105,7 +105,7 @@ test('sites, exemplo: "com você", "a um toque" e "seu horário" não se partem;
   const casos = {
     ': o cliente encontra, entende e fala com você.': ': o cliente encontra, entende e fala com\u00a0você.',
     'fala com você': 'fala com\u00a0você',
-    ': o serviço certo e o orçamento a um toque.': ': o serviço certo e\u00a0o\u00a0orçamento a\u00a0um\u00a0toque.',
+    ': o serviço certo e o orçamento a um toque.': ': o serviço certo\u00a0e o\u00a0orçamento a\u00a0um\u00a0toque.',
     ': peça seu horário pelo celular.': ': peça seu\u00a0horário pelo celular.',
     ': o que você procura, a um clique.': ': o que você procura, a\u00a0um\u00a0clique.',
     ': associe-se sem sair de casa.': ': associe-se sem sair de\u00a0casa.',
