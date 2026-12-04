@@ -198,3 +198,30 @@ test('B9 (revisão, servidor): o balde cheio responde 503 com tentarDepois (o na
     assert.match(r.corpo.erro, /amanhã/);
   } finally { await local.db.query("delete from storage.objects where name = 'cheio/um'"); }
 });
+
+test('avisos: o cliente informa, troca e tira o e-mail dos avisos; e-mail ruim e chave a mais são recusados; outro visitante não alcança', async () => {
+  const { n, c } = await ateEntregaCriada(cen, local);
+  const avisar = email => n.chamar('POST', 'aviso-email', { conversa_id: c, email });
+  assert.ok(Object.hasOwn(ACOES.POST, 'aviso-email'));
+  const ok = await avisar('  Cliente@Exemplo.com.br ');
+  assert.equal(ok.status, 200, JSON.stringify(ok.corpo)); assert.equal(ok.corpo.tem, true);
+  const [linha] = (await local.db.query('select aviso_email, aviso_email_em from app.entregas where conversa_id = $1', [c])).rows;
+  assert.equal(linha.aviso_email, 'cliente@exemplo.com.br', 'minúsculas e sem espaços'); assert.ok(linha.aviso_email_em);
+  for (const ruim of ['sem-arroba', 'a@b', 'a b@c.com', '<x>@c.com', 'a@c.com\nBcc: x@y.com', 42, {}, 'a'.repeat(330) + '@c.com']) {
+    assert.equal((await avisar(ruim)).status, 422, JSON.stringify(ruim).slice(0, 30));
+  }
+  assert.equal((await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'a@c.com', extra: 1 })).status, 400, 'chave a mais');
+  assert.equal((await n.chamar('POST', 'aviso-email', { conversa_id: 'nao-uuid', email: 'a@c.com' })).status, 400);
+  const outro = cen.navegador({ env: { BZ_ENTREGA: 'ligada' }, armazem: local.armazem }); await outro.iniciar();
+  assert.equal((await outro.chamar('POST', 'aviso-email', { conversa_id: c, email: 'intruso@c.com' })).status, 404);
+  assert.equal((await local.db.query('select aviso_email from app.entregas where conversa_id = $1', [c])).rows[0].aviso_email, 'cliente@exemplo.com.br', 'o intruso não mexeu');
+  const tira = await avisar(null);
+  assert.equal(tira.status, 200); assert.equal(tira.corpo.tem, false);
+  assert.equal((await local.db.query('select aviso_email from app.entregas where conversa_id = $1', [c])).rows[0].aviso_email, null);
+});
+
+test('avisos: o e-mail dos avisos não vai para o material nem para o estado devolvido ao navegador', async () => {
+  const { n, c } = await ateEntregaCriada(cen, local);
+  await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'segredo@exemplo.com' });
+  assert.ok(!JSON.stringify(await cen.estado(n, c)).includes('segredo@exemplo.com'));
+});
