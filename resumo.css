@@ -10,20 +10,23 @@ body { font-size: 1rem; line-height: 1.65; }
 
 h1, h2 { font-weight: 300; color: var(--t1); line-height: 1.1; letter-spacing: -.025em; }
 h1 { font-size: clamp(2.1rem, 8vw, 2.9rem); margin-bottom: 1rem; }
+@media (max-width: 338px) { h1 { font-size: 1.875rem; } }   /* (só na tela mais estreita: "O atendente de IA" numa linha) */
 h1 em { font-style: normal; font-weight: 300; color: var(--ac); }   /* (títulos em Sora 300 inteiros, o destaque só pela cor) */
 h2 { font-size: clamp(1.5rem, 5vw, 1.8rem); margin-bottom: 1rem; }
 strong { color: var(--t1); font-weight: 600; }
 
 .r-nav {
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem;
   max-width: var(--r-maxw); margin: 0 auto; padding: 1.2rem var(--pad);
 }
-/* a logo não encolhe (espremida, a luz no "o" sumia — revisão de 2026-10-14); quem cede é o "Voltar" */
+/* a logo não encolhe (espremida, a luz no "o" sumia — revisão de 2026-10-14); quem cede é o "Voltar": sem lugar ao lado,
+   ele desce inteiro para a linha de baixo */
 .r-nav__logo { display: inline-flex; align-items: center; min-height: 44px; flex: none; }
 .r-nav__logo .marca { display: block; width: auto; height: 40px; }
-.r-nav__voltar { font-family: var(--mono); font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--t3); display: inline-flex; align-items: center; gap: .5em; min-height: 44px; min-width: 0; text-align: right; }   /* (o gap: no flex o espaço depois da seta sumia, "←VOLTAR") */
+.r-nav__voltar { font-family: var(--mono); font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--t3); display: inline-flex; align-items: center; gap: .5em; min-height: 44px; white-space: nowrap; }   /* (o gap: no flex o espaço depois da seta sumia, "←VOLTAR") */
 /* celular estreito: a logo no tamanho do desktop (34 px, para o qual o canal do "o" foi desenhado) */
 @media (max-width: 440px) { .r-nav__logo .marca { height: 34px; } }
+@media (min-width: 340px) and (max-width: 374.98px) { .r-nav__voltar { font-size: .66rem; letter-spacing: .04em; } }   /* (nesta faixa o menor cabe ao lado da logo; abaixo desce de linha de qualquer jeito) */
 .r-nav__voltar:hover { color: var(--t1); }
 
 .r-main { max-width: var(--r-maxw); margin: 0 auto; padding: 0 var(--pad) 5rem; }
@@ -50,12 +53,12 @@ strong { color: var(--t1); font-weight: 600; }
 .r-faq dt:first-child { margin-top: 0; }
 .r-faq dd { margin-top: .3rem; color: var(--t2); }
 
-.r-cta { padding: 2.6rem 0 1rem; }
+.r-cta { padding: 2.7rem 0 1rem; }   /* (o mesmo vão de cima e de baixo do risco: 44 px à vista) */
 /* o botão no padrão do CTA principal do site (.btn.btn--primary.btn--lg de css/base.css, que esta página não
    carrega): mono 13px caixa-alta, aresta de luz em traço, rótulo à esquerda e seta numa célula no celular */
 .r-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
-  width: 100%; min-height: 58px; margin-top: 1.4rem; padding: 1rem 1.9rem;
+  width: 100%; min-height: 58px; margin-top: 0; padding: 1rem 1.9rem;
   font-family: var(--mono); font-size: .8125rem; font-weight: 600; line-height: 1.4; letter-spacing: var(--tr-ctrl); text-transform: uppercase;
   border: 1px solid var(--ac); border-radius: var(--raio-s);
   background-color: var(--ac); color: var(--ac-tinta);

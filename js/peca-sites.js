@@ -420,9 +420,15 @@
     var slug = s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 22);
     return slug ? slug + '.com.br' : URL_PADRAO;
   }
+  /* no exemplo, estes pedaços não se partem em duas linhas ("chama em 1 / minuto"): o espaço entre eles vira fixo.
+     Só no texto do exemplo, antes de o nome digitado entrar */
+  var INSEPARAVEIS = ['em 1 minuto', 'na hora', 'seu horário', 'a um clique', 'de casa'];
+  function juntar(s) {
+    return INSEPARAVEIS.reduce(function (t, p) { return t.split(p).join(p.split(' ').join('\u00a0')); }, s);
+  }
   function textos() {
     var n = nome || NOME_PADRAO, cfg = NICHOS[nicho];
-    var t = (nicho === 'padrao' && nome ? cfg.comNome : cfg.t).map(function (s) { return s.replace('{n}', function () { return n; }); });   /* (função: um $& digitado fica texto) */
+    var t = (nicho === 'padrao' && nome ? cfg.comNome : cfg.t).map(function (s) { return juntar(s).replace('{n}', function () { return n; }); });   /* (função: um $& digitado fica texto) */
     [].forEach.call(titulo.children, function (el, i) { escrever(el, t[i]); });
     titulo.classList.toggle('is-longo', n.length > NOME_LONGO);
     [].forEach.call(nomes, function (el) { escrever(el, n); });
