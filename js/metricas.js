@@ -7,7 +7,7 @@
    - conta TODA visita, não só quem aceita cookies: não usa cookie, não guarda
      IP, não cria identificador que dure além da aba (sessionStorage);
    - guarda um código curto por visita ("K7Q4M") junto do contato (o clique em "Deixar um
-     recado" ou em "Monte seu orçamento"); no painel (painel.html) o dono marca
+     recado") e da conversa do orçamento ("Monte seu orçamento" não conta como contato); no painel (painel.html) o dono marca
      aquele código como conversa e como cliente, com o valor fechado. O site não tem
      mais WhatsApp da Beyon (Decisões 28/10): o código não vai mais numa mensagem pronta;
    - mede o caminho: seções vistas, até onde rolou, tempo com a aba à mostra,
