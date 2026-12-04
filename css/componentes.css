@@ -107,6 +107,7 @@ html:not(.has-gsap) .varredura, html.menos-movimento .varredura { display: none;
 .conversa .section { position: relative; z-index: 1; }
 /* o clímax da página: o maior título depois do H1 */
 .conversa h2 { font-size: var(--fs-d2); line-height: .98; letter-spacing: -.042em; max-width: 14ch; }
+@media (max-width: 375px) { .conversa h2 { font-size: 11.2vw; } }   /* (tela estreita: a 320, "o que seu site" cabe numa linha) */
 .conversa .lead { margin-top: clamp(1.5rem, 1rem + 1.6vw, 2.75rem); max-width: 44ch; }
 .conversa .cta__acoes { margin-top: clamp(1.8rem, 1.2rem + 1.6vw, 2.75rem); }
 .conversa .section { padding-bottom: var(--sp-3); }

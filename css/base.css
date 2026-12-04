@@ -11,7 +11,15 @@ h1, h2 { font-weight: 300; }
 h1 { font-size: clamp(2.6rem, 13vw, 4rem); line-height: .96; letter-spacing: -.04em; }
 h2 { font-size: var(--fs-h2); line-height: 1.04; letter-spacing: -.03em; max-width: 22ch; }
 h3 { font-size: var(--h3-linha); font-weight: 400; line-height: 1.2; letter-spacing: -.015em; }   /* um peso só em todas as larguras (rodada 8) */
-.br-l { display: none; }
+/* QUEBRAS POR SENTIDO (acabamento do celular, 04/12): uma classe por faixa de largura, acumuláveis no mesmo <br>;
+   .br-xs até 384, .br-s de 385 a 620, .br-m de 621 a 980, .br-l no computador (regra logo abaixo). <br> e não
+   &nbsp; nos títulos animados: o SplitText junta o espaço fixo e a quebra se perdia */
+.br-xs, .br-s, .br-m, .br-l { display: none; }
+@media (max-width: 384.98px) { .br-xs { display: inline; } }
+@media (min-width: 385px) and (max-width: 620px) { .br-s { display: inline; } }
+@media (min-width: 621px) and (max-width: 980px) { .br-m { display: inline; } }
+/* trecho que anda junto: só se parte quando sozinho já não cabe na linha (nunca alarga a tela) */
+.junto { display: inline-block; }
 a, button, summary { -webkit-tap-highlight-color: transparent; }
 p { max-width: 62ch; }
 /* sem viúva: a última linha nunca fica com uma palavra só */
@@ -133,12 +141,14 @@ html.tem-menu .nav.is-open .nav__links { max-height: calc(100dvh - var(--nav-h))
 @media (max-width: 980px) {
   body.is-menu { overflow: hidden; }
   html.tem-menu .nav.is-open .nav__links { height: calc(100dvh - var(--nav-h)); max-height: calc(100dvh - var(--nav-h)); padding: 1.6rem var(--pad) max(1.5rem, env(safe-area-inset-bottom)); counter-reset: item; }
-  html.tem-menu .nav__links a:not(.btn) { counter-increment: item; font-family: var(--sans); font-weight: 300; font-size: 2rem; line-height: 1.1; letter-spacing: -.02em; text-transform: none; min-height: 64px; }
+  html.tem-menu .nav__links a:not(.btn) { counter-increment: item; font-family: var(--sans); font-weight: 300; font-size: 2rem; line-height: 1.1; letter-spacing: -.02em; text-transform: none; min-height: 64px; padding-block: .75rem; }   /* (item em 2 linhas, "Monte seu / orçamento": os mesmos 12 px das divisórias; o de 1 linha segue com 64) */
   html.tem-menu .nav__links a:not(.btn)::before { content: "0" counter(item); content: "0" counter(item) / ""; font-family: var(--mono); font-weight: 500; font-size: var(--fs-rotulo); letter-spacing: var(--tr-rotulo); color: var(--ac-3); margin-right: 1rem; align-self: center; }
   /* o lugar atual em branco e os outros em --t2: o ciano em texto fica no H1, na Conversa e em dado (regra 8) */
   html.tem-menu .nav__links a:not(.btn) { color: var(--t2); }
   html.tem-menu .nav__links a.is-current { color: var(--t1); }
   html.tem-menu .nav__links .btn { margin-top: auto; width: 100%; }
+  /* menu de um item só (/automacao): preso ao pé, o botão deixava a tela quase toda vazia entre os dois */
+  html.tem-menu .nav__links a:not(.btn):first-child + .btn { margin-top: 1.6rem; }
   html.tem-menu .nav__links > * { opacity: 0; transform: translateY(16px); transition: opacity .4s var(--ease), transform .5s var(--ease); }
   html.tem-menu .nav.is-open .nav__links > * { opacity: 1; transform: none; }
   html.tem-menu .nav.is-open .nav__links > :nth-child(2) { transition-delay: .04s; }
@@ -146,6 +156,10 @@ html.tem-menu .nav.is-open .nav__links { max-height: calc(100dvh - var(--nav-h))
   html.tem-menu .nav.is-open .nav__links > :nth-child(5) { transition-delay: .12s; }
   html.tem-menu .nav.is-open .nav__links > :nth-child(6) { transition-delay: .16s; }
   html.tem-menu .nav.is-open .nav__links > :nth-child(7) { transition-delay: .2s; }
+}
+/* tela de 320: "Atendente de IA" cabe numa linha um degrau abaixo (a 32 px sobrava "IA" sozinho) */
+@media (max-width: 339px) {
+  html.tem-menu .nav__links a:not(.btn) { font-size: 1.9rem; }
 }
 /* SEM JS (sem html.tem-menu) no celular: a barra cresce e os links ficam
    em linha, embaixo da marca */
@@ -303,7 +317,8 @@ html:not(.js) .barra.is-oculta { transform: none; opacity: 1; pointer-events: au
 .giro__fatia--3 { clip-path: inset(70% 0 0 0); }
 .hero__sub { color: var(--t2); max-width: 38ch; font-size: clamp(1rem, .9rem + .5vw, 1.3125rem); line-height: 1.5; margin-bottom: 1.4rem; }
 /* o hero longo (Automação): h1 de 4 linhas em 390 em vez de 5 */
-.hero--longo h1 { font-size: clamp(2.25rem, 9.4vw, 3rem); line-height: 1.04; letter-spacing: -.028em; }
+.hero--longo h1 { font-size: clamp(1.875rem, 9.4vw, 3rem); line-height: 1.04; letter-spacing: -.028em; }   /* (segue a tela até 320: o piso de 36 px quebrava "O atendente / de IA" e dava 3 linhas à frase "Sites que explicam o seu negócio") */
+@media (max-width: 620px) { .hero__sep { display: block; height: 0; overflow: hidden; } }   /* no celular a linha de cima quebra no lugar do "·", que ficava pendurado no fim */
 .hero__actions { display: flex; flex-direction: column; gap: .5rem; }
 .hero__actions .btn { width: 100%; }
 /* no celular o segundo CTA vira link de texto: um botão só na primeira tela */
