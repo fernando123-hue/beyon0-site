@@ -22,8 +22,8 @@ test('M2 e M3: item do menu do celular em 2 linhas respira como os outros; a 320
   assert.match(css, /@media \(max-width: 339px\) \{\s*html\.tem-menu \.nav__links a:not\(\.btn\) \{ font-size: 1\.9rem; \}/);
 });
 
-test('menu de um item só (/automacao): o botão vem logo depois dele, sem o vão até o pé da tela', () => {
-  assert.match(base(), /html\.tem-menu \.nav__links a:not\(\.btn\):first-child \+ \.btn \{ margin-top: 1\.6rem; \}/);
+test('menu curto (/automacao, um ou dois itens): o botão vem logo depois deles, sem o vão até o pé da tela', () => {
+  assert.match(base(), /html\.tem-menu \.nav__links a:not\(\.btn\):nth-child\(-n\+2\) \+ \.btn \{ margin-top: 1\.6rem; \}/);
 });
 
 test('quebras por faixa: as classes existem, nascem escondidas e a regra do computador continua valendo', () => {
@@ -97,15 +97,15 @@ test('linha de cima de /sites: só se divide abaixo de 412; dali para cima cabe 
   assert.equal(css.match(/\.hero__sep \{/g).length, 1, 'uma regra só para o separador');
 });
 
-test('sites, exemplo:"em 1 minuto", "na hora" e "seu horário" não se partem; o texto é o mesmo', () => {
+test('sites, exemplo: "com você", "a um toque" e "seu horário" não se partem; o texto é o mesmo', () => {
   const js = ler('js/peca-sites.js');
   const bloco = js.match(/var INSEPARAVEIS = \[[^\n]*\];[\s\S]*?function juntar\(s\) \{[\s\S]*?\n  \}/);
   assert.ok(bloco, 'js/peca-sites.js: juntar() sumiu');
   const juntar = vm.runInNewContext(bloco[0] + '\njuntar;');
   const casos = {
-    ': o cliente encontra, entende e chama em 1 minuto.': ': o cliente encontra, entende e chama em\u00a01\u00a0minuto.',
-    'chama em 1 minuto': 'chama em\u00a01\u00a0minuto',
-    ': o serviço certo, com orçamento na hora.': ': o serviço certo, com orçamento na\u00a0hora.',
+    ': o cliente encontra, entende e fala com você.': ': o cliente encontra, entende e fala com\u00a0você.',
+    'fala com você': 'fala com\u00a0você',
+    ': o serviço certo e o orçamento a um toque.': ': o serviço certo e o orçamento a\u00a0um\u00a0toque.',
     ': peça seu horário pelo celular.': ': peça seu\u00a0horário pelo celular.',
     ': o que você procura, a um clique.': ': o que você procura, a\u00a0um\u00a0clique.',
     ': associe-se sem sair de casa.': ': associe-se sem sair de\u00a0casa.',
@@ -113,7 +113,7 @@ test('sites, exemplo:"em 1 minuto", "na hora" e "seu horário" não se partem; o
   };
   for (const [entra, sai] of Object.entries(casos)) assert.equal(juntar(entra), sai);
   assert.match(js, /return juntar\(s\)\.replace\('\{n\}'/, 'só o texto do exemplo passa por juntar: o nome digitado entra depois, intacto');
-  assert.match(ler('sites.html'), /<b>chama em&nbsp;1&nbsp;minuto<\/b>/);
+  assert.match(ler('sites.html'), /<b>fala com&nbsp;você<\/b>/);
 });
 
 test('resumo: o título quebra depois de "de IA", o "Voltar ao site" não se parte e os dois vãos do risco se igualam', () => {

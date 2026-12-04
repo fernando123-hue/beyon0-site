@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 /* o testar do package.json é lista fechada: o acabamento do celular (quebras e vãos) roda daqui */
 import './acabamento-celular.test.mjs';
+import './textos-aprovados.test.mjs';
 
 const RAIZ = new URL('../../', import.meta.url);
 const ler = (arquivo) => readFileSync(new URL(arquivo, RAIZ), 'utf8');
