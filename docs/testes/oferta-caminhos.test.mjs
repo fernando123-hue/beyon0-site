@@ -153,7 +153,7 @@ const JA_CONVERSA = /pode conversar|d[áa] para conversar|converse com|est[áa] 
 
 test('atendente em teste: o link fica no menu e no rodapé, a página existe e nenhuma página vende, põe preço ou chama para comprar', () => {
   for (const p of ['index.html', 'sites.html', 'orcamento.html']) assert.match(semComentarios(ler(p)), /<nav class="nav__links"[\s\S]*?<a href="\/automacao">Atendente de IA<\/a>/, p + ': menu');
-  assert.match(semComentarios(ler('index.html')), /<nav class="footer__links"[\s\S]*?<a href="\/automacao">Atendente de IA<\/a>/, 'rodapé do início');
+  assert.match(semComentarios(ler('index.html')), /<nav class="footer__links" aria-label="Em teste na Beyon">\s*<p class="footer__links-title">Em teste na Beyon<\/p>\s*<a href="\/automacao">Atendente de IA<\/a>/, 'rodapé do início');
   assert.match(semComentarios(ler('sites.html')), /<nav class="footer__links"[\s\S]*?<a href="\/automacao">Atendente de IA<\/a>/, 'rodapé de sites');
   assert.match(semComentarios(ler('404.html')), /<a href="\/automacao">Atendente de IA<\/a>: em preparação para teste no nosso site; ainda não está à venda\./);
   for (const p of PAGINAS_DO_SITE()) assert.doesNotMatch(semComentarios(ler(p)), COMPRA_DO_ATENDENTE, p);

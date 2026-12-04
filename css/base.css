@@ -151,7 +151,7 @@ html.tem-menu .nav.is-open .nav__links { max-height: calc(100dvh - var(--nav-h))
   html.tem-menu .nav__links a.is-current { color: var(--t1); }
   html.tem-menu .nav__links .btn { margin-top: auto; width: 100%; }
   /* menu de um item só (/automacao): preso ao pé, o botão deixava a tela quase toda vazia entre os dois */
-  html.tem-menu .nav__links a:not(.btn):first-child + .btn { margin-top: 1.6rem; }
+  html.tem-menu .nav__links a:not(.btn):nth-child(-n+2) + .btn { margin-top: 1.6rem; }
   html.tem-menu .nav__links > * { opacity: 0; transform: translateY(16px); transition: opacity .4s var(--ease), transform .5s var(--ease); }
   html.tem-menu .nav.is-open .nav__links > * { opacity: 1; transform: none; }
   html.tem-menu .nav.is-open .nav__links > :nth-child(2) { transition-delay: .04s; }
@@ -497,6 +497,7 @@ html.has-gsap .feixe.is-loop ~ .hero__arte .instrumento__led { animation: led-pa
 .footer__grid { max-width: calc(var(--maxw) - 2 * var(--pad)); margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: 2rem; }
 .footer__brand > a { display: inline-flex; align-items: center; min-height: 28px; }
 .footer__brand p { font-weight: 300; font-size: 1.3rem; line-height: 1.25; letter-spacing: -.02em; color: var(--t1); margin-top: .9rem; max-width: 20ch; }
+.footer__coluna { display: grid; gap: 2rem; align-content: start; }   /* (dois grupos na mesma coluna: "Serviços" e "Em teste na Beyon") */
 .footer__links { display: flex; flex-direction: column; }
 .footer__links-title { font-family: var(--mono); font-size: var(--fs-rotulo); letter-spacing: var(--tr-rotulo); text-transform: uppercase; color: var(--t3); margin-bottom: .4rem; }
 .footer__links a { font-size: var(--fs-m); color: var(--t2); display: flex; align-items: center; min-height: 44px; transition: color var(--t-micro) var(--ease-micro); }

@@ -57,9 +57,9 @@
      falando com qualquer negócio; os tipos são opcionais e amplos. O nome vem no começo (sem "da"/"do", que
      erraria o gênero de muitos nomes) */
   var NICHOS = {
-    padrao: { t: ['Seu cliente te encontra, entende e ', 'chama em 1 minuto', '.'], comNome: ['', '{n}', ': o cliente encontra, entende e chama em 1 minuto.'], cta: 'Fale com a gente', btn: 'Chamar no WhatsApp', form: 'Fale com a gente', rec: ['Serviços', 'Depoimentos', 'Contato', 'WhatsApp'] },
-    servicos: { t: ['', '{n}', ': o serviço certo, com orçamento na hora.'], cta: 'Pedir orçamento', btn: 'Pedir orçamento', form: 'Pedir orçamento', rec: ['Serviços', 'Como funciona', 'Depoimentos', 'WhatsApp'] },
-    comercio: { t: ['', '{n}', ': o que você procura, a um clique.'], cta: 'Ver produtos', btn: 'Ver produtos', form: 'Receber ofertas', rec: ['Produtos', 'Entrega', 'Trocas', 'WhatsApp'] },
+    padrao: { t: ['Seu cliente te encontra, entende e ', 'fala com você', '.'], comNome: ['', '{n}', ': o cliente encontra, entende e fala com você.'], cta: 'Fale com a gente', btn: 'Chamar no WhatsApp', form: 'Fale com a gente', rec: ['Serviços', 'Depoimentos', 'Contato', 'WhatsApp'] },
+    servicos: { t: ['', '{n}', ': o serviço certo e o orçamento a um toque.'], cta: 'Pedir orçamento', btn: 'Pedir orçamento', form: 'Pedir orçamento', rec: ['Serviços', 'Como funciona', 'Depoimentos', 'WhatsApp'] },
+    comercio: { t: ['', '{n}', ': o que você procura, a um clique.'], cta: 'Ver produtos', btn: 'Ver produtos', form: 'Falar com a loja', rec: ['Produtos', 'Entrega', 'Trocas', 'WhatsApp'] },
     saude: { t: ['', '{n}', ': peça seu horário pelo celular.'], cta: 'Pedir horário', btn: 'Chamar no WhatsApp', form: 'Pedir horário', rec: ['Convênios', 'Especialidades', 'Endereço', 'WhatsApp'] },
     organizacao: { t: ['', '{n}', ': associe-se sem sair de casa.'], cta: 'Associe-se', btn: 'Quero me associar', form: 'Quero me associar', rec: ['Benefícios', 'Convênios', 'Quem somos', 'Associe-se'] }
   };
@@ -420,9 +420,9 @@
     var slug = s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 22);
     return slug ? slug + '.com.br' : URL_PADRAO;
   }
-  /* no exemplo, estes pedaços não se partem em duas linhas ("chama em 1 / minuto"): o espaço entre eles vira fixo.
+  /* no exemplo, estes pedaços não se partem em duas linhas ("fala com / você"): o espaço entre eles vira fixo.
      Só no texto do exemplo, antes de o nome digitado entrar */
-  var INSEPARAVEIS = ['em 1 minuto', 'na hora', 'seu horário', 'a um clique', 'de casa'];
+  var INSEPARAVEIS = ['com você', 'certo e', 'o orçamento', 'a um toque', 'seu horário', 'a um clique', 'de casa'];
   function juntar(s) {
     return INSEPARAVEIS.reduce(function (t, p) { return t.split(p).join(p.split(' ').join('\u00a0')); }, s);
   }
