@@ -241,14 +241,15 @@ test('peça de Sites: o nome não sai da página, a CSP vale e a régua é acess
   const js = readFileSync(new URL('js/peca-sites.js', RAIZ), 'utf8');
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(js), 'js/peca-sites.js: o nome tem de entrar como texto');
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|navigator\.sendBeacon|location\s*=|location\.href\s*=|history\.(push|replace)State/.test(js), 'js/peca-sites.js: o nome não pode sair pela rede nem pela URL');
-  /* (o que a peça deixa para o orçamento só vai no clique) */
+  /* (se a peça voltar a deixar algo para o orçamento, só pode ser no clique) */
   const usos = js.match(/sessionStorage\.setItem\('bz-planta-[a-z]+'/g) || [];
   const noClique = (js.match(/quero\.addEventListener\('click'[\s\S]*?\n  \}\);/) || [''])[0];
-  assert.ok(usos.length > 0 && (noClique.match(/sessionStorage\.setItem\('bz-planta-[a-z]+'/g) || []).length === usos.length, 'js/peca-sites.js: o que vai ao orçamento só pode ir para o sessionStorage no clique de "Quero o meu site"');
+  assert.equal((noClique.match(/sessionStorage\.setItem\('bz-planta-[a-z]+'/g) || []).length, usos.length, 'js/peca-sites.js: o que vai ao orçamento só pode ir para o sessionStorage no clique de "Quero o meu site"');
 });
 
-/* /privacidade: fora do orçamento e do recado o site não guarda o que se digita. O "Nome do negócio" da Planta só pode ficar no aparelho
-   se uma página PUBLICADA tiver quem o leia (a peça do atendente saiu de /automacao em 03/12; o /orcamento ainda não pré-preenche o nome) */
+/* /privacidade: fora do orçamento e do recado o site não guarda o que se digita, e a lista do que fica no aparelho não cita a Planta. O
+   "Nome do negócio" e o tipo de negócio tocado só podem ficar no aparelho se uma página PUBLICADA tiver quem os leia (a peça do atendente
+   saiu de /automacao em 03/12; o /orcamento ainda não pré-preenche nem o nome nem o tipo) */
 const lidaNumaPagina = chave => readdirSync(RAIZ).filter(f => f.endsWith('.html'))
   .flatMap(p => [...readFileSync(new URL(p, RAIZ), 'utf8').matchAll(/<script\b[^>]*?\ssrc="\/?(js\/[^"?]+\.js)"/g)].map(m => m[1]))
   .some(js => readFileSync(new URL(js, RAIZ), 'utf8').includes("sessionStorage.getItem('" + chave + "')"));
@@ -261,6 +262,13 @@ test('o nome digitado na Planta só fica guardado quando uma página publicada o
   }
   const gravacoesDoNome = sites.match(/Storage\.setItem\([^;]*?,\s*nome\)/g) || [];
   assert.equal(gravacoesDoNome.length, ['bz-negocio', 'bz-planta-nome'].filter(lidaNumaPagina).length, 'js/peca-sites.js: o nome não vai para o aparelho por outra chave');
+});
+
+test('o tipo de negócio tocado na Planta só fica guardado quando uma página publicada o lê', () => {
+  const sites = readFileSync(new URL('js/peca-sites.js', RAIZ), 'utf8');
+  assert.equal(sites.includes("sessionStorage.setItem('bz-planta-nicho'"), lidaNumaPagina('bz-planta-nicho'), 'js/peca-sites.js: bz-planta-nicho é gravada se, e só se, uma página publicada a lê');
+  const gravacoesDoTipo = sites.match(/Storage\.setItem\([^;]*?,\s*nicho\)/g) || [];
+  assert.equal(gravacoesDoTipo.length, ['bz-planta-nicho'].filter(lidaNumaPagina).length, 'js/peca-sites.js: o tipo de negócio não vai para o aparelho por outra chave');
 });
 
 /* (design-1023) a Planta (/sites) e o Plantão (/automacao) ficaram em páginas diferentes: quando o Plantão está numa página, o nome atravessa
