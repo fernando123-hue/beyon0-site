@@ -7,7 +7,7 @@ import { novoBanco, como, erroDe } from './_banco.mjs';
 import { rpcDe, prepararOrg, conversaComEntradaPaga } from './_entrega.mjs';
 import { entregaEm, forcarEntrega } from './_previa.mjs';
 import { createHash, randomUUID } from 'node:crypto';
-import { enviarAvisos, criarEnviador, avisosLigados, montarAviso, linkDaRetomada } from '../../api/_entrega/avisos-automaticos.mjs';
+import { enviarAvisos, criarEnviador, avisosLigados, avisosHabilitados, montarAviso, linkDaRetomada } from '../../api/_entrega/avisos-automaticos.mjs';
 import { SemOrcamento } from '../../api/_orcamento.mjs';
 
 let db, rpc;
@@ -102,7 +102,7 @@ test('o backend (service_role) não escreve nas tabelas da entrega por fora das 
    ========================================================================== */
 const ORG_SLUG = 'beyon-zero';
 const reservarAviso = (c, momento) => rpc('vendas_aviso_reservar', { org_slug: ORG_SLUG, conversa_id: c.conversa_id, momento });
-const resultadoAviso = (c, momento, enviado) => rpc('vendas_aviso_resultado', { org_slug: ORG_SLUG, conversa_id: c.conversa_id, momento, enviado });
+const resultadoAviso = async (c, momento, enviado, extra = {}) => rpc('vendas_aviso_resultado', { org_slug: ORG_SLUG, conversa_id: c.conversa_id, momento, enviado, desde: (await envioDe(c, momento))?.desde, ...extra });
 const salvarEmailAviso = (c, email) => rpc('vendas_aviso_email_salvar', { conversa_id: c.conversa_id, visitante_id: c.visitante_id, email });
 const envioDe = (c, momento) => um('select * from app.avisos_envios where conversa_id = $1 and momento = $2', [c.conversa_id, momento]);
 const entregaDe = c => um('select * from app.entregas where conversa_id = $1', [c.conversa_id]);
@@ -210,6 +210,29 @@ test('avisos: o e-mail sai do banco 30 dias depois de concluído ou encerrado, e
   await rpc('rotinas_avisos_reter', {});
   assert.equal((await entregaDe(suspensa)).aviso_email, null);
   assert.equal((await entregaDe(suspensaRecente)).aviso_email, 'a@b.com');
+  /* o teto: pedido aberto sem nenhuma atividade há 12 meses */
+  const velhaAberta = await entregaEm(db, 'material'), quase = await entregaEm(db, 'material');
+  for (const c of [velhaAberta, quase]) await db.query("update app.entregas set aviso_email = 'a@b.com', aviso_email_em = now() where conversa_id = $1", [c.conversa_id]);
+  await db.query("update app.entregas set updated_at = now() - interval '13 months' where conversa_id = $1", [velhaAberta.conversa_id]);
+  await db.query("update app.entregas set updated_at = now() - interval '11 months' where conversa_id = $1", [quase.conversa_id]);
+  await rpc('rotinas_avisos_reter', {});
+  assert.equal((await entregaDe(velhaAberta)).aviso_email, null); assert.equal((await entregaDe(quase)).aviso_email, 'a@b.com');
+});
+
+test('avisos: um resultado atrasado (outra ocorrência) não fecha a reserva da prévia nova', async () => {
+  const c = await entregaEm(db, 'previa');
+  await salvarEmailAviso(c, 'cliente@empresa.com.br');
+  const v1 = new Date(Date.now() - 60000).toISOString();
+  await forcarEntrega(db, c, { aviso_previa_desde: v1 });
+  const r1 = await reservarAviso(c, 'previa'); assert.equal(r1.ok, true);
+  await db.query("update app.avisos_envios set reservado_ate = now() - interval '1 minute' where conversa_id = $1", [c.conversa_id]);   /* (a 1ª reserva venceu; o Resend estava lento) */
+  await forcarEntrega(db, c, { aviso_previa_desde: new Date().toISOString() });
+  const r2 = await reservarAviso(c, 'previa'); assert.equal(r2.ok, true); assert.notEqual(r2.desde, r1.desde);
+  await rpc('vendas_aviso_resultado', { org_slug: ORG_SLUG, conversa_id: c.conversa_id, momento: 'previa', enviado: true, desde: r1.desde });   /* o resultado atrasado da 1ª */
+  const e = await envioDe(c, 'previa');
+  assert.equal(e.enviado_em, null, 'a reserva da prévia nova continua aberta'); assert.ok(e.reservado_ate);
+  await resultadoAviso(c, 'previa', true);
+  assert.ok((await envioDe(c, 'previa')).enviado_em);
 });
 
 test('avisos: só o service_role executa as funções e a tabela de reservas é fechada', async () => {
@@ -253,6 +276,7 @@ async function previaDevida(email = 'cliente@empresa.com.br') {
 
 test('avisos (enviador): só liga com BZ_AVISOS=ligado em produção; desligado, nem lê a fila', async () => {
   for (const env of [{}, { BZ_AVISOS: 'ligado' }, { BZ_AVISOS: 'ligada' }, { BZ_AVISOS: 'sim', BZ_PLATAFORMA: 'cloudflare' }, { BZ_AVISOS: 'ligado', BZ_PLATAFORMA: 'cloudflare', BZ_AMBIENTE: 'previa' }]) assert.equal(avisosLigados(env), false, JSON.stringify(env));
+  assert.equal(avisosHabilitados({ BZ_AVISOS: 'ligado' }), true, 'a coleta abre no local'); assert.equal(avisosHabilitados({ BZ_AVISOS: 'ligado', BZ_PLATAFORMA: 'cloudflare', BZ_AMBIENTE: 'previa' }), false, 'e não numa prévia');
   assert.equal(avisosLigados(ENV_AVISOS), true);
   assert.equal(avisosLigados({ ...ENV_AVISOS, BZ_AVISOS: ' ligada ' }), true, 'ligada, como a entrega, também vale');
   const f = resendFalso(); let leu = 0;

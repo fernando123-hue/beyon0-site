@@ -406,6 +406,7 @@
         mostrar();
       } catch (e) { saida.classList.add('is-erro'); saida.textContent = (e && e.message) || 'Não foi possível salvar agora.'; }
     }
+    inp.addEventListener('input', function () { saida.classList.remove('is-erro'); if (!inp.value.trim()) saida.textContent = ''; });   /* (apagar o que estava errado limpa o aviso) */
     inp.addEventListener('change', function () { if (inp.value.trim()) gravar(lerEmailDoAviso(inp.value)); });
     tirar.addEventListener('click', function () { gravar(null); });
     sec.appendChild(atual); sec.appendChild(tirar); sec.appendChild(saida);

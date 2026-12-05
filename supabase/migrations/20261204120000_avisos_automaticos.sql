@@ -112,7 +112,7 @@ begin
   returning * into r;
   if not found then return jsonb_build_object('ok', false, 'motivo', 'reservado'); end if;
   select codigo into v_cod from app.pedidos where conversa_id = e.conversa_id;
-  return jsonb_build_object('ok', true, 'email', e.aviso_email, 'codigo', v_cod, 'conversa_id', e.conversa_id, 'passo', e.passo);
+  return jsonb_build_object('ok', true, 'email', e.aviso_email, 'codigo', v_cod, 'conversa_id', e.conversa_id, 'passo', e.passo, 'desde', v_desde);
 end $$;
 revoke all on function app.vendas_aviso_reservar(jsonb) from public, anon, authenticated, service_role;
 grant execute on function app.vendas_aviso_reservar(jsonb) to service_role;
@@ -120,7 +120,7 @@ grant execute on function app.vendas_aviso_reservar(jsonb) to service_role;
 -- ---------- o resultado do envio ----------
 create function app.vendas_aviso_resultado(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_org uuid; v_cod text; v_conversa uuid := (p ->> 'conversa_id')::uuid; v_momento text := p ->> 'momento'; v_reg jsonb;
+declare v_org uuid; v_cod text; v_conversa uuid := (p ->> 'conversa_id')::uuid; v_momento text := p ->> 'momento'; v_reg jsonb; v_desde timestamptz := (p ->> 'desde')::timestamptz;
 begin
   select id into v_org from app.organizacoes where slug = p ->> 'org_slug';
   if not found then raise exception 'organização não encontrada' using errcode = 'P0002'; end if;
@@ -128,7 +128,7 @@ begin
   if v_cod is null then raise exception 'pedido não encontrado' using errcode = 'P0002'; end if;
   if jsonb_typeof(p -> 'enviado') <> 'boolean' then raise exception 'aviso: enviado é sim ou não' using errcode = '22023'; end if;
   if (p ->> 'enviado')::boolean then
-    update app.avisos_envios set enviado_em = now(), reservado_ate = null where conversa_id = v_conversa and momento = v_momento and enviado_em is null;
+    update app.avisos_envios set enviado_em = now(), reservado_ate = null where conversa_id = v_conversa and momento = v_momento and enviado_em is null and desde is not distinct from v_desde;   -- (só fecha a reserva DESTA ocorrência: um resultado atrasado não fecha a de uma prévia nova)
     if not found then return jsonb_build_object('ok', false, 'motivo', 'sem_reserva'); end if;
     -- o registro do dono; se ele recusar (entrega bloqueada entre a reserva e agora), o e-mail JÁ saiu: a marca de enviado fica
     begin
@@ -144,13 +144,13 @@ begin
          falhas = case when coalesce((p ->> 'incerto')::boolean, false) then 3
                        when coalesce((p ->> 'transitorio')::boolean, false) then falhas   -- (limite do provedor: nada saiu e não é culpa do aviso)
                        else least(falhas + 1, 10) end
-   where conversa_id = v_conversa and momento = v_momento and enviado_em is null;
+   where conversa_id = v_conversa and momento = v_momento and enviado_em is null and desde is not distinct from v_desde;
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function app.vendas_aviso_resultado(jsonb) from public, anon, authenticated, service_role;
 grant execute on function app.vendas_aviso_resultado(jsonb) to service_role;
 
--- ---------- a retenção: 30 dias depois de concluído ou encerrado (90 se suspenso e parado), o e-mail dos avisos sai do banco ----------
+-- ---------- a retenção: 30 dias depois de concluído ou encerrado (90 se suspenso e parado; 12 meses sem atividade em qualquer passo), o e-mail dos avisos sai do banco ----------
 create function app.rotinas_avisos_reter(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_n integer;
@@ -158,7 +158,8 @@ begin
   update app.entregas set aviso_email = null, aviso_email_em = null
    where aviso_email is not null
      and ((passo in ('concluida', 'encerrada') and updated_at < now() - interval '30 days')
-          or (passo = 'suspensa' and updated_at < now() - interval '90 days'));   -- (suspensa e nunca retomada: 90 dias)
+          or (passo = 'suspensa' and updated_at < now() - interval '90 days')   -- (suspensa e nunca retomada: 90 dias)
+          or updated_at < now() - interval '12 months');   -- (teto: pedido aberto e sem nenhuma atividade há 12 meses)
   get diagnostics v_n = row_count;
   return jsonb_build_object('ok', true, 'apagados', v_n);
 end $$;

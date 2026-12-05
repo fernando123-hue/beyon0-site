@@ -22,7 +22,8 @@ import { SemOrcamento } from '../_orcamento.mjs';
 import { textoDo } from './avisos-textos.mjs';
 
 /* o interruptor aceita "ligado" e "ligada" (a entrega usa "ligada": quem digita um no lugar do outro não fica com o recurso mudo) */
-export const avisosHabilitados = env => /^ligad[oa]$/.test(String((env && env.BZ_AVISOS) || '').trim());
+/* (a coleta do e-mail abre onde o envio pode existir: produção e o servidor local; numa prévia/staging a tela não promete o que nunca sairia) */
+export const avisosHabilitados = env => /^ligad[oa]$/.test(String((env && env.BZ_AVISOS) || '').trim()) && ambienteDe(env) !== 'previa';
 export const avisosLigados = env => avisosHabilitados(env) && ambienteDe(env) === 'producao';
 const CHAVE_VALIDA = /^[A-Za-z0-9_-]{8,200}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,11 +99,11 @@ export async function enviarAvisos({ banco, env, enviador, conversaId = null, ma
     if (restantes() < SUBPEDIDOS_POR_AVISO + FOLGA_FINAL) { resumo.sem_orcamento = fila.length - n; break; }
     const rv = await tentar(() => banco('vendas_aviso_reservar', { org_slug: ORG, conversa_id: item.conversa_id, momento: item.momento }), 'a reserva falhou');
     if (!rv || !rv.ok) { if (rv && rv.motivo === 'sem_email') resumo.sem_email++; else resumo.pulados++; continue; }
-    const resultado = (enviado, modo = null) => tentar(() => banco('vendas_aviso_resultado', { org_slug: ORG, conversa_id: item.conversa_id, momento: item.momento, enviado, ...(modo ? { [modo]: true } : {}) }), 'o resultado não foi gravado');
+    const resultado = (enviado, modo = null) => tentar(() => banco('vendas_aviso_resultado', { org_slug: ORG, conversa_id: item.conversa_id, momento: item.momento, desde: rv.desde, enviado, ...(modo ? { [modo]: true } : {}) }), 'o resultado não foi gravado');
     /* o link de retomada: se o banco recusar, o aviso volta à fila (a reserva é liberada), nada sai sem o link */
     const codigo = novoCodigoRetomada();
     const criou = await tentar(() => banco('vendas_criar_retomada', { org_slug: ORG, conversa_id: item.conversa_id, codigo_hash: hashDaRetomada(codigo), dias: DIAS_RETOMADA }), 'o link de retomada não foi criado');
-    if (!criou) { await resultado(false); resumo.recusados++; continue; }
+    if (!criou) { await resultado(false, 'transitorio'); resumo.pulados++; continue; }   /* (queda do banco não é falha do aviso: devolve a reserva sem contar) */
     const msg = montarAviso({ momento: item.momento, passo: rv.passo || item.passo }, linkDaRetomada(codigo));
     if (!msg) { await resultado(false); resumo.recusados++; continue; }
     const r = await enviador.enviar({ para: rv.email, ...msg, idempotencia: 'aviso/' + item.conversa_id + '/' + item.momento + '/' + hashDaRetomada(codigo).slice(0, 16) });   /* (o corpo leva o link novo: a chave acompanha) */
