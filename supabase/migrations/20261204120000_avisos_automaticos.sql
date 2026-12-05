@@ -48,6 +48,19 @@ end $$;
 revoke all on function app.vendas_aviso_email_salvar(jsonb) from public, anon, authenticated, service_role;
 grant execute on function app.vendas_aviso_email_salvar(jsonb) to service_role;
 
+-- ---------- a tela do material pergunta se já há e-mail (devolve só a forma mascarada: o e-mail inteiro nunca volta ao navegador) ----------
+create function app.vendas_aviso_email_ver(p jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare c app.conversas; v_email text;
+begin
+  c := privado.conversa_do((p ->> 'conversa_id')::uuid, (p ->> 'visitante_id')::uuid);   -- de outro visitante: P0002
+  select aviso_email into v_email from app.entregas where conversa_id = c.id;
+  if v_email is null then return jsonb_build_object('tem', false); end if;
+  return jsonb_build_object('tem', true, 'mascarado', left(split_part(v_email, '@', 1), 1) || '***@' || split_part(v_email, '@', 2));
+end $$;
+revoke all on function app.vendas_aviso_email_ver(jsonb) from public, anon, authenticated, service_role;
+grant execute on function app.vendas_aviso_email_ver(jsonb) to service_role;
+
 -- ---------- a fila de avisos que a rotina pode enviar (só quem tem e-mail, o mais antigo primeiro) ----------
 -- Lê a MESMA fila do painel (a regra de quando cada aviso vale mora num lugar só) e tira o que não há o que fazer: sem e-mail, já
 -- enviado nesta ocorrência, reservado agora ou com 3 falhas seguidas. Assim o teto de avisos por rotina só conta o que pode sair.

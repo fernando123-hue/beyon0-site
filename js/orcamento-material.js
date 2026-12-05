@@ -373,6 +373,46 @@
     atualizarEnvio();
   }
 
+  /* ----- (avisos automáticos, 05/12) o e-mail dos avisos do pedido: opcional, só aparece com o recurso ligado no servidor (entrega.avisos) -----
+     Salva ao sair do campo (o servidor limita a 20 por hora), nunca devolve o e-mail inteiro (só c***@dominio) e pode ser tirado a qualquer momento. */
+  var EMAIL_AVISO = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+  function lerEmailDoAviso(texto) {
+    var v = String(texto || '').trim().toLowerCase();
+    if (!v) return null;
+    return v.length <= 254 && EMAIL_AVISO.test(v) ? v : false;
+  }
+  function avisosDoPedido(corpo) {
+    var av = estado.avisos;
+    if (!av) return;
+    var sec = el('div', 'orc-mat__campo'), lab = el('label', null, 'E-mail para os avisos do pedido (se quiser)'), inp = el('input'), saida = status(), atual = el('p', 'orc-mat__dica');
+    lab.htmlFor = 'o-mat-aviso-email'; inp.id = 'o-mat-aviso-email'; inp.type = 'email'; inp.inputMode = 'email'; inp.autocomplete = 'email'; inp.maxLength = 254;
+    sec.appendChild(lab);
+    sec.appendChild(el('p', 'orc-mat__dica', 'Avisamos por e-mail quando a prévia ficar pronta e quando o site for ao ar. Você pode tirar o e-mail quando quiser.'));
+    sec.appendChild(inp);
+    var tirar = el('button', 'btn btn--ghost', 'Tirar o e-mail'); tirar.type = 'button';
+    function mostrar() {
+      atual.textContent = av.tem ? 'Avisos para ' + av.mascarado + '.' : '';
+      tirar.hidden = !av.tem;
+    }
+    async function gravar(valor) {
+      if (valor === false) { saida.classList.add('is-erro'); saida.textContent = 'Confira o e-mail.'; return; }
+      if (valor === null && !av.tem) { saida.classList.remove('is-erro'); saida.textContent = ''; return; }
+      saida.classList.remove('is-erro'); saida.textContent = 'Salvando…';
+      try {
+        var r = await repetirNo429(function () { return window.BZOrcamento.avisoEmail(valor); }, { aoEsperar: function () { saida.textContent = 'Aguardando um instante…'; } });
+        av.tem = !!(r && r.tem);
+        av.mascarado = av.tem ? valor.replace(/^(.)[^@]*/, '$1***') : '';
+        inp.value = ''; saida.textContent = av.tem ? 'Salvo' : 'E-mail tirado';
+        mostrar();
+      } catch (e) { saida.classList.add('is-erro'); saida.textContent = (e && e.message) || 'Não foi possível salvar agora.'; }
+    }
+    inp.addEventListener('change', function () { if (inp.value.trim()) gravar(lerEmailDoAviso(inp.value)); });
+    tirar.addEventListener('click', function () { gravar(null); });
+    sec.appendChild(atual); sec.appendChild(tirar); sec.appendChild(saida);
+    mostrar();
+    corpo.appendChild(sec);
+  }
+
   /* ----- bloco 6: cor e envio ----- */
   function envio(corpo) {
     var cor = el('div', 'orc-mat__campo'), lab = el('label', null, 'Cor da marca'), inp = el('input'), nao = el('button', 'btn btn--ghost', 'Não sei: usar a cor da logo'), saida = status();
@@ -380,6 +420,7 @@
     inp.addEventListener('change', function () { salvar('cor', inp.value, saida); });
     nao.addEventListener('click', function () { salvar('cor', null, saida); });
     cor.appendChild(lab); cor.appendChild(inp); cor.appendChild(nao); cor.appendChild(saida); corpo.appendChild(cor);
+    avisosDoPedido(corpo);
     var cx = el('label', 'orc-mat__caixa'), c = el('input'), a = el('a', null, 'Como o material é guardado');
     c.type = 'checkbox'; c.id = 'o-mat-aut'; c.checked = estado.atual.autorizacao.marcada === true;
     cx.appendChild(c); cx.appendChild(el('span', null, ESQ.AUTORIZACAO.texto));
@@ -453,7 +494,8 @@
     if (e.material.status !== 'rascunho') { estado = null; somenteLeitura(E, e); return; }
     if (!estado || estado.id !== e.id) {
       estado = { id: e.id, atual: { dados: Object.assign({}, e.material.dados), negocio: Object.assign({}, e.material.negocio), autorizacao: Object.assign({}, e.material.autorizacao) },
-        simples: [], recarregar: window.BZMaterialRecarregar || function () { return Promise.resolve(); }, motor: null };
+        simples: [], recarregar: window.BZMaterialRecarregar || function () { return Promise.resolve(); }, motor: null,
+        avisos: e.avisos ? { tem: !!e.avisos.tem, mascarado: e.avisos.mascarado || '' } : null };
       estado.motor = window.BZEnvio.criar({ API: window.BZOrcamento, aoMudar: desenharArquivos });
       desenhar(E, e);
     }
@@ -487,5 +529,5 @@
     estado.motor.hidratar(e.material.arquivos);
   }
 
-  window.BZMaterial = { atualizar: atualizar, leadDoMaterial: leadDoMaterial, blocos: BLOCOS, formatarTelefone: formatarTelefone, lerLista: lerLista, lerObjetos: lerObjetos, repetirNo429: repetirNo429, cidadeDoPedido: cidadeDoPedido, partesDoFalta: partesDoFalta, chaveDaLinha: chaveDaLinha, textoDoEstado: textoDoEstado, mudouDe: mudouDe, criarFilaDeSalvamento: criarFilaDeSalvamento };
+  window.BZMaterial = { atualizar: atualizar, leadDoMaterial: leadDoMaterial, blocos: BLOCOS, lerEmailDoAviso: lerEmailDoAviso, formatarTelefone: formatarTelefone, lerLista: lerLista, lerObjetos: lerObjetos, repetirNo429: repetirNo429, cidadeDoPedido: cidadeDoPedido, partesDoFalta: partesDoFalta, chaveDaLinha: chaveDaLinha, textoDoEstado: textoDoEstado, mudouDe: mudouDe, criarFilaDeSalvamento: criarFilaDeSalvamento };
 })();

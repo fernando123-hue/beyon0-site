@@ -196,6 +196,7 @@
     materialReservar: function (papel, tipo, tamanho) { return chamar('POST', 'material-reservar', comConversa({ papel: papel, tipo: tipo, tamanho: tamanho }), undefined, ESTADO_MS); },
     materialConferir: function (id) { return chamar('POST', 'material-conferir', comConversa({ arquivo_id: id }), undefined, ESTADO_MS); },
     materialRemover: function (id) { return chamar('POST', 'material-remover', comConversa({ arquivo_id: id }), undefined, ESTADO_MS); },
+    avisoEmail: function (email) { return chamar('POST', 'aviso-email', comConversa({ email: email }), undefined, ESTADO_MS); },   /* (avisos automáticos) null tira o e-mail */
     materialEnviar: function () { return chamar('POST', 'material-enviar', comConversa(), undefined, ESTADO_MS); },
     /* (PR 3b-3) a prévia: a lista de ajustes (a rodada que a tela viu entra no corpo; o servidor confere) e a aprovação */
     previaAjustes: function (texto, rodadaBase, contato) {   /* (M3, 22/10) `contato` = { whatsapp, email, autorizo } ou null: só vai o que foi preenchido */

@@ -234,3 +234,16 @@ test('avisos: sem BZ_AVISOS a ação não coleta e-mail nenhum (503, nada gravad
   const lig = await ateEntregaCriada(cen, local, { env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligada' } });
   assert.equal((await lig.n.chamar('POST', 'aviso-email', { conversa_id: lig.c, email: 'cliente@exemplo.com.br' })).status, 200);
 });
+
+test('avisos: o estado do rascunho traz entrega.avisos só com BZ_AVISOS ligado, e só a forma mascarada do e-mail', async () => {
+  const sem = await ateEntregaCriada(cen, local);
+  assert.equal((await cen.estado(sem.n, sem.c)).entrega.avisos, undefined, 'sem BZ_AVISOS a chave nem existe');
+  const { n, c } = await ateEntregaCriada(cen, local, { env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' } });
+  assert.deepEqual((await cen.estado(n, c)).entrega.avisos, { tem: false });
+  await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'Cliente@Exemplo.com.br' });
+  const e = await cen.estado(n, c);
+  assert.deepEqual(e.entrega.avisos, { tem: true, mascarado: 'c***@exemplo.com.br' });
+  assert.ok(!JSON.stringify(e).includes('cliente@exemplo.com.br'), 'o e-mail inteiro nunca volta');
+  const outro = cen.navegador({ env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' }, armazem: local.armazem }); await outro.iniciar();
+  assert.equal((await outro.chamar('GET', 'estado', undefined, '&conversa=' + c)).status, 404, 'outro visitante não lê');
+});

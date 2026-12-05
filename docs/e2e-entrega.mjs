@@ -147,6 +147,15 @@ export async function passoDaEntrega(page, { ok, espera, foto, semRolagemLateral
   await page.click('#o-arq-fotos .is-erro .orc-arq__tirar');
   ok(/Falta: marcar a autorização \(6\)\./.test(await page.textContent('#o-mat-falta')) && await page.getAttribute('#o-mat-enviar', 'aria-disabled') === 'true', 'material: "Falta: marcar a autorização (6)." e o Enviar desligado');
   await page.check('#o-mat-aut');
+  /* (avisos automáticos, 05/12) o e-mail dos avisos: opcional (não entra no "Falta:"), formato conferido, guardado sem voltar inteiro */
+  const aviso = page.locator('#o-mat-aviso-email');
+  ok(await aviso.isVisible() && await aviso.getAttribute('type') === 'email', 'avisos: o campo do e-mail dos avisos aparece no bloco 6');
+  await aviso.fill('sem-arroba'); await aviso.press('Tab');
+  ok(await espera(page, () => /Confira o e-mail/.test(document.querySelector('#o-mat-aviso-email').closest('.orc-mat__campo').textContent), 5000), 'avisos: e-mail sem formato é recusado na tela');
+  await aviso.fill('Cliente.Teste@Exemplo.com.br'); await aviso.press('Tab');
+  ok(await espera(page, () => /Avisos para c\*\*\*@exemplo\.com\.br/.test(document.querySelector('#o-mat-aviso-email').closest('.orc-mat__campo').textContent), 10000), 'avisos: o e-mail vale e a tela mostra só a forma mascarada');
+  ok(!/cliente\.teste/i.test(await page.locator('#o-mat-aviso-email').locator('xpath=..').textContent()), 'avisos: o e-mail inteiro não volta para a tela');
+  ok(await semRolagemLateral(page), 'avisos: sem rolagem lateral com o campo');
   ok(await espera(page, () => document.getElementById('o-mat-falta').textContent === '' && document.getElementById('o-mat-enviar').getAttribute('aria-disabled') === 'false', 10000), 'material: com a caixa marcada o Enviar liga');
   /* celular primeiro: 390, depois 320 */
   const medidas = await page.evaluate(() => {
