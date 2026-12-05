@@ -255,7 +255,8 @@ Um backup que nunca foi restaurado não está provado.
          (select count(*) from apaga) as links_apagados,
          (select count(*) from app.retomadas where usada_em is not null and conversa_id in (select conversa_id from tira)) as links_ja_usados;
   ```
-  - `pedidos_sem_o_email` = 0: **nada mudou**. Nenhum pedido tinha esse endereço: confira letra por letra antes de responder (ou ele já tinha sido tirado).
+  - `pedidos_sem_o_email` = 0: **nada mudou**. Nenhum pedido tinha esse endereço: confira letra por letra antes de responder (ou ele já tinha sido tirado). Nesse caso as outras duas contagens também dão 0 **mesmo que alguém tenha usado um link** (por exemplo, se o cliente já trocou o e-mail): o 0 não prova que ninguém abriu o pedido.
+  - Ao colar o endereço: sem tabulação ou quebra de linha junto (dá 0); se ele tiver apóstrofo, escreva o apóstrofo duas vezes (`''`), senão o comando quebra.
   - `pedidos_sem_o_email` 1 ou mais e `links_apagados` = 0: o e-mail saiu; só não havia link pendente.
   - Com o e-mail tirado, responda à pessoa dizendo que parou. O endereço não fica em lista de bloqueio: se o cliente digitar de novo na tela, volta a receber.
   - **Limite: quem já usou um link não é revogado.** O aparelho que abriu o link continua com o pedido, e de lá pode ter criado outro link; este comando não desfaz nenhum dos dois. `links_ja_usados` também conta o "Continuar no computador" do próprio cliente, então não prova acesso de estranho. Se o endereço era de **outra pessoa** e a contagem é 1 ou mais, trate como possível acesso ao pedido e leve ao dono: não há comando pronto para tirar esse acesso (a correção é um programa revisado, nunca SQL solto).
