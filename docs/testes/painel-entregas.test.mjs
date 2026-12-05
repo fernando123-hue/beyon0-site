@@ -260,3 +260,14 @@ test('19/11 (revisão): o aviso "no ar" da entrega ANTIGA (no ar sem o restante)
   assert.match(antigo, /paga o restante por Pix/); assert.match(antigo, /3 dias/); assert.match(antigo, /sai do ar à meia-noite/);
   assert.doesNotMatch(T.no_ar.texto('L'), /restante|3 dias/);
 });
+
+test('avisos automáticos: o texto do e-mail (servidor) é o do painel, palavra por palavra, sem a abertura "Aqui é a Beyon Zero. "', async () => {
+  const { TEXTOS: S, NO_AR_ANTIGO: SA, textoDo } = await import('../../api/_entrega/avisos-textos.mjs');
+  const ABERTURA = 'Aqui é a Beyon Zero. ';
+  assert.deepEqual(Object.keys(S).sort(), Object.keys(T).sort(), 'os mesmos momentos');
+  for (const m of Object.keys(T)) assert.equal(ABERTURA + S[m].texto(LINK), T[m].texto(LINK), m);
+  assert.equal(ABERTURA + SA.texto(LINK), janela.BZPainelEntregas.NO_AR_ANTIGO.texto(LINK), 'no ar da entrega antiga (abre a contagem de 3 dias)');
+  assert.equal(textoDo({ momento: 'no_ar', passo: 'no_ar' }), SA);
+  assert.equal(textoDo({ momento: 'no_ar', passo: 'concluida' }), S.no_ar);
+  assert.equal(textoDo({ momento: 'xx' }), null);
+});

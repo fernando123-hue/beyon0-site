@@ -160,3 +160,19 @@ test('somente leitura: a Previsão e "Você vê a prévia aqui mesmo." só no ma
   for (const passo of ['producao', 'previa', 'no_ar', 'concluida']) assert.equal(lead('limpo', passo, '11 de novembro'), 'O seu material já foi para a produção e saiu desta página.', 'limpo não muda: ' + passo);
   assert.match(semComentario(FONTE), /leadDoMaterial\(m\.status, e\.passo, previsao\)/, 'somenteLeitura usa a função com o passo da entrega');
 });
+
+test('avisos: o e-mail dos avisos é lido minúsculo e sem espaços; vazio limpa (null); formato ruim não salva (false)', () => {
+  assert.equal(M.lerEmailDoAviso('  Cliente@Empresa.com.br '), 'cliente@empresa.com.br');
+  assert.equal(M.lerEmailDoAviso('   '), null); assert.equal(M.lerEmailDoAviso(undefined), null);
+  for (const ruim of ['sem-arroba', 'a@b', 'a b@c.com', '@c.com', 'a@@c.com', 'a@c.com ' + 'x'.repeat(260)]) assert.equal(M.lerEmailDoAviso(ruim), false, ruim);
+});
+
+test('avisos: o bloco só nasce com o recurso ligado no servidor (entrega.avisos), por textContent, sem innerHTML nem style inline', () => {
+  const codigo = semComentario(FONTE);
+  assert.match(codigo, /function avisosDoPedido\(corpo\) \{ if \(estado\.avisos\) montarAvisos\(corpo, estado\.avisos\); \}/);
+  assert.match(codigo, /Repita o e-mail/); assert.match(codigo, /Os dois e-mails precisam ser iguais/);
+  assert.match(codigo, /avisos: e\.avisos \?/);
+  const trecho = codigo.slice(codigo.indexOf('function montarAvisos'), codigo.indexOf('function envio('));
+  assert.ok(!/innerHTML|insertAdjacentHTML|\.style\b|setAttribute\('style'/.test(trecho), 'só textContent e classes');
+  assert.match(trecho, /type = 'email'/); assert.match(trecho, /autocomplete = 'email'/);
+});

@@ -4,7 +4,7 @@
      GET  estado, pagamento, pagamento-config, sessao-config, catalogo
      POST sessao, retomar, renovar, mensagem, gerar, gerar-direcao, escolher,
           ajustar, desfazer, pedido-livre, escopo, confirmar, pagar, simular, confirmar-pacote, detalhes, extras-sugeridos, alternar-extra,
-          material-salvar, material-reservar, material-conferir, material-remover, material-enviar (PR 3b-2: o material da entrega;
+          material-salvar, material-reservar, material-conferir, material-remover, material-enviar, aviso-email (PR 3b-2: o material da entrega;
           só com BZ_ENTREGA=ligada), link-pedido, sair-do-aparelho, outro-aparelho, abrir-pedido (PR 3b-2: o link do pedido),
           previa-ajustes, previa-aprovar (PR 3b-3: a lista de ajustes e a aprovação da prévia; só com BZ_ENTREGA=ligada),
           recado (o único lugar de feedback do site: sem sessão, com anti-robô e freios; api/_vendas/fluxo-recado.mjs)
@@ -42,6 +42,7 @@ export const ACOES = {
     reagir: 'reagir',   /* (mapa vivo, fase 1b) a anotação enquanto a pessoa digita: api/_vendas/fluxo-reacao.mjs */
     'material-salvar': 'materialSalvar', 'material-reservar': 'materialReservar', 'material-conferir': 'materialConferir',
     'material-remover': 'materialRemover', 'material-enviar': 'materialEnviar',
+    'aviso-email': 'avisoEmail',   /* (avisos automáticos, saída A) o e-mail em que o cliente quer receber os avisos do pedido: api/_vendas/fluxo-material.mjs */
     'link-pedido': 'linkPedido', 'sair-do-aparelho': 'sairDoAparelho', 'outro-aparelho': 'outroAparelho', 'abrir-pedido': 'abrirPedido',
     'previa-ajustes': 'previaAjustes', 'previa-aprovar': 'previaAprovar',
     desistir: 'desistir',   /* (20/11) a desistência dentro dos 7 dias: a entrada volta pelo Pix (api/_pagamentos/desistencia.mjs) */
