@@ -67,7 +67,8 @@ achados que mudaram a peça:
     molhada" do H1).
 - **Não havia próximo passo.** Agora existe "Quero este site para {nome} →", que leva ao orçamento. O nome só
   vai junto (sessionStorage, nesta aba, nunca na URL) se a pessoa clicar. *Pendente, num PR próprio: o
-  orçamento pré-preencher o campo do negócio com esse nome (`js/orcamento*.js` é nível 3).*
+  orçamento pré-preencher o campo do negócio com esse nome (`js/orcamento*.js` é nível 3).* (Em 2026-12-05 a peça
+  deixou de gravar o nome e o tipo de negócio: ver "PRs pendentes".)
 - **O site de exemplo era genérico.** Agora há o tipo de negócio (clínica, escritório, loja, entidade). Cada um
   troca o título, os botões e o endereço, e o nome entra no título ("Sua consulta na Clínica Sorriso…"). É o
   mesmo gesto dos modelos por nicho da prospecção.
@@ -211,9 +212,10 @@ Ao medir, ponha `sessionStorage bz-ouro=1`, para a ignição do ouro não entrar
 6. A demonstração ainda muda a largura a cada quadro. É uma exceção medida: no aparelho lento é pulada.
 
 **PRs pendentes, separados (nível 3):**
-- `/orcamento` pré-preencher o nome e o nicho (`bz-planta-nome`, `bz-planta-nicho`, apagando ao ler). Em 2026-12-05 o nome deixou
-  de ser gravado (`bz-planta-nome` e `bz-negocio`: nenhuma página publicada os lia e a `/privacidade` diz que fora do orçamento e do
-  recado o site não guarda o que se digita): o PR que criar o leitor volta a gravar e revê a `/privacidade`;
+- `/orcamento` pré-preencher o nome e o nicho (`bz-planta-nome`, `bz-planta-nicho`, apagando ao ler). Em 2026-12-05 os dois
+  deixaram de ser gravados (`bz-planta-nome`, `bz-negocio` e `bz-planta-nicho`: nenhuma página publicada os lia, a `/privacidade`
+  diz que fora do orçamento e do recado o site não guarda o que se digita e a lista do que fica no aparelho não cita a peça): o PR
+  que criar o leitor volta a gravar e revê a `/privacidade`;
 - `js/lead-form.js` usar `bz-despacho-pedido`.
 
 **Antes de mesclar:**

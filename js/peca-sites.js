@@ -12,9 +12,9 @@
       Depois, uma vez, a moldura passa por tablet e celular e pousa na tela de quem vê. (O tempo da página
       pendurado na luz saiu em 2026-10-28: no hero ele punha número de velocidade no topo.)
    4. Nome e tipo de negócio viram marca, título, botões, recursos e endereço do site de exemplo; ao parar
-      de digitar, a luz atravessa e a tinta do nome seca. Nada sai da página e o nome não é gravado no aparelho
-      (/privacidade: fora do orçamento e do recado o site não guarda o que se digita); no clique em "Quero o meu
-      site" só o tipo de negócio tocado fica em sessionStorage. (O link do WhatsApp saiu: dono, 2026-10-28, site sem WhatsApp.)
+      de digitar, a luz atravessa e a tinta do nome seca. Nada sai da página e nem o nome nem o tipo de negócio são
+      gravados no aparelho (/privacidade: fora do orçamento e do recado o site não guarda o que se digita); "Quero o
+      meu site" é um link comum para o orçamento. (O link do WhatsApp saiu: dono, 2026-10-28, site sem WhatsApp.)
    5. O TIPO DE SITE (2026-10-28: a peça foi para o hero e engoliu os quatro cartões de formato): institucional,
       landing page (o Atelier saiu em 2026-11-08 e a loja em 2026-12-01). Escolher um troca o site de exemplo inteiro (o CSS lê
       .planta[data-tipo]) e a luz desce e IMPRIME o tipo novo; a frase do tipo troca junto (aria-live).
@@ -37,7 +37,6 @@
   var cta = $('[data-planta-cta]'), botoes = raiz.querySelectorAll('[data-planta-btn]');
   var formBtn = $('[data-planta-form]');   /* (o botão grande do formulário da landing page) */
   var frase = $('[data-planta-frase]'), formatoBotoes = raiz.querySelectorAll('[data-formato]');
-  var quero = cartao.querySelector('[data-planta-quero]');   /* (o texto é fixo, 'Quero o meu site': o exemplo é um teste, não o site que a pessoa recebe — dono, 2026-10-16) */
   var nomes = raiz.querySelectorAll('[data-planta-nome]');
   var recursos = raiz.querySelectorAll('[data-planta-recurso]');
   var paradas = raiz.querySelectorAll('[data-parada]');
@@ -469,13 +468,8 @@
       assinar();
     });
   });
-  /* só o tipo de negócio tocado vai ao orçamento nesta aba (nunca pela URL). O nome digitado não é gravado: ninguém o lê ainda; o
-     /orcamento pré-preenchido, quando vier, traz junto o leitor e o texto da privacidade (PECAS-SERVICOS.md) */
-  if (quero) quero.addEventListener('click', function () {
-    try {
-      if (nicho !== 'padrao') sessionStorage.setItem('bz-planta-nicho', nicho); else sessionStorage.removeItem('bz-planta-nicho');
-    } catch (e) { /* sem armazenamento: o orçamento abre vazio */ }
-  });
+  /* nada do que se digita ou toca aqui é gravado para o orçamento: ninguém o lê ainda; o /orcamento pré-preenchido, quando vier,
+     traz junto o leitor e o texto da privacidade (PECAS-SERVICOS.md) */
 
   /* ---------- 5. o tipo de site ---------- */
   /* troca o site de exemplo inteiro e a luz imprime o tipo novo (a mesma descida de soltar a régua). Antes da entrada
