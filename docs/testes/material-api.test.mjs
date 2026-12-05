@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import { montarLocal } from '../banco-local.mjs';
 import { criarCenario, BASE } from './_ajustes.mjs';
 import { ateEntregaCriada } from './_entrega.mjs';
+import { ORG } from '../../api/_vendas/org.mjs';
 import { ACOES, LIMITE_BYTES } from '../../api/vendas.mjs';
 import ESQ from '../../js/orcamento-material-esquema.js';
-import { forcarEntrega } from './_previa.mjs';
+import { forcarEntrega, codigoDe } from './_previa.mjs';
 
 let local, cen;
 before(async () => { local = await montarLocal({ base: BASE }); cen = criarCenario(local); });
@@ -264,4 +265,22 @@ test('avisos: o estado traz entrega.avisos só com BZ_AVISOS ligado, em qualquer
   const outro = cen.navegador({ env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' }, armazem: local.armazem }); await outro.iniciar();
   assert.equal((await outro.chamar('GET', 'estado', undefined, '&conversa=' + c)).status, 404, 'outro visitante não lê');
   assert.equal((await outro.chamar('POST', 'aviso-email', { conversa_id: c, email: null })).status, 404, 'nem tira');
+});
+
+test('avisos: com a conversa de fato encerrada (o encerramento do dono), o cliente ainda tira o e-mail dos avisos e não consegue informar um novo', async () => {
+  const { n, c } = await ateEntregaCriada(cen, local, { env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' } });
+  const avisar = email => n.chamar('POST', 'aviso-email', { conversa_id: c, email });
+  const gravado = async () => (await local.db.query('select aviso_email from app.entregas where conversa_id = $1', [c])).rows[0].aviso_email;
+  assert.equal((await avisar('cliente@exemplo.com.br')).status, 200);
+  const codigo = await codigoDe(local.db, { conversa_id: c });
+  assert.deepEqual(await local.rpc('vendas_encerrar', { org_slug: ORG, codigo, motivo: 'outro' }), { ok: true });
+  const antes = await cen.estado(n, c);
+  assert.deepEqual([antes.conversa.etapa, antes.entrega.passo], ['encerrada', 'encerrada']);
+  assert.deepEqual(antes.entrega.avisos, { tem: true, pode_trocar: false, email: 'cliente@exemplo.com.br' });
+  const troca = await avisar('outro@exemplo.com.br');
+  assert.equal(troca.status, 409, JSON.stringify(troca.corpo)); assert.equal(await gravado(), 'cliente@exemplo.com.br', 'a troca recusada não grava');
+  const tira = await avisar(null);
+  assert.equal(tira.status, 200, JSON.stringify(tira.corpo)); assert.equal(tira.corpo.tem, false); assert.equal(await gravado(), null);
+  const novo = await avisar('novo@exemplo.com.br');
+  assert.equal(novo.status, 409, JSON.stringify(novo.corpo)); assert.equal(await gravado(), null, 'sem e-mail anterior, informar também é recusado');
 });
