@@ -391,7 +391,7 @@
     i1.id = 'o-mat-aviso-email'; i2.id = 'o-mat-aviso-email2'; l1.htmlFor = i1.id; l2.htmlFor = i2.id; salvarBtn.id = 'o-mat-aviso-salvar';
     [salvarBtn, trocar, tirar].forEach(function (b) { b.type = 'button'; });
     form.appendChild(l1);
-    form.appendChild(el('p', 'orc-mat__dica', 'Avisamos por e-mail quando a prévia ficar pronta e quando o site for ao ar. Cada aviso leva o link do seu pedido: confira cada letra do endereço. Você pode tirar o e-mail quando quiser.'));
+    form.appendChild(el('p', 'orc-mat__dica', 'Avisamos por e-mail quando a prévia ficar pronta, quando o site for ao ar e, se o material demorar a chegar, com um lembrete. Cada aviso leva o link do seu pedido: confira cada letra do endereço. Você pode tirar o e-mail quando quiser.'));
     form.appendChild(i1); form.appendChild(l2); form.appendChild(i2); form.appendChild(salvarBtn);
     var trocando = false;
     function mostrar() {

@@ -247,6 +247,12 @@ Um backup que nunca foi restaurado não está provado.
 ## 5.1 Pedido de exclusão (LGPD) e o último dono
 
 - **Apagar um cliente ou lead a pedido da pessoa:** apague no banco, não arquive. Um cliente com projeto ou com lead "ganho" não se apaga sozinho. Apague (ou desligue) primeiro o que depende dele. A auditoria guarda que houve a exclusão, mas não guarda nome, e-mail nem telefone.
+- **Parar os avisos por e-mail de um endereço** (a pessoa respondeu "não" a um aviso, ou o endereço foi digitado por outra pessoa; a privacidade e o próprio e-mail prometem isso): é do dono, no SQL Editor, trocando o endereço no lugar indicado. Tira o e-mail dos avisos de todos os pedidos e os links de retomada ainda não usados:
+  ```sql
+  with tira as (update app.entregas set aviso_email = null, aviso_email_em = null where aviso_email = lower('ENDERECO@EXEMPLO.COM') returning conversa_id)
+  delete from app.retomadas where usada_em is null and conversa_id in (select conversa_id from tira);
+  ```
+  Responda à pessoa dizendo que parou. O endereço não fica em lista de bloqueio: se o cliente digitar de novo na tela, volta a receber.
 - **Apagar um usuário do Supabase Auth** que é o **único dono** de uma organização é recusado pelo banco, de propósito: a organização não pode ficar sem dono. Promova outro membro a dono antes, e então apague o usuário.
 
 ## 5.2 Entrega bloqueada: o material fica 60 dias; como destravar à mão (20/11)
