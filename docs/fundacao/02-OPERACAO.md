@@ -247,12 +247,18 @@ Um backup que nunca foi restaurado não está provado.
 ## 5.1 Pedido de exclusão (LGPD) e o último dono
 
 - **Apagar um cliente ou lead a pedido da pessoa:** apague no banco, não arquive. Um cliente com projeto ou com lead "ganho" não se apaga sozinho. Apague (ou desligue) primeiro o que depende dele. A auditoria guarda que houve a exclusão, mas não guarda nome, e-mail nem telefone.
-- **Parar os avisos por e-mail de um endereço** (a pessoa respondeu "não" a um aviso, ou o endereço foi digitado por outra pessoa; a privacidade e o próprio e-mail prometem isso): é do dono, no SQL Editor, trocando o endereço no lugar indicado. Tira o e-mail dos avisos de todos os pedidos e os links de retomada ainda não usados:
+- **Parar os avisos por e-mail de um endereço** (a pessoa respondeu "não" a um aviso, ou o endereço foi digitado por outra pessoa; a privacidade e o próprio e-mail prometem isso): é do dono, no SQL Editor, trocando o endereço no lugar indicado (maiúsculas e espaços nas pontas não importam: o comando os tira). Tira o e-mail dos avisos de todos os pedidos com aquele endereço, apaga os links de retomada ainda não usados desses pedidos e mostra uma linha com três contagens:
   ```sql
-  with tira as (update app.entregas set aviso_email = null, aviso_email_em = null where aviso_email = lower('ENDERECO@EXEMPLO.COM') returning conversa_id)
-  delete from app.retomadas where usada_em is null and conversa_id in (select conversa_id from tira);
+  with tira as (update app.entregas set aviso_email = null, aviso_email_em = null where aviso_email = lower(btrim('ENDERECO@EXEMPLO.COM')) returning conversa_id),
+  apaga as (delete from app.retomadas where usada_em is null and conversa_id in (select conversa_id from tira) returning 1)
+  select (select count(*) from tira) as pedidos_sem_o_email,
+         (select count(*) from apaga) as links_apagados,
+         (select count(*) from app.retomadas where usada_em is not null and conversa_id in (select conversa_id from tira)) as links_ja_usados;
   ```
-  Responda à pessoa dizendo que parou. O endereço não fica em lista de bloqueio: se o cliente digitar de novo na tela, volta a receber.
+  - `pedidos_sem_o_email` = 0: **nada mudou**. Nenhum pedido tinha esse endereço: confira letra por letra antes de responder (ou ele já tinha sido tirado).
+  - `pedidos_sem_o_email` 1 ou mais e `links_apagados` = 0: o e-mail saiu; só não havia link pendente.
+  - Com o e-mail tirado, responda à pessoa dizendo que parou. O endereço não fica em lista de bloqueio: se o cliente digitar de novo na tela, volta a receber.
+  - **Limite: quem já usou um link não é revogado.** O aparelho que abriu o link continua com o pedido, e de lá pode ter criado outro link; este comando não desfaz nenhum dos dois. `links_ja_usados` também conta o "Continuar no computador" do próprio cliente, então não prova acesso de estranho. Se o endereço era de **outra pessoa** e a contagem é 1 ou mais, trate como possível acesso ao pedido e leve ao dono: não há comando pronto para tirar esse acesso (a correção é um programa revisado, nunca SQL solto).
 - **Apagar um usuário do Supabase Auth** que é o **único dono** de uma organização é recusado pelo banco, de propósito: a organização não pode ficar sem dono. Promova outro membro a dono antes, e então apague o usuário.
 
 ## 5.2 Entrega bloqueada: o material fica 60 dias; como destravar à mão (20/11)

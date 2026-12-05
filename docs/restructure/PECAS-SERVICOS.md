@@ -211,7 +211,9 @@ Ao medir, ponha `sessionStorage bz-ouro=1`, para a ignição do ouro não entrar
 6. A demonstração ainda muda a largura a cada quadro. É uma exceção medida: no aparelho lento é pulada.
 
 **PRs pendentes, separados (nível 3):**
-- `/orcamento` pré-preencher o nome e o nicho (`bz-planta-nome`, `bz-planta-nicho`, apagando ao ler);
+- `/orcamento` pré-preencher o nome e o nicho (`bz-planta-nome`, `bz-planta-nicho`, apagando ao ler). Em 2026-12-05 o nome deixou
+  de ser gravado (`bz-planta-nome` e `bz-negocio`: nenhuma página publicada os lia e a `/privacidade` diz que fora do orçamento e do
+  recado o site não guarda o que se digita): o PR que criar o leitor volta a gravar e revê a `/privacidade`;
 - `js/lead-form.js` usar `bz-despacho-pedido`.
 
 **Antes de mesclar:**

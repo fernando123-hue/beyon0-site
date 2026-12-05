@@ -12,9 +12,9 @@
       Depois, uma vez, a moldura passa por tablet e celular e pousa na tela de quem vê. (O tempo da página
       pendurado na luz saiu em 2026-10-28: no hero ele punha número de velocidade no topo.)
    4. Nome e tipo de negócio viram marca, título, botões, recursos e endereço do site de exemplo; ao parar
-      de digitar, a luz atravessa e a tinta do nome seca. Nada sai da página: o nome só vai ao orçamento
-      (sessionStorage) se a pessoa clicar em "Quero o meu site". Também fica em sessionStorage ('bz-negocio',
-      só o nome) para o atendente de /automacao. (O link do WhatsApp saiu: dono, 2026-10-28, site sem WhatsApp.)
+      de digitar, a luz atravessa e a tinta do nome seca. Nada sai da página e o nome não é gravado no aparelho
+      (/privacidade: fora do orçamento e do recado o site não guarda o que se digita); no clique em "Quero o meu
+      site" só o tipo de negócio tocado fica em sessionStorage. (O link do WhatsApp saiu: dono, 2026-10-28, site sem WhatsApp.)
    5. O TIPO DE SITE (2026-10-28: a peça foi para o hero e engoliu os quatro cartões de formato): institucional,
       landing page (o Atelier saiu em 2026-11-08 e a loja em 2026-12-01). Escolher um troca o site de exemplo inteiro (o CSS lê
       .planta[data-tipo]) e a luz desce e IMPRIME o tipo novo; a frase do tipo troca junto (aria-live).
@@ -455,8 +455,6 @@
   campo.addEventListener('input', function () {
     nome = campo.value.replace(/[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '').replace(/\s+/g, ' ').trim().slice(0, 28);   /* sem controle nem inversão de direção (U+202E) no exemplo e no WhatsApp; o ZWJ dos emojis fica */
     textos();
-    /* o atendente (/automacao, outra página desta aba) lê o nome daqui; só ao digitar, para a carga da página não apagar o que ficou */
-    try { if (nome) sessionStorage.setItem('bz-negocio', nome); else sessionStorage.removeItem('bz-negocio'); } catch (e) { /* sem armazenamento: o atendente fica com o nome de exemplo */ }
     clearTimeout(esperaNome);
     esperaNome = setTimeout(assinar, 500);
   });
@@ -471,11 +469,10 @@
       assinar();
     });
   });
-  /* o nome só sai desta página se a pessoa pedir: ao orçamento nesta aba (nunca pela URL), e apagado de lá
-     quando ela apagou aqui. Quem lê (o /orcamento pré-preenchido) vem num PR próprio (PECAS-SERVICOS.md) */
+  /* só o tipo de negócio tocado vai ao orçamento nesta aba (nunca pela URL). O nome digitado não é gravado: ninguém o lê ainda; o
+     /orcamento pré-preenchido, quando vier, traz junto o leitor e o texto da privacidade (PECAS-SERVICOS.md) */
   if (quero) quero.addEventListener('click', function () {
     try {
-      if (nome) sessionStorage.setItem('bz-planta-nome', nome); else sessionStorage.removeItem('bz-planta-nome');
       if (nicho !== 'padrao') sessionStorage.setItem('bz-planta-nicho', nicho); else sessionStorage.removeItem('bz-planta-nicho');
     } catch (e) { /* sem armazenamento: o orçamento abre vazio */ }
   });

@@ -241,18 +241,34 @@ test('peça de Sites: o nome não sai da página, a CSP vale e a régua é acess
   const js = readFileSync(new URL('js/peca-sites.js', RAIZ), 'utf8');
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(js), 'js/peca-sites.js: o nome tem de entrar como texto');
   assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|navigator\.sendBeacon|location\s*=|location\.href\s*=|history\.(push|replace)State/.test(js), 'js/peca-sites.js: o nome não pode sair pela rede nem pela URL');
-  /* (a chave 'bz-negocio' é a travessia para a peça do atendente, em outra página desta mesma aba; as do orçamento só no clique) */
+  /* (o que a peça deixa para o orçamento só vai no clique) */
   const usos = js.match(/sessionStorage\.setItem\('bz-planta-[a-z]+'/g) || [];
   const noClique = (js.match(/quero\.addEventListener\('click'[\s\S]*?\n  \}\);/) || [''])[0];
-  assert.ok(usos.length > 0 && (noClique.match(/sessionStorage\.setItem\('bz-planta-[a-z]+'/g) || []).length === usos.length, 'js/peca-sites.js: o nome do orçamento só pode ir para o sessionStorage no clique de "Quero o meu site"');
+  assert.ok(usos.length > 0 && (noClique.match(/sessionStorage\.setItem\('bz-planta-[a-z]+'/g) || []).length === usos.length, 'js/peca-sites.js: o que vai ao orçamento só pode ir para o sessionStorage no clique de "Quero o meu site"');
 });
 
-/* (design-1023) a Planta (/sites) e o Plantão (/automacao) ficaram em páginas diferentes: o nome atravessa pela aba
-   (sessionStorage, chave curta própria, só o nome, limitado, sempre em try/catch), nunca por servidor nem URL */
+/* /privacidade: fora do orçamento e do recado o site não guarda o que se digita. O "Nome do negócio" da Planta só pode ficar no aparelho
+   se uma página PUBLICADA tiver quem o leia (a peça do atendente saiu de /automacao em 03/12; o /orcamento ainda não pré-preenche o nome) */
+const lidaNumaPagina = chave => readdirSync(RAIZ).filter(f => f.endsWith('.html'))
+  .flatMap(p => [...readFileSync(new URL(p, RAIZ), 'utf8').matchAll(/<script\b[^>]*?\ssrc="\/?(js\/[^"?]+\.js)"/g)].map(m => m[1]))
+  .some(js => readFileSync(new URL(js, RAIZ), 'utf8').includes("sessionStorage.getItem('" + chave + "')"));
+
+test('o nome digitado na Planta só fica guardado quando uma página publicada o lê', () => {
+  assert.ok(lidaNumaPagina('bz-passagem'), 'a busca por leitores nas páginas publicadas precisa achar um leitor que existe');
+  const sites = readFileSync(new URL('js/peca-sites.js', RAIZ), 'utf8');
+  for (const chave of ['bz-negocio', 'bz-planta-nome']) {
+    assert.equal(sites.includes("sessionStorage.setItem('" + chave + "'"), lidaNumaPagina(chave), 'js/peca-sites.js: ' + chave + ' é gravada se, e só se, uma página publicada a lê');
+  }
+  const gravacoesDoNome = sites.match(/Storage\.setItem\([^;]*?,\s*nome\)/g) || [];
+  assert.equal(gravacoesDoNome.length, ['bz-negocio', 'bz-planta-nome'].filter(lidaNumaPagina).length, 'js/peca-sites.js: o nome não vai para o aparelho por outra chave');
+});
+
+/* (design-1023) a Planta (/sites) e o Plantão (/automacao) ficaram em páginas diferentes: quando o Plantão está numa página, o nome atravessa
+   pela aba (sessionStorage, chave curta própria, só o nome, limitado, sempre em try/catch), nunca por servidor nem URL */
 test('o nome da Planta atravessa para o Plantão pela aba, sem servidor nem URL', () => {
   const sites = readFileSync(new URL('js/peca-sites.js', RAIZ), 'utf8');
   const atend = readFileSync(new URL('js/peca-atendente.js', RAIZ), 'utf8');
-  assert.ok(/try \{[^}]*sessionStorage\.setItem\('bz-negocio', nome\)[^}]*\} catch/.test(sites), 'js/peca-sites.js: guardar só o nome em bz-negocio, dentro de try/catch, ao emitir bz:negocio');
+  if (lidaNumaPagina('bz-negocio')) assert.ok(/try \{[^}]*sessionStorage\.setItem\('bz-negocio', nome\)[^}]*\} catch/.test(sites), 'js/peca-sites.js: guardar só o nome em bz-negocio, dentro de try/catch, ao emitir bz:negocio');
   assert.ok(!/localStorage/.test(sites + atend), 'o nome não pode ficar além da aba (localStorage)');
   assert.ok(/try \{[^}]*sessionStorage\.getItem\('bz-negocio'\)[^}]*\} catch/.test(atend), 'js/peca-atendente.js: ler bz-negocio dentro de try/catch');
   assert.ok(/\.slice\(0, 28\)/.test((atend.match(/getItem\('bz-negocio'\)[\s\S]{0,400}/) || [''])[0]), 'js/peca-atendente.js: o nome lido tem o mesmo limite de 28');
