@@ -204,3 +204,18 @@ test('avisos automáticos pela rotina: o e-mail que saiu sem o registro do dono 
   assert.match(todos, /enviado\(s\) por e-mail sem registro/);
   assert.ok(!todos.includes('sem.registro@empresa.com.br'));
 });
+
+test('avisos automáticos pela rotina: aviso que o provedor recusa vira falha da rotina (só contagens), sem e-mail no log', async () => {
+  const c = await entregaEm(db, 'previa');
+  await rpc('vendas_aviso_email_salvar', { conversa_id: c.conversa_id, visitante_id: c.visitante_id, email: 'recusado@empresa.com.br' });
+  await forcarEntrega(db, c, { aviso_previa_desde: new Date().toISOString() });
+  const fetch = async () => new Response('{"message":"x"}', { status: 422 });
+  const logs = [], orig = { l: console.log, e: console.error }; console.log = console.error = (...a) => logs.push(a.join(' '));
+  try {
+    await executar(new Request('http://x/api/rotinas?acao=diaria', { headers: { authorization: 'Bearer ' + CRON, 'x-forwarded-for': '203.0.113.9' } }),
+      { CRON_SECRET: CRON, BZ_AVISOS: 'ligado', BZ_PLATAFORMA: 'cloudflare', RESEND_API_KEY: 're_chave_de_teste_123' }, { banco: rpc, armazem: { remover: async () => {} }, metricas: null, fetch });
+  } finally { console.log = orig.l; console.error = orig.e; }
+  const todos = logs.join('\n');
+  assert.match(todos, /avisos por e-mail que não saíram: 1 recusado\(s\)/);
+  assert.ok(!todos.includes('recusado@empresa.com.br'));
+});

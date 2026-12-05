@@ -142,7 +142,24 @@ Pontos que a revisão (04/12) fez entrar:
 - Nomes das funções com prefixo que o transporte de produção aceita (`vendas_`, `rotinas_`): o PGlite dos testes não tem essa lista.
 
 Segunda entrega (05/12), feita: o campo "E-mail para os avisos do pedido (se quiser)" no bloco 6 da tela do material (só com `BZ_AVISOS` ligado; salva ao sair
-do campo, mostra só a forma mascarada `c***@dominio.com`, tem "Tirar o e-mail") e o item "Avisos do seu pedido por e-mail" na página de privacidade
+do campo, tem "Tirar o e-mail") e o item "Avisos do seu pedido por e-mail" na página de privacidade
 (**rascunho: o dono revisa a voz antes de promover**). O estado só consulta o e-mail (`vendas_aviso_email_ver`) no rascunho do material.
 Falta, se valer a pena: o gancho imediato depois de prévia/no ar (hoje a rotina diária cobre em até 24 h).
 **Não ligar `BZ_ENTREGA` + `BZ_AVISOS` antes da página de privacidade e da leitura dos textos pelo dono.**
+
+
+## Correções da revisão independente do PR #377 (05/12)
+
+- **Só sai sozinho o que não depende de olho humano**: prévia, material parado e "no ar" de pedido novo (`privado.aviso_automatico`). Apagar material
+  (`material_apagar`), lembretes do restante e "no ar" de pedido antigo ficam manuais, no painel: o dono confere antes de mandar.
+- **E-mail digitado duas vezes** na tela (campo e "Repita o e-mail"), para não mandar aviso a um endereço errado. Depois de salvo, a tela mostra o endereço
+  inteiro ao dono do pedido (`vendas_aviso_email_ver`) com "Confira se está certo".
+- **Tirar o e-mail vale em qualquer passo** (inclusive concluído e suspenso); informar ou trocar só em passo aberto. Trocar ou tirar apaga os links de
+  retomada ainda não usados daquele pedido.
+- **Reserva sem resultado = incerto**: se a reserva venceu e o resultado nunca chegou, o e-mail pode ter saído; conta como 3 falhas e não repete.
+  O resultado de uma ocorrência antiga (outro `desde`) não marca a nova como enviada.
+- **429 do provedor** não conta falha e interrompe a rodada; recusa de e-mail (4xx) e resultado incerto viram linha no alerta da rotina.
+- **Retenção**: 30 dias depois de concluído/encerrado, 90 dias se suspenso e, em qualquer caso, 12 meses sem atividade.
+- Aceito e documentado: recusar um e-mail corrigido depois não desfaz aviso já enviado; um link de retomada novo invalida o anterior antes do envio.
+- Pendente do dono: declarar `BZ_AVISOS` em `wrangler.jsonc` (arquivo que exige o "sim" do dono), aplicar a migration `20261204120000` e ler a voz de
+  `privacidade.html` e dos textos dos e-mails.

@@ -9,6 +9,7 @@ import { criarCenario, BASE } from './_ajustes.mjs';
 import { ateEntregaCriada } from './_entrega.mjs';
 import { ACOES, LIMITE_BYTES } from '../../api/vendas.mjs';
 import ESQ from '../../js/orcamento-material-esquema.js';
+import { forcarEntrega } from './_previa.mjs';
 
 let local, cen;
 before(async () => { local = await montarLocal({ base: BASE }); cen = criarCenario(local); });
@@ -220,10 +221,12 @@ test('avisos: o cliente informa, troca e tira o e-mail dos avisos; e-mail ruim e
   assert.equal((await local.db.query('select aviso_email from app.entregas where conversa_id = $1', [c])).rows[0].aviso_email, null);
 });
 
-test('avisos: o e-mail dos avisos não vai para o material nem para o estado devolvido ao navegador', async () => {
+test('avisos: o e-mail dos avisos não entra no material (o que vai para a captação); o estado só o devolve em entrega.avisos, ao dono da conversa', async () => {
   const { n, c } = await ateEntregaCriada(cen, local, { env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' } });
   await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'segredo@exemplo.com' });
-  assert.ok(!JSON.stringify(await cen.estado(n, c)).includes('segredo@exemplo.com'));
+  const e = await cen.estado(n, c);
+  assert.ok(!JSON.stringify(e.entrega.material).includes('segredo@exemplo.com'), 'fora do material');
+  assert.equal(e.entrega.avisos.email, 'segredo@exemplo.com');
 });
 
 test('avisos: sem BZ_AVISOS a ação não coleta e-mail nenhum (503, nada gravado); "ligada" também liga', async () => {
@@ -235,15 +238,25 @@ test('avisos: sem BZ_AVISOS a ação não coleta e-mail nenhum (503, nada gravad
   assert.equal((await lig.n.chamar('POST', 'aviso-email', { conversa_id: lig.c, email: 'cliente@exemplo.com.br' })).status, 200);
 });
 
-test('avisos: o estado do rascunho traz entrega.avisos só com BZ_AVISOS ligado, e só a forma mascarada do e-mail', async () => {
+test('avisos: o estado traz entrega.avisos só com BZ_AVISOS ligado, em qualquer passo com pedido aberto; suspenso/concluído só se já há e-mail (para tirar)', async () => {
   const sem = await ateEntregaCriada(cen, local);
   assert.equal((await cen.estado(sem.n, sem.c)).entrega.avisos, undefined, 'sem BZ_AVISOS a chave nem existe');
   const { n, c } = await ateEntregaCriada(cen, local, { env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' } });
-  assert.deepEqual((await cen.estado(n, c)).entrega.avisos, { tem: false });
+  assert.deepEqual((await cen.estado(n, c)).entrega.avisos, { tem: false, pode_trocar: true });
   await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'Cliente@Exemplo.com.br' });
-  const e = await cen.estado(n, c);
-  assert.deepEqual(e.entrega.avisos, { tem: true, mascarado: 'c***@exemplo.com.br' });
-  assert.ok(!JSON.stringify(e).includes('cliente@exemplo.com.br'), 'o e-mail inteiro nunca volta');
+  assert.deepEqual((await cen.estado(n, c)).entrega.avisos, { tem: true, pode_trocar: true, email: 'cliente@exemplo.com.br' });
+  /* depois do envio do material e em passos adiante o campo segue (para trocar e tirar) */
+  await forcarEntrega(local.db, { conversa_id: c }, { passo: 'previa' });
+  assert.equal((await cen.estado(n, c)).entrega.avisos.pode_trocar, true);
+  /* suspenso: só tirar */
+  await forcarEntrega(local.db, { conversa_id: c }, { passo: 'suspensa' });
+  assert.deepEqual((await cen.estado(n, c)).entrega.avisos, { tem: true, pode_trocar: false, email: 'cliente@exemplo.com.br' });
+  const novo = await n.chamar('POST', 'aviso-email', { conversa_id: c, email: 'outro@exemplo.com.br' });
+  assert.equal(novo.status, 409, 'informar/trocar com o pedido suspenso: não');
+  const tira = await n.chamar('POST', 'aviso-email', { conversa_id: c, email: null });
+  assert.equal(tira.status, 200); assert.equal(tira.corpo.tem, false);
+  assert.equal((await cen.estado(n, c)).entrega.avisos, undefined, 'suspenso e sem e-mail: nada a mostrar');
   const outro = cen.navegador({ env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' }, armazem: local.armazem }); await outro.iniciar();
   assert.equal((await outro.chamar('GET', 'estado', undefined, '&conversa=' + c)).status, 404, 'outro visitante não lê');
+  assert.equal((await outro.chamar('POST', 'aviso-email', { conversa_id: c, email: null })).status, 404, 'nem tira');
 });

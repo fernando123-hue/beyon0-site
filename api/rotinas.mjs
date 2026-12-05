@@ -109,6 +109,8 @@ export async function executar(request, env, deps = {}) {
     try { avisos = await enviarAvisos({ banco, env, enviador: criarEnviador({ chave: env.RESEND_API_KEY, fetch: deps.fetch }).contado(gasto.contar), restantes: gasto.restantes }); }
     catch (e) { falhou('avisos', e); }
     /* o e-mail saiu, mas o registro do dono foi recusado: o aviso segue na fila do painel (o dono NÃO deve mandar de novo) e, no "no ar", a contagem do restante não abriu */
+    /* aviso que não saiu não pode morrer calado: só contagens (sem e-mail, sem código) */
+    if (avisos && (avisos.recusados || avisos.incertos || avisos.transitorios)) falhas.push('avisos por e-mail que não saíram: ' + avisos.recusados + ' recusado(s), ' + avisos.incertos + ' incerto(s), ' + avisos.transitorios + ' no limite do provedor (veja a fila de avisos do painel e o log)');
     if (avisos && avisos.sem_registro > 0) falhas.push(avisos.sem_registro + ' aviso(s) enviado(s) por e-mail sem registro (veja a fila de avisos do painel: não mande de novo)');
   }
   const metricas = deps.metricas || bancoMetricas(env);

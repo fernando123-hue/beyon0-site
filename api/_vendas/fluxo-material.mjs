@@ -164,14 +164,14 @@ export function criarAcoesDoMaterial({ banco, visitante, estado, armazem, segred
 
     /* (avisos automáticos, saída A) o cliente diz onde quer receber os avisos do pedido; null (ou vazio) tira o e-mail.
        O e-mail é um dado À PARTE do material: não vai para a captação, vive até 30 dias depois de concluído/encerrado
-       e o envio só roda com BZ_AVISOS=ligado. Nada disso vai para o log. */
+       e o envio só roda com BZ_AVISOS=ligado. Informar/trocar só em pedido aberto; tirar, em qualquer passo. Nada disso vai para o log. */
     async avisoEmail({ request, corpo }) {
-      if (!avisosHabilitados(env)) throw new Recusa(503, FRASES.avisosDesligados);   /* (sem BZ_AVISOS nenhum e-mail é coletado: a página de privacidade precisa falar dele antes de o dono ligar) */
       if (!soCom(corpo, ['conversa_id', 'email']) || !ehUuid(corpo.conversa_id)) throw new Recusa(400, FRASES.conversaInvalida);
       const bruto = corpo.email === null || corpo.email === undefined ? '' : corpo.email;
       if (typeof bruto !== 'string' || bruto.length > 320) throw new Recusa(422, FRASES.email);
       const email = bruto.trim().toLowerCase();
       if (email && !emailPermitido(email)) throw new Recusa(422, FRASES.email);
+      if (email && !avisosHabilitados(env)) throw new Recusa(503, FRASES.avisosDesligados);   /* (sem BZ_AVISOS nenhum e-mail é coletado; TIRAR o e-mail vale sempre: é a retirada do consentimento) */
       const vid = await visitante(request);
       const r = await chamar('vendas_aviso_email_salvar', { ...base(corpo, vid), email: email || null });
       if (!r.ok) throw recusaDoMotivo(r.motivo);

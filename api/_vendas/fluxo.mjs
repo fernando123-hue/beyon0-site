@@ -49,6 +49,8 @@ import { reacaoLigada } from './reacao.mjs';
 import { coerenciaDaConversa } from './coerencia.mjs';
 import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
 import { avisosHabilitados } from '../_entrega/avisos-automaticos.mjs';
+const PASSOS_ABERTOS = ['material', 'producao', 'previa', 'ajustes', 'aprovada', 'no_ar'];
+const PASSOS_DOS_AVISOS = [...PASSOS_ABERTOS, 'suspensa', 'concluida'];
 import { plantaLigada, semChavesDaPlanta, montarPlanta, leituraParaTela } from './planta.mjs';
 import { avisarDono } from '../_aviso.mjs';
 import { respostasParciais, situacaoDeCodigos, ehFalaDoMudar, MOLDE_MUDAR } from './respostas.mjs';
@@ -546,11 +548,13 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       /* (PR 2a) a tela oferece o recado ANTES dos detalhes quando a fila do dono está cheia; o número em si é interno */
       /* (PR 3b-2, M5) a entrega só aparece com o interruptor ligado; desligado, a tela mostra a saída pelo recado */
       if (!entregaLigada(env)) delete e.entrega;
-      /* (avisos automáticos, 05/12) com BZ_AVISOS ligado, a tela do material (só no rascunho) sabe se já há e-mail dos avisos: só a forma mascarada (c***@dominio.com) */
-      if (e.entrega && avisosHabilitados(env) && e.entrega.passo === 'material' && e.entrega.material && e.entrega.material.status === 'rascunho') {
+      /* (avisos automáticos) com BZ_AVISOS ligado a tela sabe se já há e-mail dos avisos (o e-mail inteiro, só para o dono da conversa: quem o digitou confere cada
+         letra). Em pedido aberto o cliente pode informar, trocar e tirar; suspenso ou concluído, só tirar (a retirada vale em qualquer passo) */
+      if (e.entrega && avisosHabilitados(env) && PASSOS_DOS_AVISOS.includes(e.entrega.passo)) {
         let v = null;
         try { v = await banco('vendas_aviso_email_ver', { conversa_id: query.get('conversa'), visitante_id: vid }); } catch { /* sem a leitura, a tela só mostra o campo vazio */ }
-        e.entrega.avisos = { tem: !!(v && v.tem), ...(v && v.tem ? { mascarado: String(v.mascarado) } : {}) };
+        const pode = PASSOS_ABERTOS.includes(e.entrega.passo), tem = !!(v && v.tem);
+        if (pode || tem) e.entrega.avisos = { tem, pode_trocar: pode, ...(tem ? { email: String(v.email) } : {}) };
       }
       /* (peças da conversa, fatia 1) o painel é derivado do briefing, em esquema fechado, a cada leitura: nada novo no banco */
       /* (planta viva, PR 2a) planta, leitura e planta_pedidos NUNCA saem de conversa.briefing (flag ligada ou não): plano gravado com a flag desligada não pode

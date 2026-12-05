@@ -373,45 +373,70 @@
     atualizarEnvio();
   }
 
-  /* ----- (avisos automáticos, 05/12) o e-mail dos avisos do pedido: opcional, só aparece com o recurso ligado no servidor (entrega.avisos) -----
-     Salva ao sair do campo (o servidor limita a 20 por hora), nunca devolve o e-mail inteiro (só c***@dominio) e pode ser tirado a qualquer momento. */
+  /* ----- (avisos automáticos) o e-mail dos avisos do pedido: opcional, só aparece com o recurso ligado no servidor (entrega.avisos) -----
+     O cliente digita DUAS vezes (os avisos levam o link do pedido: um erro de digitação entregaria o pedido a um estranho), salva com o botão e vê o endereço
+     inteiro para conferir. Em pedido aberto pode trocar e tirar (no rascunho, no bloco 6; depois do envio, no bloco "Avisos do pedido"); suspenso ou
+     concluído, só tirar: a retirada vale em qualquer passo. O servidor limita a 20 por hora. */
   var EMAIL_AVISO = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
   function lerEmailDoAviso(texto) {
     var v = String(texto || '').trim().toLowerCase();
     if (!v) return null;
     return v.length <= 254 && EMAIL_AVISO.test(v) ? v : false;
   }
-  function avisosDoPedido(corpo) {
-    var av = estado.avisos;
-    if (!av) return;
-    var sec = el('div', 'orc-mat__campo'), lab = el('label', null, 'E-mail para os avisos do pedido (se quiser)'), inp = el('input'), saida = status(), atual = el('p', 'orc-mat__dica');
-    lab.htmlFor = 'o-mat-aviso-email'; inp.id = 'o-mat-aviso-email'; inp.type = 'email'; inp.inputMode = 'email'; inp.autocomplete = 'email'; inp.maxLength = 254;
-    sec.appendChild(lab);
-    sec.appendChild(el('p', 'orc-mat__dica', 'Avisamos por e-mail quando a prévia ficar pronta e quando o site for ao ar. Você pode tirar o e-mail quando quiser.'));
-    sec.appendChild(inp);
-    var tirar = el('button', 'btn btn--ghost', 'Tirar o e-mail'); tirar.type = 'button';
+  function montarAvisos(destino, av) {
+    var sec = el('div', 'orc-mat__campo'), atual = el('p', 'orc-mat__dica'), saida = status(), form = el('div');
+    var i1 = el('input'), i2 = el('input'), salvarBtn = el('button', 'btn btn--primary', 'Salvar o e-mail'), trocar = el('button', 'btn btn--ghost', 'Trocar o e-mail'), tirar = el('button', 'btn btn--ghost', 'Tirar o e-mail');
+    var l1 = el('label', null, 'E-mail para os avisos do pedido (se quiser)'), l2 = el('label', null, 'Repita o e-mail');
+    [i1, i2].forEach(function (i) { i.type = 'email'; i.inputMode = 'email'; i.autocomplete = 'email'; i.maxLength = 254; });
+    i1.id = 'o-mat-aviso-email'; i2.id = 'o-mat-aviso-email2'; l1.htmlFor = i1.id; l2.htmlFor = i2.id; salvarBtn.id = 'o-mat-aviso-salvar';
+    [salvarBtn, trocar, tirar].forEach(function (b) { b.type = 'button'; });
+    form.appendChild(l1);
+    form.appendChild(el('p', 'orc-mat__dica', 'Avisamos por e-mail quando a prévia ficar pronta e quando o site for ao ar. Cada aviso leva o link do seu pedido: confira cada letra do endereço. Você pode tirar o e-mail quando quiser.'));
+    form.appendChild(i1); form.appendChild(l2); form.appendChild(i2); form.appendChild(salvarBtn);
+    var trocando = false;
     function mostrar() {
-      atual.textContent = av.tem ? 'Avisos para ' + av.mascarado + '.' : '';
+      atual.textContent = av.tem ? 'Avisos para ' + av.email + '. Confira se está certo.' : '';
+      form.hidden = !av.pode_trocar || (av.tem && !trocando);
+      trocar.hidden = !(av.tem && av.pode_trocar && !trocando);
       tirar.hidden = !av.tem;
     }
     async function gravar(valor) {
-      if (valor === false) { saida.classList.add('is-erro'); saida.textContent = 'Confira o e-mail.'; return; }
-      if (valor === null && !av.tem) { saida.classList.remove('is-erro'); saida.textContent = ''; return; }
       saida.classList.remove('is-erro'); saida.textContent = 'Salvando…';
       try {
         var r = await repetirNo429(function () { return window.BZOrcamento.avisoEmail(valor); }, { aoEsperar: function () { saida.textContent = 'Aguardando um instante…'; } });
-        av.tem = !!(r && r.tem);
-        av.mascarado = av.tem ? valor.replace(/^(.)[^@]*/, '$1***') : '';
-        inp.value = ''; saida.textContent = av.tem ? 'Salvo' : 'E-mail tirado';
+        av.tem = !!(r && r.tem); av.email = av.tem ? valor : '';
+        i1.value = ''; i2.value = ''; trocando = false;
+        saida.textContent = av.tem ? 'Salvo' : 'E-mail tirado';
         mostrar();
       } catch (e) { saida.classList.add('is-erro'); saida.textContent = (e && e.message) || 'Não foi possível salvar agora.'; }
     }
-    inp.addEventListener('input', function () { saida.classList.remove('is-erro'); if (!inp.value.trim()) saida.textContent = ''; });   /* (apagar o que estava errado limpa o aviso) */
-    inp.addEventListener('change', function () { if (inp.value.trim()) gravar(lerEmailDoAviso(inp.value)); });
+    salvarBtn.addEventListener('click', function () {
+      var a = lerEmailDoAviso(i1.value), b = lerEmailDoAviso(i2.value);
+      saida.classList.add('is-erro');
+      if (!a) { saida.textContent = 'Confira o e-mail.'; return; }
+      if (a !== b) { saida.textContent = 'Os dois e-mails precisam ser iguais.'; return; }
+      gravar(a);
+    });
+    [i1, i2].forEach(function (i) { i.addEventListener('input', function () { saida.classList.remove('is-erro'); saida.textContent = ''; }); });   /* (mexer no campo limpa o aviso de erro) */
+    trocar.addEventListener('click', function () { trocando = true; mostrar(); i1.focus(); });
     tirar.addEventListener('click', function () { gravar(null); });
-    sec.appendChild(atual); sec.appendChild(tirar); sec.appendChild(saida);
+    sec.appendChild(form); sec.appendChild(atual); sec.appendChild(trocar); sec.appendChild(tirar); sec.appendChild(saida);
     mostrar();
-    corpo.appendChild(sec);
+    destino.appendChild(sec);
+  }
+  function avisosDoPedido(corpo) { if (estado.avisos) montarAvisos(corpo, estado.avisos); }
+  /* depois do envio do material: o bloco próprio, fora do corpo que se refaz a cada leitura (para não apagar o que a pessoa digita) */
+  var holderAvisos = null, chaveAvisos = '';
+  function avisosFora(av) {
+    var sec = $('o-material');
+    if (!holderAvisos) { holderAvisos = el('div', 'orc-mat__bloco'); holderAvisos.id = 'o-mat-avisos'; sec.appendChild(holderAvisos); }
+    if (!av) { holderAvisos.hidden = true; holderAvisos.textContent = ''; chaveAvisos = ''; return; }
+    holderAvisos.hidden = false;
+    var chave = [av.tem, av.email || '', av.pode_trocar].join('|');
+    if (chave === chaveAvisos || holderAvisos.contains(document.activeElement)) return;   /* nada mudou, ou a pessoa está digitando: não refaz */
+    chaveAvisos = chave; holderAvisos.textContent = '';
+    holderAvisos.appendChild(el('h3', 'orc-mat__titulo', 'Avisos do pedido'));
+    montarAvisos(holderAvisos, { tem: !!av.tem, email: av.email || '', pode_trocar: !!av.pode_trocar });
   }
 
   /* ----- bloco 6: cor e envio ----- */
@@ -492,11 +517,12 @@
     var e = E.entrega, sec = $('o-material');
     if (!e || E.conversa.etapa !== 'em_producao') { sec.hidden = true; return; }
     sec.hidden = false;
-    if (e.material.status !== 'rascunho') { estado = null; somenteLeitura(E, e); return; }
+    if (e.material.status !== 'rascunho') { estado = null; somenteLeitura(E, e); avisosFora(e.avisos || null); return; }
+    avisosFora(null);
     if (!estado || estado.id !== e.id) {
       estado = { id: e.id, atual: { dados: Object.assign({}, e.material.dados), negocio: Object.assign({}, e.material.negocio), autorizacao: Object.assign({}, e.material.autorizacao) },
         simples: [], recarregar: window.BZMaterialRecarregar || function () { return Promise.resolve(); }, motor: null,
-        avisos: e.avisos ? { tem: !!e.avisos.tem, mascarado: e.avisos.mascarado || '' } : null };
+        avisos: e.avisos ? { tem: !!e.avisos.tem, email: e.avisos.email || '', pode_trocar: e.avisos.pode_trocar !== false } : null };
       estado.motor = window.BZEnvio.criar({ API: window.BZOrcamento, aoMudar: desenharArquivos });
       desenhar(E, e);
     }

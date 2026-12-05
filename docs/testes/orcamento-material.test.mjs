@@ -169,9 +169,10 @@ test('avisos: o e-mail dos avisos é lido minúsculo e sem espaços; vazio limpa
 
 test('avisos: o bloco só nasce com o recurso ligado no servidor (entrega.avisos), por textContent, sem innerHTML nem style inline', () => {
   const codigo = semComentario(FONTE);
-  assert.match(codigo, /var av = estado\.avisos;\s*if \(!av\) return;/);
+  assert.match(codigo, /function avisosDoPedido\(corpo\) \{ if \(estado\.avisos\) montarAvisos\(corpo, estado\.avisos\); \}/);
+  assert.match(codigo, /Repita o e-mail/); assert.match(codigo, /Os dois e-mails precisam ser iguais/);
   assert.match(codigo, /avisos: e\.avisos \?/);
-  const trecho = codigo.slice(codigo.indexOf('function avisosDoPedido'), codigo.indexOf('function envio('));
+  const trecho = codigo.slice(codigo.indexOf('function montarAvisos'), codigo.indexOf('function envio('));
   assert.ok(!/innerHTML|insertAdjacentHTML|\.style\b|setAttribute\('style'/.test(trecho), 'só textContent e classes');
   assert.match(trecho, /type = 'email'/); assert.match(trecho, /autocomplete = 'email'/);
 });

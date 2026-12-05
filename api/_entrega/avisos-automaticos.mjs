@@ -102,8 +102,18 @@ export async function enviarAvisos({ banco, env, enviador, conversaId = null, ma
     const resultado = (enviado, modo = null) => tentar(() => banco('vendas_aviso_resultado', { org_slug: ORG, conversa_id: item.conversa_id, momento: item.momento, desde: rv.desde, enviado, ...(modo ? { [modo]: true } : {}) }), 'o resultado não foi gravado');
     /* o link de retomada: se o banco recusar, o aviso volta à fila (a reserva é liberada), nada sai sem o link */
     const codigo = novoCodigoRetomada();
-    const criou = await tentar(() => banco('vendas_criar_retomada', { org_slug: ORG, conversa_id: item.conversa_id, codigo_hash: hashDaRetomada(codigo), dias: DIAS_RETOMADA }), 'o link de retomada não foi criado');
-    if (!criou) { await resultado(false, 'transitorio'); resumo.pulados++; continue; }   /* (queda do banco não é falha do aviso: devolve a reserva sem contar) */
+    let criou = true;
+    try { await banco('vendas_criar_retomada', { org_slug: ORG, conversa_id: item.conversa_id, codigo_hash: hashDaRetomada(codigo), dias: DIAS_RETOMADA }); }
+    catch (e) {
+      if (e instanceof SemOrcamento) throw e;
+      criou = false;
+      /* conversa que não pode mais ser retomada (P0002, 55000, 22023): recusa de verdade, conta falha e para em 3; queda do banco: devolve a reserva sem contar */
+      const definitivo = e && ['P0002', '55000', '22023'].includes(e.codigo);
+      log('erro', { evento: 'o link de retomada não foi criado', codigo: (e && e.codigo) || 'erro' });
+      await resultado(false, definitivo ? null : 'transitorio');
+      if (definitivo) resumo.recusados++; else resumo.pulados++;
+    }
+    if (!criou) continue;
     const msg = montarAviso({ momento: item.momento, passo: rv.passo || item.passo }, linkDaRetomada(codigo));
     if (!msg) { await resultado(false); resumo.recusados++; continue; }
     const r = await enviador.enviar({ para: rv.email, ...msg, idempotencia: 'aviso/' + item.conversa_id + '/' + item.momento + '/' + hashDaRetomada(codigo).slice(0, 16) });   /* (o corpo leva o link novo: a chave acompanha) */

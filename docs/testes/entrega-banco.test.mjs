@@ -157,20 +157,25 @@ test('avisos: enviado registra o aviso pelo caminho do dono e a fila para de ofe
   assert.equal((await erroDe(rpc('vendas_aviso_resultado', { org_slug: ORG_SLUG, conversa_id: c.conversa_id, momento: 'previa', enviado: 'sim' })))?.codigo, '22023');
 });
 
-test('avisos: o "no ar" automático abre a contagem do restante e o lembrete do 2º dia só vale depois dela', async () => {
+test('avisos: só saem sozinhos os que não abrem relógio contra o cliente; o resto fica no painel (manual)', async () => {
   const c = await entregaEm(db, 'no_ar');
   await salvarEmailAviso(c, 'cliente@empresa.com.br');
   await forcarEntrega(db, c, { aviso_no_ar_desde: new Date().toISOString() });
-  assert.equal((await reservarAviso(c, 'restante_lembrete_1')).motivo, 'nao_devido', 'antes do aviso "no ar" não há lembrete');
-  assert.equal((await reservarAviso(c, 'no_ar')).ok, true);
-  assert.equal((await resultadoAviso(c, 'no_ar', true)).registro.ok, true);
-  assert.ok((await entregaDe(c)).aviso_no_ar_feito_em, 'a contagem dos 3 dias começa no envio');
-  assert.equal((await reservarAviso(c, 'restante_lembrete_1')).motivo, 'nao_devido', 'no dia 0 ainda não');
+  assert.equal((await reservarAviso(c, 'no_ar')).motivo, 'manual', 'o "no ar" da entrega antiga abre os 3 dias do restante: é do dono');
   await forcarEntrega(db, c, { aviso_no_ar_feito_em: new Date(Date.now() - 2.5 * 864e5).toISOString() });
-  assert.equal((await reservarAviso(c, 'restante_lembrete_1')).ok, true);
-  assert.equal((await reservarAviso(c, 'restante_lembrete_2')).motivo, 'nao_devido', 'o último só no 3º dia');
+  assert.equal((await reservarAviso(c, 'restante_lembrete_1')).motivo, 'manual', 'lembrete do restante: do dono');
+  assert.equal((await rpc('rotinas_avisos_devidos', { org_slug: ORG_SLUG })).itens.some(i => i.conversa_id === c.conversa_id), false, 'nem entra na fila da rotina');
+  const nova = await entregaEm(db, 'concluida');
+  await db.query("update app.entregas set aviso_email = 'nova@empresa.com.br', aviso_email_em = now() where conversa_id = $1", [nova.conversa_id]);   /* (informado quando o pedido estava aberto) */
+  await forcarEntrega(db, nova, { aviso_no_ar_desde: new Date().toISOString(), site_url: 'https://clinicasol.com.br', no_ar_em: new Date().toISOString() });
+  const r = await reservarAviso(nova, 'no_ar');
+  assert.equal(r.ok, true, 'o "no ar" da ordem nova (restante já pago) sai sozinho');
+  assert.equal((await resultadoAviso(nova, 'no_ar', true)).registro.ok, true);
+  assert.equal((await entregaDe(nova)).aviso_no_ar_feito_em == null, true, 'e não abre contagem nenhuma');
+  const apagar = await entregaEm(db, 'material');
+  await salvarEmailAviso(apagar, 'a@empresa.com.br');
+  assert.equal((await reservarAviso(apagar, 'material_apagar')).motivo, 'manual', 'apagar o material: do dono');
 });
-
 test('avisos: o envio que falhou libera a reserva e, depois de 3 falhas seguidas, o aviso fica só na fila do painel', async () => {
   const c = await entregaEm(db, 'previa');
   await salvarEmailAviso(c, 'cliente@empresa.com.br');
@@ -185,15 +190,19 @@ test('avisos: o envio que falhou libera a reserva e, depois de 3 falhas seguidas
   assert.ok((await entregaDe(c)).aviso_previa_desde, 'o aviso continua pendente para o dono mandar à mão');
 });
 
-test('avisos: a reserva que ninguém concluiu vence em 1 h e outra chamada pode reservar', async () => {
+test('avisos: reserva vencida sem resultado gravado conta como INCERTA e para (nada de envio repetido); outra ocorrência recomeça', async () => {
   const c = await entregaEm(db, 'previa');
   await salvarEmailAviso(c, 'cliente@empresa.com.br');
   await forcarEntrega(db, c, { aviso_previa_desde: new Date().toISOString() });
   assert.equal((await reservarAviso(c, 'previa')).ok, true);
+  assert.equal((await reservarAviso(c, 'previa')).motivo, 'reservado', 'dentro da hora');
   await db.query("update app.avisos_envios set reservado_ate = now() - interval '1 minute' where conversa_id = $1", [c.conversa_id]);
-  assert.equal((await reservarAviso(c, 'previa')).ok, true, 'reserva vencida');
+  assert.equal((await rpc('rotinas_avisos_devidos', { org_slug: ORG_SLUG })).itens.some(i => i.conversa_id === c.conversa_id), false, 'a fila não oferece');
+  assert.equal((await reservarAviso(c, 'previa')).motivo, 'reservado', 'o resultado se perdeu: o e-mail pode ter saído');
+  const e = await envioDe(c, 'previa'); assert.equal(e.falhas, 3); assert.equal(e.reservado_ate, null);
+  await forcarEntrega(db, c, { aviso_previa_desde: new Date(Date.now() + 5000).toISOString() });
+  assert.equal((await reservarAviso(c, 'previa')).ok, true, 'uma prévia nova é outra ocorrência');
 });
-
 test('avisos: o e-mail sai do banco 30 dias depois de concluído ou encerrado, e só então', async () => {
   const velha = await entregaEm(db, 'concluida'), recente = await entregaEm(db, 'concluida'), aberta = await entregaEm(db, 'previa');
   for (const c of [velha, recente, aberta]) await db.query("update app.entregas set aviso_email = 'a@b.com', aviso_email_em = now() where conversa_id = $1", [c.conversa_id]);
@@ -213,10 +222,13 @@ test('avisos: o e-mail sai do banco 30 dias depois de concluído ou encerrado, e
   /* o teto: pedido aberto sem nenhuma atividade há 12 meses */
   const velhaAberta = await entregaEm(db, 'material'), quase = await entregaEm(db, 'material');
   for (const c of [velhaAberta, quase]) await db.query("update app.entregas set aviso_email = 'a@b.com', aviso_email_em = now() where conversa_id = $1", [c.conversa_id]);
-  await db.query("update app.entregas set updated_at = now() - interval '13 months' where conversa_id = $1", [velhaAberta.conversa_id]);
+  await db.query("update app.entregas set updated_at = now() - interval '13 months', aviso_email_em = now() - interval '13 months' where conversa_id = $1", [velhaAberta.conversa_id]);
+  const velhaMasEmailNovo = await entregaEm(db, 'material');
+  await db.query("update app.entregas set aviso_email = 'a@b.com', aviso_email_em = now(), updated_at = now() - interval '13 months' where conversa_id = $1", [velhaMasEmailNovo.conversa_id]);
   await db.query("update app.entregas set updated_at = now() - interval '11 months' where conversa_id = $1", [quase.conversa_id]);
   await rpc('rotinas_avisos_reter', {});
   assert.equal((await entregaDe(velhaAberta)).aviso_email, null); assert.equal((await entregaDe(quase)).aviso_email, 'a@b.com');
+  assert.equal((await entregaDe(velhaMasEmailNovo)).aviso_email, 'a@b.com', 'e-mail informado agora em pedido antigo não é apagado no dia seguinte');
 });
 
 test('avisos: um resultado atrasado (outra ocorrência) não fecha a reserva da prévia nova', async () => {
@@ -233,6 +245,25 @@ test('avisos: um resultado atrasado (outra ocorrência) não fecha a reserva da 
   assert.equal(e.enviado_em, null, 'a reserva da prévia nova continua aberta'); assert.ok(e.reservado_ate);
   await resultadoAviso(c, 'previa', true);
   assert.ok((await envioDe(c, 'previa')).enviado_em);
+});
+
+test('avisos: tirar o e-mail vale em qualquer passo (suspenso, concluído, bloqueado); informar só em pedido aberto; trocar ou tirar apaga os links não usados', async () => {
+  const c = await entregaEm(db, 'previa');
+  await salvarEmailAviso(c, 'cliente@empresa.com.br');
+  await rpc('vendas_criar_retomada', { org_slug: ORG_SLUG, conversa_id: c.conversa_id, codigo_hash: createHash('sha256').update('abc').digest('hex'), dias: 7 });
+  const links = () => um('select count(*)::int n from app.retomadas where conversa_id = $1 and usada_em is null', [c.conversa_id]);
+  assert.equal((await links()).n, 1);
+  assert.equal((await salvarEmailAviso(c, 'cliente@empresa.com.br')).ok, true);
+  assert.equal((await links()).n, 1, 'o mesmo e-mail de novo não apaga o link');
+  assert.equal((await salvarEmailAviso(c, 'outro@empresa.com.br')).ok, true);
+  assert.equal((await links()).n, 0, 'trocar o e-mail apaga o link que pode ter ido ao endereço antigo');
+  await forcarEntrega(db, c, { passo: 'concluida' });
+  assert.equal((await erroDe(salvarEmailAviso(c, 'novo@empresa.com.br')))?.codigo, '55000', 'informar um e-mail novo: só em pedido aberto');
+  const r = await salvarEmailAviso(c, null);
+  assert.deepEqual([r.ok, r.tem], [true, false]);
+  assert.equal((await entregaDe(c)).aviso_email, null, 'tirar vale mesmo com o pedido concluído');
+  const outro = { ...c, visitante_id: randomUUID() };
+  assert.equal((await erroDe(salvarEmailAviso(outro, null)))?.codigo, 'P0002', 'só o dono da conversa tira');
 });
 
 test('avisos: só o service_role executa as funções e a tabela de reservas é fechada', async () => {

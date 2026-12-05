@@ -31,24 +31,46 @@ create table app.avisos_envios (
 alter table app.avisos_envios enable row level security;   -- (sem política: só as funções do backend leem e escrevem)
 revoke all on app.avisos_envios from public, anon, authenticated, service_role;
 
--- ---------- o cliente informa (ou tira) o e-mail dos avisos ----------
+-- ---------- quais avisos saem sozinhos ----------
+-- Só os que NÃO abrem um relógio contra o cliente: a prévia, o material parado e o "no ar" da ordem nova (concluída). O apagamento do material,
+-- os lembretes do restante e o "no ar" da entrega antiga (que abre os 3 dias do restante) seguem no painel, para o dono: o aceite do provedor
+-- de e-mail não prova que o cliente leu (endereço inexistente, caixa cheia), e um prazo não pode correr por causa disso.
+create function privado.aviso_automatico(p_momento text, p_passo text) returns boolean
+language sql immutable set search_path = '' as $$
+  select p_momento in ('previa', 'material_parado') or (p_momento = 'no_ar' and p_passo is distinct from 'no_ar');
+$$;
+revoke all on function privado.aviso_automatico(text, text) from public, anon, authenticated, service_role;
+
+-- ---------- o cliente informa, troca ou tira o e-mail dos avisos ----------
+-- Informar/trocar: pedido aberto (material a no ar), no máximo 20 por hora. TIRAR: sempre, em qualquer passo (suspenso, bloqueado, concluído,
+-- encerrado): é a retirada do consentimento. Trocar ou tirar apaga os links de retomada ainda não usados (o aviso antigo pode ter ido a um endereço
+-- que não é mais o do cliente: o link não pode seguir valendo lá).
 create function app.vendas_aviso_email_salvar(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare e app.entregas; v_email text := nullif(lower(btrim(coalesce(p ->> 'email', ''))), '');
+declare e app.entregas; c app.conversas; v_email text := nullif(lower(btrim(coalesce(p ->> 'email', ''))), '');
 begin
   if v_email is not null and (char_length(v_email) > 254 or char_length(split_part(v_email, '@', 1)) > 64
      or v_email !~ '^[a-z0-9_%+-]+(\.[a-z0-9_%+-]+)*@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$') then
     raise exception 'e-mail dos avisos inválido' using errcode = '22023';
   end if;
-  e := privado.entrega_trava((p ->> 'conversa_id')::uuid, (p ->> 'visitante_id')::uuid, array['material', 'producao', 'previa', 'ajustes', 'aprovada', 'no_ar']);
-  if not privado.freio_hora('aviso|email|' || e.conversa_id, 20) then return jsonb_build_object('ok', false, 'motivo', 'freio'); end if;
+  if v_email is not null then
+    e := privado.entrega_trava((p ->> 'conversa_id')::uuid, (p ->> 'visitante_id')::uuid, array['material', 'producao', 'previa', 'ajustes', 'aprovada', 'no_ar']);
+    if not privado.freio_hora('aviso|email|' || e.conversa_id, 20) then return jsonb_build_object('ok', false, 'motivo', 'freio'); end if;
+  else
+    c := privado.conversa_do((p ->> 'conversa_id')::uuid, (p ->> 'visitante_id')::uuid);   -- de outro visitante: P0002
+    select * into e from app.entregas where conversa_id = c.id for update;
+    if not found then raise exception 'entrega não encontrada' using errcode = 'P0002'; end if;
+  end if;
+  if e.aviso_email is not null and e.aviso_email is distinct from v_email then
+    delete from app.retomadas where conversa_id = e.conversa_id and usada_em is null;
+  end if;
   update app.entregas set aviso_email = v_email, aviso_email_em = case when v_email is null then null else now() end where id = e.id;
   return jsonb_build_object('ok', true, 'tem', v_email is not null);
 end $$;
 revoke all on function app.vendas_aviso_email_salvar(jsonb) from public, anon, authenticated, service_role;
 grant execute on function app.vendas_aviso_email_salvar(jsonb) to service_role;
 
--- ---------- a tela do material pergunta se já há e-mail (devolve só a forma mascarada: o e-mail inteiro nunca volta ao navegador) ----------
+-- ---------- a tela pergunta se já há e-mail (devolve o e-mail inteiro SÓ ao dono da conversa: quem o digitou precisa conferir cada letra) ----------
 create function app.vendas_aviso_email_ver(p jsonb) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare c app.conversas; v_email text;
@@ -56,14 +78,14 @@ begin
   c := privado.conversa_do((p ->> 'conversa_id')::uuid, (p ->> 'visitante_id')::uuid);   -- de outro visitante: P0002
   select aviso_email into v_email from app.entregas where conversa_id = c.id;
   if v_email is null then return jsonb_build_object('tem', false); end if;
-  return jsonb_build_object('tem', true, 'mascarado', left(split_part(v_email, '@', 1), 1) || '***@' || split_part(v_email, '@', 2));
+  return jsonb_build_object('tem', true, 'email', v_email);
 end $$;
 revoke all on function app.vendas_aviso_email_ver(jsonb) from public, anon, authenticated, service_role;
 grant execute on function app.vendas_aviso_email_ver(jsonb) to service_role;
 
 -- ---------- a fila de avisos que a rotina pode enviar (só quem tem e-mail, o mais antigo primeiro) ----------
 -- Lê a MESMA fila do painel (a regra de quando cada aviso vale mora num lugar só) e tira o que não há o que fazer: sem e-mail, já
--- enviado nesta ocorrência, reservado agora ou com 3 falhas seguidas. Assim o teto de avisos por rotina só conta o que pode sair.
+-- enviado nesta ocorrência, reservado (agora, ou vencido sem resultado) ou com 3 falhas seguidas, e os avisos que não saem sozinhos. Assim o teto de avisos por rotina só conta o que pode sair.
 create function app.rotinas_avisos_devidos(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_itens jsonb;
@@ -73,10 +95,12 @@ begin
     from jsonb_array_elements(app.vendas_avisos_lista(jsonb_build_object('org_slug', p ->> 'org_slug')) -> 'itens') i
     join app.entregas e on e.conversa_id = (i ->> 'conversa_id')::uuid
    where e.aviso_email is not null
+     and privado.aviso_automatico(i ->> 'momento', i ->> 'passo')
      and not exists (select 1 from app.avisos_envios a
                       where a.conversa_id = e.conversa_id and a.momento = i ->> 'momento'
                         and (a.reservado_ate > now()
-                             or (a.desde is not distinct from (i ->> 'desde')::timestamptz and (a.enviado_em is not null or a.falhas >= 3))));
+                             or (a.desde is not distinct from (i ->> 'desde')::timestamptz
+                                 and (a.enviado_em is not null or a.falhas >= 3 or a.reservado_ate is not null))));   -- (reserva vencida sem resultado = resultado perdido: incerto)
   return jsonb_build_object('itens', v_itens);
 end $$;
 revoke all on function app.rotinas_avisos_devidos(jsonb) from public, anon, authenticated, service_role;
@@ -92,14 +116,19 @@ begin
   end if;
   select id into v_org from app.organizacoes where slug = p ->> 'org_slug';
   if not found then raise exception 'organização não encontrada' using errcode = 'P0002'; end if;
+  perform 1 from app.conversas where id = (p ->> 'conversa_id')::uuid and org_id = v_org for share;   -- (a mesma ordem das outras ações: conversa, depois entrega)
   select * into e from app.entregas where org_id = v_org and conversa_id = (p ->> 'conversa_id')::uuid for update;
   if not found then return jsonb_build_object('ok', false, 'motivo', 'sem_entrega'); end if;
+  if not privado.aviso_automatico(v_momento, e.passo) then return jsonb_build_object('ok', false, 'motivo', 'manual'); end if;
   if e.aviso_email is null then return jsonb_build_object('ok', false, 'motivo', 'sem_email'); end if;
   -- devido pela fila do painel (a regra de quando cada aviso vale mora num lugar só)
   select true, (i ->> 'desde')::timestamptz into v_achou, v_desde
     from jsonb_array_elements(app.vendas_avisos_lista(jsonb_build_object('org_slug', p ->> 'org_slug')) -> 'itens') i
    where i ->> 'conversa_id' = e.conversa_id::text and i ->> 'momento' = v_momento limit 1;
   if v_achou is not true then return jsonb_build_object('ok', false, 'motivo', 'nao_devido'); end if;
+  -- reserva vencida sem resultado gravado (queda do banco, Worker encerrado no meio): o e-mail pode ter saído, então conta como INCERTA e para
+  update app.avisos_envios set falhas = 3, reservado_ate = null
+   where conversa_id = e.conversa_id and momento = v_momento and enviado_em is null and reservado_ate < now() and desde is not distinct from v_desde;
   -- a mesma ocorrência (mesmo "desde") já enviada ou com 3 falhas não reserva; uma ocorrência NOVA (outra prévia, outro ciclo) recomeça do zero
   insert into app.avisos_envios as a (conversa_id, momento, desde, reservado_ate) values (e.conversa_id, v_momento, v_desde, now() + interval '1 hour')
   on conflict (conversa_id, momento) do update
@@ -159,7 +188,7 @@ begin
    where aviso_email is not null
      and ((passo in ('concluida', 'encerrada') and updated_at < now() - interval '30 days')
           or (passo = 'suspensa' and updated_at < now() - interval '90 days')   -- (suspensa e nunca retomada: 90 dias)
-          or updated_at < now() - interval '12 months');   -- (teto: pedido aberto e sem nenhuma atividade há 12 meses)
+          or greatest(updated_at, aviso_email_em) < now() - interval '12 months');   -- (teto: pedido aberto, sem atividade e sem o e-mail ser informado há 12 meses)
   get diagnostics v_n = row_count;
   return jsonb_build_object('ok', true, 'apagados', v_n);
 end $$;
