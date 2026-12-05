@@ -242,6 +242,7 @@
       }
       if (lead && lead.dataset.padrao) lead.textContent = leadDoRecibo(e ? e.passo : null, lead.dataset.padrao);
       var terminou = rest ? rest.atualizar(E) : false;   /* (o site no ar e o Pix do restante, ou o pedido concluído/encerrado: ela mesma esconde o que não é da etapa) */
+      if (terminou && window.BZMaterial) window.BZMaterial.avisosNoFim(e);   /* (o "Tirar o e-mail" continua ao alcance no fim do pedido) */
       if (terminou || !pronto) { $('o-pedido').hidden = true; $('o-material').hidden = true; $('o-previa').hidden = true; return; }
       jaTem = !!e.link_pedido; noEmail = !!e.link_no_email; para = e.link_no_email_para || null; conversaId = E.conversa.id;
       if (!marcaLida) { marcaLida = true; guardado = lerMarca(); }
