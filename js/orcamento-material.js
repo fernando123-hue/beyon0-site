@@ -425,12 +425,13 @@
     destino.appendChild(sec);
   }
   function avisosDoPedido(corpo) { if (estado.avisos) montarAvisos(corpo, estado.avisos); }
-  /* depois do envio do material: o bloco próprio, fora do corpo que se refaz a cada leitura (para não apagar o que a pessoa digita) */
+  /* depois do envio do material: o bloco próprio, fora do corpo que se refaz a cada leitura (para não apagar o que a pessoa digita).
+     `destino`: o #o-material com o pedido aberto; o #o-fim com o pedido acabado */
   var holderAvisos = null, chaveAvisos = '';
-  function avisosFora(av) {
-    var sec = $('o-material');
+  function avisosFora(av, destino) {
+    var sec = destino || $('o-material');
     if (!holderAvisos) { holderAvisos = el('div', 'orc-mat__bloco'); holderAvisos.id = 'o-mat-avisos'; }
-    if (!holderAvisos.isConnected) { sec.appendChild(holderAvisos); chaveAvisos = ''; }   /* (se outro trecho refez o #o-material, o bloco volta e se desenha de novo) */
+    if (holderAvisos.parentNode !== sec) { sec.appendChild(holderAvisos); chaveAvisos = ''; }   /* (o bloco mudou de lugar, ou outro trecho refez a seção: volta e se desenha de novo) */
     if (!av) { holderAvisos.hidden = true; holderAvisos.textContent = ''; chaveAvisos = ''; return; }
     holderAvisos.hidden = false;
     var chave = [av.tem, av.email || '', av.pode_trocar].join('|');
@@ -438,6 +439,11 @@
     chaveAvisos = chave; holderAvisos.textContent = '';
     holderAvisos.appendChild(el('h3', 'orc-mat__titulo', 'Avisos do pedido'));
     montarAvisos(holderAvisos, { tem: !!av.tem, email: av.email || '', pode_trocar: !!av.pode_trocar });
+  }
+  /* o pedido concluído ou encerrado esconde o #o-material, mas a retirada vale em qualquer passo (/privacidade#avisos): com e-mail guardado, o bloco desce para o #o-fim */
+  function avisosNoFim(e) {
+    var av = e.avisos;
+    avisosFora(av && av.tem ? av : null, $('o-fim'));
   }
 
   /* ----- bloco 6: cor e envio ----- */
@@ -557,5 +563,5 @@
     estado.motor.hidratar(e.material.arquivos);
   }
 
-  window.BZMaterial = { atualizar: atualizar, leadDoMaterial: leadDoMaterial, blocos: BLOCOS, lerEmailDoAviso: lerEmailDoAviso, formatarTelefone: formatarTelefone, lerLista: lerLista, lerObjetos: lerObjetos, repetirNo429: repetirNo429, cidadeDoPedido: cidadeDoPedido, partesDoFalta: partesDoFalta, chaveDaLinha: chaveDaLinha, textoDoEstado: textoDoEstado, mudouDe: mudouDe, criarFilaDeSalvamento: criarFilaDeSalvamento };
+  window.BZMaterial = { atualizar: atualizar, avisosNoFim: avisosNoFim, leadDoMaterial: leadDoMaterial, blocos: BLOCOS, lerEmailDoAviso: lerEmailDoAviso, formatarTelefone: formatarTelefone, lerLista: lerLista, lerObjetos: lerObjetos, repetirNo429: repetirNo429, cidadeDoPedido: cidadeDoPedido, partesDoFalta: partesDoFalta, chaveDaLinha: chaveDaLinha, textoDoEstado: textoDoEstado, mudouDe: mudouDe, criarFilaDeSalvamento: criarFilaDeSalvamento };
 })();

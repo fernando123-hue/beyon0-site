@@ -244,3 +244,70 @@ test('T2: a corrida com o link do e-mail (o estado ainda sem link, o servidor di
   assert.deepEqual(m.chamadas, [false]);
   assert.equal(m.el['o-link'].hidden, false, 'o link existe: o cartão aparece (gerar), em vez de sumir');
 });
+
+/* ---------- a retirada do e-mail dos avisos em pedido concluído ou encerrado (/privacidade#avisos: "em qualquer etapa do pedido") ----------
+   Os três módulos de verdade (o passo 4, o material e o "Seu pedido") rodam juntos no DOM de mentira: o que importa é o botão estar
+   num bloco que a pessoa VÊ, não o texto existir no código. */
+const IDS_DO_FIM = ['o-pagamento', 'o-mat-corpo', 'o-fim-concluido', 'o-fim-encerrado', 'o-fim-titulo', 'o-fim-encerrado-titulo', 'o-fim-entrada', 'o-fim-restante',
+  'o-fim-total', 'o-fim-partes', 'o-fim-endereco', 'o-fim-abrir', 'o-noar-titulo', 'o-noar-endereco', 'o-noar-abrir', 'o-noar-aviso', 'o-noar-nota', 'o-pag-titulo', 'o-pag-lead', 'o-pag-form', 'o-pag-indisponivel'];
+function montarFim() {
+  const doc = criarDoc();
+  doc.querySelector = () => null;
+  const el = {};
+  for (const id of [...IDS, ...IDS_DO_FIM]) { el[id] = doc.createElement('div'); el[id].id = id; el[id].dataset = {}; el[id].classList.toggle = () => {}; el[id].after = () => {}; }
+  const passos = doc.createElement('ol'); passos.id = 'o-ped-passos';
+  for (let i = 0; i < 4; i++) { const li = doc.createElement('li'); for (let j = 0; j < 4; j++) li.appendChild(doc.createElement('span')); passos.appendChild(li); }
+  el['o-material'].appendChild(el['o-mat-corpo']);
+  el['o-fim'].appendChild(el['o-fim-concluido']); el['o-fim'].appendChild(el['o-fim-encerrado']);
+  const chamadas = [];
+  const win = { BZMaterialEsquema: {}, BZOrcamento: { avisoEmail: async v => { chamadas.push(v); return { tem: false }; } } };
+  for (const f of ['js/orcamento-restante.js', 'js/orcamento-material.js']) new Function('window', 'document', ler(f))(win, doc);
+  new Function('window', 'document', 'localStorage', 'location', 'navigator', FONTE)(win, doc, { getItem: () => null, setItem() {}, removeItem() {} }, { origin: 'https://beyonzero.com.br' }, {});
+  const tela = win.BZEntrega.criar({ API: {}, dinheiro: v => 'R$ ' + v });
+  const estado = (passo, { avisos, material = 'enviado', etapa = 'encerrada' } = {}) => ({ conversa: { id: 'c1', etapa }, entrega_ligada: true, pedido: { codigo: 'BZ-1' },
+    entrega: { id: 'e1', passo, entrega_ate: null, site: {}, link_pedido: true, material: { status: material, dados: {}, arquivos: [] }, ...(avisos ? { avisos } : {}) } });
+  const aVista = no => { for (let n = no; n; n = n.parentNode) if (n.hidden) return false; return true; };
+  const botoes = rotulo => ['o-material', 'o-fim'].flatMap(id => el[id].todos()).filter(n => n.tagName === 'button' && n.textContent === rotulo && aVista(n));
+  const vistoNoFim = texto => el['o-fim'].todos().some(n => aVista(n) && n.textContent.includes(texto));
+  return { el, tela, estado, chamadas, botoes, vistoNoFim };
+}
+const COM_EMAIL = { tem: true, email: 'cliente@empresa.com.br', pode_trocar: false };
+
+for (const [passo, material] of [['concluida', 'enviado'], ['concluida', 'limpo'], ['encerrada', 'enviado'], ['encerrada', 'rascunho']]) {
+  test('avisos no fim do pedido (' + passo + ', material ' + material + '): com e-mail guardado, "Tirar o e-mail" está à vista e tira; nada de informar ou trocar', async () => {
+    const m = montarFim();
+    m.tela.atualizar(m.estado(passo, { avisos: COM_EMAIL, material }));
+    assert.equal(m.el['o-material'].hidden, true, 'o material continua fora da tela no fim do pedido');
+    assert.equal(m.botoes('Tirar o e-mail').length, 1, 'um botão "Tirar o e-mail" à vista');
+    assert.ok(m.vistoNoFim('Avisos para cliente@empresa.com.br. Confira se está certo.'));
+    assert.equal(m.botoes('Trocar o e-mail').length + m.botoes('Salvar o e-mail').length, 0, 'pedido acabado: só tirar');
+    m.tela.atualizar(m.estado(passo, { avisos: COM_EMAIL, material }));
+    assert.equal(m.botoes('Tirar o e-mail').length, 1, 'a releitura do estado não duplica o bloco');
+    m.botoes('Tirar o e-mail')[0].clicar(); await tique(); await tique();
+    assert.deepEqual(m.chamadas, [null], 'null = tirar');
+    assert.ok(m.vistoNoFim('E-mail tirado'));
+    assert.equal(m.botoes('Tirar o e-mail').length, 0);
+  });
+}
+
+test('avisos no fim do pedido: sem e-mail guardado (ou com os avisos desligados no servidor) nada aparece de novo', () => {
+  for (const avisos of [undefined, { tem: false, pode_trocar: false }]) {
+    const m = montarFim();
+    m.tela.atualizar(m.estado('concluida', { avisos }));
+    assert.equal(m.botoes('Tirar o e-mail').length, 0);
+    assert.ok(!m.vistoNoFim('Avisos do pedido'), 'nem o título do bloco');
+  }
+});
+
+test('avisos no fim do pedido: o pedido que termina com a página aberta leva o bloco do material para o fim (um só); sem e-mail no servidor, o bloco some', () => {
+  const m = montarFim();
+  m.tela.atualizar(m.estado('suspensa', { etapa: 'em_producao', avisos: COM_EMAIL }));
+  assert.equal(m.botoes('Tirar o e-mail').length, 1);
+  assert.ok(!m.vistoNoFim('Avisos do pedido'), 'com o pedido aberto o bloco fica no material');
+  m.tela.atualizar(m.estado('encerrada', { avisos: COM_EMAIL }));
+  assert.equal(m.botoes('Tirar o e-mail').length, 1);
+  assert.ok(m.vistoNoFim('Avisos do pedido'));
+  m.tela.atualizar(m.estado('encerrada'));
+  assert.equal(m.botoes('Tirar o e-mail').length, 0);
+  assert.ok(!m.vistoNoFim('Avisos do pedido'));
+});
