@@ -156,7 +156,7 @@ export async function passoDaEntrega(page, { ok, espera, foto, semRolagemLateral
   ok(await espera(page, () => /precisam ser iguais/.test(document.querySelector('#o-mat-aviso-email').closest('.orc-mat__campo').textContent), 5000), 'avisos: dois endereços diferentes não salvam (erro de digitação)');
   await aviso2.fill('Cliente.Teste@Exemplo.com.br'); await page.click('#o-mat-aviso-salvar');
   ok(await espera(page, () => /Avisos para cliente\.teste@exemplo\.com\.br\. Confira se está certo/.test(document.querySelector('#o-mat-aviso-email').closest('.orc-mat__campo').textContent), 10000), 'avisos: salvo, e a tela mostra o endereço INTEIRO para conferir');
-  ok(await page.locator('text=Tirar o e-mail').first().isVisible(), 'avisos: o botão "Tirar o e-mail" aparece depois de salvo');
+  ok(await page.getByRole('button', { name: 'Tirar o e-mail' }).isVisible(), 'avisos: o botão "Tirar o e-mail" aparece depois de salvo');
   ok(await semRolagemLateral(page), 'avisos: sem rolagem lateral com o campo');
   ok(await espera(page, () => document.getElementById('o-mat-falta').textContent === '' && document.getElementById('o-mat-enviar').getAttribute('aria-disabled') === 'false', 10000), 'material: com a caixa marcada o Enviar liga');
   /* celular primeiro: 390, depois 320 */

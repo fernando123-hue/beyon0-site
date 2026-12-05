@@ -429,7 +429,8 @@
   var holderAvisos = null, chaveAvisos = '';
   function avisosFora(av) {
     var sec = $('o-material');
-    if (!holderAvisos) { holderAvisos = el('div', 'orc-mat__bloco'); holderAvisos.id = 'o-mat-avisos'; sec.appendChild(holderAvisos); }
+    if (!holderAvisos) { holderAvisos = el('div', 'orc-mat__bloco'); holderAvisos.id = 'o-mat-avisos'; }
+    if (!holderAvisos.isConnected) { sec.appendChild(holderAvisos); chaveAvisos = ''; }   /* (se outro trecho refez o #o-material, o bloco volta e se desenha de novo) */
     if (!av) { holderAvisos.hidden = true; holderAvisos.textContent = ''; chaveAvisos = ''; return; }
     holderAvisos.hidden = false;
     var chave = [av.tem, av.email || '', av.pode_trocar].join('|');

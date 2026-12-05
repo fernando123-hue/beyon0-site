@@ -107,8 +107,10 @@ export async function enviarAvisos({ banco, env, enviador, conversaId = null, ma
     catch (e) {
       if (e instanceof SemOrcamento) throw e;
       criou = false;
-      /* conversa que não pode mais ser retomada (P0002, 55000, 22023): recusa de verdade, conta falha e para em 3; queda do banco: devolve a reserva sem contar */
-      const definitivo = e && ['P0002', '55000', '22023'].includes(e.codigo);
+      /* só a queda do banco (sem resposta, 5xx, 429) devolve a reserva sem contar falha; qualquer outro erro (conversa que não pode mais ser retomada, regra,
+         permissão) é recusa de verdade: conta falha e o aviso para em 3, em vez de voltar à fila para sempre */
+      const queda = e && (e.codigo === '08006' || /^HTTP(5\d\d|429)$/.test(String(e.codigo)));
+      const definitivo = !queda;
       log('erro', { evento: 'o link de retomada não foi criado', codigo: (e && e.codigo) || 'erro' });
       await resultado(false, definitivo ? null : 'transitorio');
       if (definitivo) resumo.recusados++; else resumo.pulados++;

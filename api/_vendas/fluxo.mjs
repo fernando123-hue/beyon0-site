@@ -49,8 +49,6 @@ import { reacaoLigada } from './reacao.mjs';
 import { coerenciaDaConversa } from './coerencia.mjs';
 import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
 import { avisosHabilitados } from '../_entrega/avisos-automaticos.mjs';
-const PASSOS_ABERTOS = ['material', 'producao', 'previa', 'ajustes', 'aprovada', 'no_ar'];
-const PASSOS_DOS_AVISOS = [...PASSOS_ABERTOS, 'suspensa', 'concluida'];
 import { plantaLigada, semChavesDaPlanta, montarPlanta, leituraParaTela } from './planta.mjs';
 import { avisarDono } from '../_aviso.mjs';
 import { respostasParciais, situacaoDeCodigos, ehFalaDoMudar, MOLDE_MUDAR } from './respostas.mjs';
@@ -60,6 +58,10 @@ import { fluxoConversa } from './consultor.mjs';
 import { recomendar } from './recomendacao.mjs';
 
 import { ORG } from './org.mjs';
+
+/* os passos em que o e-mail dos avisos pode ser informado ou trocado (os mesmos de privado.entrega_trava na migration 20261204120000) e aqueles em que ele ainda existe para ser mostrado ou tirado */
+const PASSOS_ABERTOS = ['material', 'producao', 'previa', 'ajustes', 'aprovada', 'no_ar'];
+const PASSOS_DOS_AVISOS = [...PASSOS_ABERTOS, 'suspensa', 'concluida'];
 export { ORG };
 export const RECUPERACAO = 'Não consegui concluir a análise neste momento. Suas informações foram preservadas. Vamos continuar de onde paramos.';
 const ORIGENS = ['anuncio', 'busca', 'social', 'mensagem', 'email', 'referencia', 'direto'];

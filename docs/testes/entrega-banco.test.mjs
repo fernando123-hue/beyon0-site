@@ -442,6 +442,12 @@ test('avisos (enviador): falha do banco não derruba a rodada; o orçamento esgo
   const { r } = await comLog(() => enviarAvisos({ banco: semRetomada, env: ENV_AVISOS, enviador: criarEnviador({ chave: ENV_AVISOS.RESEND_API_KEY, fetch: f.fetch }), conversaId: c.conversa_id }));
   assert.equal(r.enviados, 0); assert.equal(f.chamadas.length, 0, 'sem o link, nada sai');
   assert.equal((await envioDe(c, 'previa')).reservado_ate, null, 'a reserva foi devolvida');
+  assert.equal(r.recusados, 1, 'um erro permanente do banco é recusa de verdade'); assert.equal((await envioDe(c, 'previa')).falhas, 1, '...e conta falha (para em 3, não volta à fila para sempre)');
+  const queda = (codigo) => (nome, p) => nome === 'vendas_criar_retomada' ? Promise.reject(Object.assign(new Error('x'), { codigo })) : rpc(nome, p);
+  for (const codigo of ['08006', 'HTTP503', 'HTTP429']) {
+    const q = await comLog(() => enviarAvisos({ banco: queda(codigo), env: ENV_AVISOS, enviador: criarEnviador({ chave: ENV_AVISOS.RESEND_API_KEY, fetch: f.fetch }), conversaId: c.conversa_id }));
+    assert.equal(q.r.pulados, 1, codigo + ': queda do banco pula a rodada'); assert.equal((await envioDe(c, 'previa')).falhas, 1, codigo + ': sem contar falha');
+  }
   const lista = await comLog(() => enviarAvisos({ banco: async () => { throw new Error('queda'); }, env: ENV_AVISOS, enviador: criarEnviador({ chave: ENV_AVISOS.RESEND_API_KEY, fetch: f.fetch }) }));
   assert.equal(lista.r.enviados, 0);
   await assert.rejects(enviarAvisos({ banco: async () => { throw new SemOrcamento(); }, env: ENV_AVISOS, enviador: criarEnviador({ chave: ENV_AVISOS.RESEND_API_KEY, fetch: f.fetch }) }), SemOrcamento);
