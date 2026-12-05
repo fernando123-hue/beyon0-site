@@ -139,3 +139,26 @@ test('a página diz que a logo da assinatura é carregada deste site, o que a Cl
     'a Beyon Zero não as usa para saber se o e-mail foi aberto']) assert.ok(item.includes(trecho), 'o item da logo sem: ' + trecho);
   assert.match(semTags(LIMPA), /ao abrir cada página, como todo servidor de internet, e ao carregar a logo da assinatura dos nossos e-mails/);
 });
+
+/* os avisos por e-mail (PR #377): o que a página promete é o que o código e o banco fazem */
+test('a página dos avisos por e-mail promete os prazos, o link e a retirada que o banco e o código cumprem', () => {
+  const item = (PAG.match(/<li id="avisos">[\s\S]*?<\/li>/) || [''])[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.ok(item, 'a página precisa do item #avisos');
+  const sql = ler('supabase/migrations/20261204120000_avisos_automaticos.sql');
+  /* retenção: 30 dias (concluído/encerrado), 90 dias (suspenso), 12 meses sem atividade */
+  assert.match(sql, /passo in \('concluida', 'encerrada'\) and updated_at < now\(\) - interval '30 days'/);
+  assert.match(sql, /passo = 'suspensa' and updated_at < now\(\) - interval '90 days'/);
+  assert.match(sql, /interval '12 months'/);
+  for (const t of ['30 dias depois do fim do pedido', '90 dias depois de o pedido ficar suspenso', '12 meses', 'duas vezes', 'Resend', 'consentimento', 'não o repasse', 'tirando o e-mail na própria tela'])
+    assert.ok(item.includes(t), 'o item #avisos precisa dizer: ' + t);
+  /* o link de 7 dias é o do código (DIAS_RETOMADA) e o e-mail promete "vale por 7 dias" */
+  const { DIAS_RETOMADA } = { DIAS_RETOMADA: Number((ler('api/_vendas/retomada.mjs').match(/DIAS_RETOMADA\s*=\s*(\d+)/) || [])[1]) };
+  assert.equal(DIAS_RETOMADA, 7); assert.ok(item.includes('vale por ' + DIAS_RETOMADA + ' dias'));
+  /* a base legal e a seção "Por quanto tempo" também falam dos avisos; o Resend recebe o e-mail dos avisos */
+  assert.ok(PAG.includes('Avisos do pedido por e-mail: o seu consentimento (artigo 7º, inciso I)'));
+  assert.ok(PAG.includes('O e-mail dos avisos do pedido sai 30 dias depois do fim do pedido'));
+  assert.ok(PAG.includes('o envio dos avisos do pedido, que recebe o e-mail que você informou'));
+  /* a tela diz o que a página diz: o e-mail é pedido duas vezes e pode ser tirado */
+  const tela = ler('js/orcamento-material.js');
+  assert.ok(tela.includes('Repita o e-mail') && tela.includes('Tirar o e-mail'));
+});

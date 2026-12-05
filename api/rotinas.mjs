@@ -31,6 +31,7 @@ import { banco as bancoMetricas } from './_banco.mjs';
 import { TETOS, modoDirecoes } from './_ia/config.mjs';
 import { soltarAbandonadas } from './_vendas/abandonadas.mjs';
 import { ORG } from './_vendas/org.mjs';
+import { avisosLigados, enviarAvisos, criarEnviador } from './_entrega/avisos-automaticos.mjs';
 import { orcamentoDe, SemOrcamento, ORCAMENTO_SUBPEDIDOS } from './_orcamento.mjs';
 
 const RESERVA_FINAL = 1;   /* subpedidos guardados para o fim, que não pode faltar: rotinas_conferir (antes eram 3, com o aviso e rotinas_avisado) */
@@ -97,6 +98,22 @@ export async function executar(request, env, deps = {}) {
     if (entregas.ilegiveis > 0) falhas.push(entregas.ilegiveis + ' entrega(s) com prazo ilegível (veja "entregas.mjs listar")');
   }
   catch (e) { falhou('entregas', e); }
+  /* a retenção do e-mail dos avisos (30 dias depois de concluído ou encerrado), ANTES dos avisos: é 1 subpedido que não pode faltar. Migration ainda não aplicada
+     não é falha da rotina: só não há e-mail para apagar */
+  try { await banco('rotinas_avisos_reter', {}); }
+  catch (e) { if (!(e && (e.codigo === 'PGRST202' || e.codigo === '42883'))) falhou('retenção dos avisos', e); }
+  /* (avisos automáticos, 04/12; spec 2026-12-02) os avisos devidos que a fila do painel traz, por e-mail, para quem informou o e-mail no passo do material. Só com
+     BZ_AVISOS=ligado em produção; até 6 avisos por rotina, cada um com 5 subpedidos e só se sobrar folga (gasto.restantes). O que o evento do painel já mandou não repete (a reserva) */
+  let avisos = null;
+  if (avisosLigados(env)) {
+    try { avisos = await enviarAvisos({ banco, env, enviador: criarEnviador({ chave: env.RESEND_API_KEY, fetch: deps.fetch }).contado(gasto.contar), restantes: gasto.restantes }); }
+    catch (e) { falhou('avisos', e); }
+    /* o e-mail saiu, mas o registro do dono foi recusado: o aviso segue na fila do painel (o dono NÃO deve mandar de novo) e, no "no ar", a contagem do restante não abriu */
+    /* aviso que não saiu não pode morrer calado: só contagens (sem e-mail, sem código) */
+    const naoSairam = avisos ? [[avisos.recusados, 'recusado(s)'], [avisos.incertos, 'incerto(s)'], [avisos.transitorios, 'no limite do provedor']].filter(([n]) => n > 0).map(([n, t]) => n + ' ' + t) : [];
+    if (naoSairam.length) falhas.push('avisos por e-mail que não saíram: ' + naoSairam.join(', ') + ' (veja a fila de avisos do painel e o log)');
+    if (avisos && avisos.sem_registro > 0) falhas.push(avisos.sem_registro + ' aviso(s) enviado(s) por e-mail sem registro (veja a fila de avisos do painel: não mande de novo)');
+  }
   const metricas = deps.metricas || bancoMetricas(env);
   if (metricas && metricas.ligado) {
     try { await gasto.contar(iso => metricas.apagarAntigos(iso))(new Date(Date.now() - RETENCAO_METRICAS_DIAS * 864e5).toISOString()); }
@@ -112,7 +129,7 @@ export async function executar(request, env, deps = {}) {
   }
 
   /* sem canal de aviso no celular (o app próprio ainda não existe): o resumo do dia fica no log e no banco, nada é enviado */
-  log({ nivel: falhas.length ? 'erro' : 'info', evento: 'diária', retencao, recados, atendente, whatsapp, pedidos, abandonadas, alertas: saude.alertas.map(a => a.tipo), material, entregas, falhas, parcial, subpedidos: gasto.gastos() });
+  log({ nivel: falhas.length ? 'erro' : 'info', evento: 'diária', retencao, recados, atendente, whatsapp, pedidos, abandonadas, alertas: saude.alertas.map(a => a.tipo), material, entregas, avisos, falhas, parcial, subpedidos: gasto.gastos() });
   if (parcial) log({ nivel: 'aviso', evento: 'rotina parcial', subpedidos: gasto.gastos() });
   return json({ ok: !falhas.length, parcial, retencao, recados, atendente, whatsapp, pedidos, material, saude });
 }

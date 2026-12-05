@@ -48,6 +48,7 @@ import { criarAcoesDaReacao } from './fluxo-reacao.mjs';
 import { reacaoLigada } from './reacao.mjs';
 import { coerenciaDaConversa } from './coerencia.mjs';
 import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
+import { avisosHabilitados } from '../_entrega/avisos-automaticos.mjs';
 import { plantaLigada, semChavesDaPlanta, montarPlanta, leituraParaTela } from './planta.mjs';
 import { avisarDono } from '../_aviso.mjs';
 import { respostasParciais, situacaoDeCodigos, ehFalaDoMudar, MOLDE_MUDAR } from './respostas.mjs';
@@ -57,6 +58,10 @@ import { fluxoConversa } from './consultor.mjs';
 import { recomendar } from './recomendacao.mjs';
 
 import { ORG } from './org.mjs';
+
+/* os passos em que o e-mail dos avisos pode ser informado ou trocado (os mesmos de privado.entrega_trava na migration 20261204120000) e aqueles em que ele ainda existe para ser mostrado ou tirado */
+const PASSOS_ABERTOS = ['material', 'producao', 'previa', 'ajustes', 'aprovada', 'no_ar'];
+const PASSOS_DOS_AVISOS = [...PASSOS_ABERTOS, 'suspensa', 'concluida', 'encerrada'];
 export { ORG };
 export const RECUPERACAO = 'Não consegui concluir a análise neste momento. Suas informações foram preservadas. Vamos continuar de onde paramos.';
 const ORIGENS = ['anuncio', 'busca', 'social', 'mensagem', 'email', 'referencia', 'direto'];
@@ -545,6 +550,14 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       /* (PR 2a) a tela oferece o recado ANTES dos detalhes quando a fila do dono está cheia; o número em si é interno */
       /* (PR 3b-2, M5) a entrega só aparece com o interruptor ligado; desligado, a tela mostra a saída pelo recado */
       if (!entregaLigada(env)) delete e.entrega;
+      /* (avisos automáticos) com BZ_AVISOS ligado a tela sabe se já há e-mail dos avisos (o e-mail inteiro, só para o dono da conversa: quem o digitou confere cada
+         letra). Em pedido aberto o cliente pode informar, trocar e tirar; suspenso ou concluído, só tirar (a retirada vale em qualquer passo) */
+      if (e.entrega && avisosHabilitados(env) && PASSOS_DOS_AVISOS.includes(e.entrega.passo)) {
+        let v = null;
+        try { v = await banco('vendas_aviso_email_ver', { conversa_id: query.get('conversa'), visitante_id: vid }); } catch { /* sem a leitura, a tela só mostra o campo vazio */ }
+        const pode = PASSOS_ABERTOS.includes(e.entrega.passo), tem = !!(v && v.tem);
+        if (pode || tem) e.entrega.avisos = { tem, pode_trocar: pode, ...(tem ? { email: String(v.email) } : {}) };
+      }
       /* (peças da conversa, fatia 1) o painel é derivado do briefing, em esquema fechado, a cada leitura: nada novo no banco */
       /* (planta viva, PR 2a) planta, leitura e planta_pedidos NUNCA saem de conversa.briefing (flag ligada ou não): plano gravado com a flag desligada não pode
          aparecer na resposta. Com a flag ligada o estado devolve, ao lado do painel, a planta e a leitura REVALIDADAS (motivos e tentativas ficam no banco)

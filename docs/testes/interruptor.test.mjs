@@ -16,7 +16,7 @@ const DA_VOZ = ['transcrever'];
 const DO_PRECO = ['extras-sugeridos', 'alternar-extra'];
 /* (mapa vivo, fase 1b) a anotação enquanto a pessoa digita: atrás do interruptor PRÓPRIO, BZ_REACAO; desligado, responde "sem reação" sem chamar nada (docs/testes/reacao.test.mjs) */
 const DA_REACAO = ['reagir'];
-const DA_ENTREGA = ['material-salvar', 'material-reservar', 'material-conferir', 'material-remover', 'material-enviar', 'link-pedido', 'sair-do-aparelho', 'outro-aparelho', 'abrir-pedido', 'previa-ajustes', 'previa-aprovar', 'desistir'];
+const DA_ENTREGA = ['material-salvar', 'material-reservar', 'material-conferir', 'material-remover', 'material-enviar', 'aviso-email', 'link-pedido', 'sair-do-aparelho', 'outro-aparelho', 'abrir-pedido', 'previa-ajustes', 'previa-aprovar', 'desistir'];
 
 let local, cen;
 before(async () => { local = await montarLocal({ base: BASE }); cen = criarCenario(local); });

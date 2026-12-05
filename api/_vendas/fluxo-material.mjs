@@ -18,6 +18,8 @@ import { tipoPorBytes } from '../_material/bytes.mjs';
 import { iniciarPrazo, calcularEntregarAte, isoNoFuso } from '../_material/prazo.mjs';
 import { podarDados } from '../_material/pacote.mjs';
 import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
+import { emailPermitido } from '../_pagamentos/confirmacao.mjs';
+import { avisosHabilitados } from '../_entrega/avisos-automaticos.mjs';
 
 export const FRASES = Object.freeze({
   conversaInvalida: 'Conversa inválida.',
@@ -42,7 +44,9 @@ export const FRASES = Object.freeze({
   jaEnviado: 'O material já foi enviado.',
   passo: 'Esta etapa não está disponível agora.',
   indisponivel: 'Esta etapa ainda não está disponível.',
-  armazem: 'O envio de arquivos está indisponível agora. Tente de novo em instantes.'
+  armazem: 'O envio de arquivos está indisponível agora. Tente de novo em instantes.',
+  email: 'Confira o e-mail e tente de novo.',
+  avisosDesligados: 'Os avisos por e-mail ainda não estão disponíveis.'
 });
 
 const soCom = (corpo, chaves) => !!corpo && typeof corpo === 'object' && !Array.isArray(corpo) && Object.keys(corpo).every(k => chaves.includes(k));
@@ -156,6 +160,22 @@ export function criarAcoesDoMaterial({ banco, visitante, estado, armazem, segred
       if (!r.ok) throw new Recusa(404, 'Não encontrado.');
       if (armazem) await armazem.remover([r.caminho]).catch(() => log('erro', { request_id: requestId || null, evento: 'objeto removido da lista, mas não do armazém (a reconciliação apaga)', arquivo_id: corpo.arquivo_id }));
       return { ok: true };
+    },
+
+    /* (avisos automáticos, saída A) o cliente diz onde quer receber os avisos do pedido; null (ou vazio) tira o e-mail.
+       O e-mail é um dado À PARTE do material: não vai para a captação, vive até 30 dias depois de concluído/encerrado
+       e o envio só roda com BZ_AVISOS=ligado. Informar/trocar só em pedido aberto; tirar, em qualquer passo. Nada disso vai para o log. */
+    async avisoEmail({ request, corpo }) {
+      if (!soCom(corpo, ['conversa_id', 'email']) || !ehUuid(corpo.conversa_id)) throw new Recusa(400, FRASES.conversaInvalida);
+      const bruto = corpo.email === null || corpo.email === undefined ? '' : corpo.email;
+      if (typeof bruto !== 'string' || bruto.length > 320) throw new Recusa(422, FRASES.email);
+      const email = bruto.trim().toLowerCase();
+      if (email && !emailPermitido(email)) throw new Recusa(422, FRASES.email);
+      if (email && !avisosHabilitados(env)) throw new Recusa(503, FRASES.avisosDesligados);   /* (sem BZ_AVISOS nenhum e-mail é coletado; TIRAR o e-mail vale sempre: é a retirada do consentimento) */
+      const vid = await visitante(request);
+      const r = await chamar('vendas_aviso_email_salvar', { ...base(corpo, vid), email: email || null });
+      if (!r.ok) throw recusaDoMotivo(r.motivo);
+      return { ok: true, tem: r.tem };
     },
 
     async materialEnviar({ request, corpo }) {

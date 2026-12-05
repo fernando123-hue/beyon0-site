@@ -147,6 +147,17 @@ export async function passoDaEntrega(page, { ok, espera, foto, semRolagemLateral
   await page.click('#o-arq-fotos .is-erro .orc-arq__tirar');
   ok(/Falta: marcar a autorização \(6\)\./.test(await page.textContent('#o-mat-falta')) && await page.getAttribute('#o-mat-enviar', 'aria-disabled') === 'true', 'material: "Falta: marcar a autorização (6)." e o Enviar desligado');
   await page.check('#o-mat-aut');
+  /* (avisos automáticos) o e-mail dos avisos: opcional (não entra no "Falta:"), digitado DUAS vezes, conferido na tela, e pode ser tirado */
+  const aviso = page.locator('#o-mat-aviso-email'), aviso2 = page.locator('#o-mat-aviso-email2'), campoAviso = () => document.querySelector('#o-mat-aviso-email').closest('.orc-mat__campo');
+  ok(await aviso.isVisible() && await aviso.getAttribute('type') === 'email' && await aviso2.isVisible(), 'avisos: os dois campos do e-mail dos avisos aparecem no bloco 6');
+  await aviso.fill('sem-arroba'); await aviso2.fill('sem-arroba'); await page.click('#o-mat-aviso-salvar');
+  ok(await espera(page, () => /Confira o e-mail/.test(document.querySelector('#o-mat-aviso-email').closest('.orc-mat__campo').textContent), 5000), 'avisos: e-mail sem formato é recusado na tela');
+  await aviso.fill('cliente.teste@exemplo.com.br'); await aviso2.fill('cliente.tesre@exemplo.com.br'); await page.click('#o-mat-aviso-salvar');
+  ok(await espera(page, () => /precisam ser iguais/.test(document.querySelector('#o-mat-aviso-email').closest('.orc-mat__campo').textContent), 5000), 'avisos: dois endereços diferentes não salvam (erro de digitação)');
+  await aviso2.fill('Cliente.Teste@Exemplo.com.br'); await page.click('#o-mat-aviso-salvar');
+  ok(await espera(page, () => /Avisos para cliente\.teste@exemplo\.com\.br\. Confira se está certo/.test(document.querySelector('#o-mat-aviso-email').closest('.orc-mat__campo').textContent), 10000), 'avisos: salvo, e a tela mostra o endereço INTEIRO para conferir');
+  ok(await page.getByRole('button', { name: 'Tirar o e-mail' }).isVisible(), 'avisos: o botão "Tirar o e-mail" aparece depois de salvo');
+  ok(await semRolagemLateral(page), 'avisos: sem rolagem lateral com o campo');
   ok(await espera(page, () => document.getElementById('o-mat-falta').textContent === '' && document.getElementById('o-mat-enviar').getAttribute('aria-disabled') === 'false', 10000), 'material: com a caixa marcada o Enviar liga');
   /* celular primeiro: 390, depois 320 */
   const medidas = await page.evaluate(() => {
