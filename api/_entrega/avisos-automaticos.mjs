@@ -9,7 +9,7 @@
    • Recusa do Resend (HTTP): libera a reserva e conta a falha; 3 seguidas e o aviso fica só na fila do painel (o dono manda à mão).
      Tempo esgotado ou rede caída: o e-mail pode ter saído e repetir mandaria o mesmo aviso duas vezes; então a insistência PARA (resultado
      incerto = 3 falhas) e o aviso fica na fila do painel, para o dono decidir. Cada tentativa leva um link novo (e uma chave de idempotência nova).
-   • Orçamento da rotina: cada aviso gasta 4 subpedidos (reservar, link, Resend, resultado); só começa um com folga para os quatro e para a
+   • Orçamento da rotina: cada aviso gasta 5 subpedidos (reservar, link, conferir, Resend, resultado); só começa um com folga para os cinco e para a
      retenção; o envio nunca fica sem o registro por falta de orçamento no meio.
    • Nunca lança, exceto SemOrcamento (o orçamento de subpedidos da rotina). Log sem e-mail, sem código e sem texto do cliente.
    • Sem e-mail do cliente o aviso segue na fila do painel, como sempre foi. Suspender o site continua sendo decisão do dono.
@@ -27,8 +27,8 @@ export const avisosHabilitados = env => /^ligad[oa]$/.test(String((env && env.BZ
 export const avisosLigados = env => avisosHabilitados(env) && ambienteDe(env) === 'producao';
 const CHAVE_VALIDA = /^[A-Za-z0-9_-]{8,200}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const MAX_ITENS_POR_RODADA = 6;   /* 4 subpedidos por aviso: a rotina diária tem 45 e já gasta boa parte */
-export const SUBPEDIDOS_POR_AVISO = 4;
+export const MAX_ITENS_POR_RODADA = 6;   /* 5 subpedidos por aviso: a rotina diária tem 45 e já gasta boa parte */
+export const SUBPEDIDOS_POR_AVISO = 5;   /* reservar, criar o link, conferir o e-mail, enviar, gravar o resultado */
 const FOLGA_FINAL = 1;   /* o que fica para as etapas da rotina que vêm depois dos avisos (a limpeza das métricas) */
 export const linkDaRetomada = codigo => ORIGEM_SITE + '/orcamento#retomar=' + codigo;
 
@@ -41,7 +41,10 @@ export function montarAviso(item, link) {
     if (linhas[i + 1] === link) { paragrafos.push({ texto: linhas[i], link }); i++; }
     else paragrafos.push(linhas[i]);
   }
-  paragrafos.push('Para falar com a gente, é só responder este e-mail.', 'Beyon Zero\nbeyonzero.com.br');
+  /* quem recebe pode não ser quem pediu (o endereço foi digitado por outra pessoa ou com um erro que passou nas duas digitações): diz por que chegou, como parar e que o link é só de quem pediu */
+  paragrafos.push('O link é só seu. Não repasse para ninguém.',
+    'Você recebeu este e-mail porque este endereço foi informado para os avisos de um pedido na Beyon Zero. Se não foi você, responda "não" a este e-mail e paramos de escrever.',
+    'Para falar com a gente, é só responder este e-mail.', 'Beyon Zero\nbeyonzero.com.br');
   const texto = paragrafos.map(p => typeof p === 'string' ? p : p.texto + '\n' + p.link).join('\n\n') + '\n';
   return { assunto: t.assunto, texto, html: htmlDe(paragrafos) };
 }
@@ -62,7 +65,7 @@ export function criarEnviador({ chave, fetch: buscar = globalThis.fetch, timeout
         r = await buscar(RESEND_URL, {
           method: 'POST',
           headers: { authorization: 'Bearer ' + chave, 'content-type': 'application/json', 'idempotency-key': idempotencia },
-          body: JSON.stringify({ from: REMETENTE, to: [para], reply_to: RESPONDER_PARA, subject: assunto, html, text: texto }),
+          body: JSON.stringify({ from: REMETENTE, to: [para], reply_to: RESPONDER_PARA, subject: assunto, html, text: texto, headers: { 'List-Unsubscribe': '<mailto:' + RESPONDER_PARA + '?subject=Parar%20os%20avisos>' } }),
           signal: AbortSignal.timeout(timeoutMs)
         });
       } catch (e) {
@@ -118,6 +121,9 @@ export async function enviarAvisos({ banco, env, enviador, conversaId = null, ma
     if (!criou) continue;
     const msg = montarAviso({ momento: item.momento, passo: rv.passo || item.passo }, linkDaRetomada(codigo));
     if (!msg) { await resultado(false); resumo.recusados++; continue; }
+    /* o cliente pode ter trocado ou tirado o e-mail desde a reserva (e a troca apaga os links): confere de novo, com a entrega travada, antes de mandar o link novo */
+    const conf = await tentar(() => banco('vendas_aviso_conferir', { org_slug: ORG, conversa_id: item.conversa_id, momento: item.momento, desde: rv.desde, email: rv.email }), 'a conferência falhou');
+    if (!conf || !conf.ok) { await resultado(false, 'transitorio'); resumo.pulados++; continue; }
     const r = await enviador.enviar({ para: rv.email, ...msg, idempotencia: 'aviso/' + item.conversa_id + '/' + item.momento + '/' + hashDaRetomada(codigo).slice(0, 16) });   /* (o corpo leva o link novo: a chave acompanha) */
     if (r.enviado) {
       const reg = await resultado(true);

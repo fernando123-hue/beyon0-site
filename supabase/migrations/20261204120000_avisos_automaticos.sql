@@ -146,6 +146,25 @@ end $$;
 revoke all on function app.vendas_aviso_reservar(jsonb) from public, anon, authenticated, service_role;
 grant execute on function app.vendas_aviso_reservar(jsonb) to service_role;
 
+-- ---------- a conferência logo antes de enviar ----------
+-- Entre a reserva e o envio o cliente pode ter trocado ou tirado o e-mail (e a troca apaga os links): sem esta conferência, o link novo sairia para o endereço
+-- antigo, que pode ser de um estranho. Segura a entrega (for share) enquanto confere, para a troca esperar. ok=false: o chamador devolve a reserva sem falha.
+create function app.vendas_aviso_conferir(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_org uuid; v_conversa uuid := (p ->> 'conversa_id')::uuid; v_email text := lower(coalesce(p ->> 'email', '')); v_ok boolean;
+begin
+  select id into v_org from app.organizacoes where slug = p ->> 'org_slug';
+  if not found then raise exception 'organização não encontrada' using errcode = 'P0002'; end if;
+  select true into v_ok from app.entregas e
+   where e.org_id = v_org and e.conversa_id = v_conversa and e.aviso_email = v_email
+     and exists (select 1 from app.avisos_envios a where a.conversa_id = v_conversa and a.momento = p ->> 'momento' and a.reservado_ate > now()
+                   and a.desde is not distinct from (p ->> 'desde')::timestamptz)
+   for share of e;
+  return jsonb_build_object('ok', coalesce(v_ok, false));
+end $$;
+revoke all on function app.vendas_aviso_conferir(jsonb) from public, anon, authenticated, service_role;
+grant execute on function app.vendas_aviso_conferir(jsonb) to service_role;
+
 -- ---------- o resultado do envio ----------
 create function app.vendas_aviso_resultado(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$

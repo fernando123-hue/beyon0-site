@@ -163,3 +163,12 @@ Falta, se valer a pena: o gancho imediato depois de prévia/no ar (hoje a rotina
 - Aceito e documentado: recusar um e-mail corrigido depois não desfaz aviso já enviado; um link de retomada novo invalida o anterior antes do envio.
 - Pendente do dono: declarar `BZ_AVISOS` em `wrangler.jsonc` (arquivo que exige o "sim" do dono), aplicar a migration `20261204120000` e ler a voz de
   `privacidade.html` e dos textos dos e-mails.
+
+## Revisão de segurança do PR #377 (05/12, agente separado): sem achado crítico ou alto
+
+- **Corrida entre a reserva e o envio** (médio): o cliente trocava ou tirava o e-mail e o link novo ainda saía para o endereço antigo. Agora `vendas_aviso_conferir`
+  (com a entrega travada) confere o e-mail logo antes de enviar; se mudou, a reserva volta sem contar falha. Cada aviso passou a gastar 5 subpedidos.
+- **Destinatário que não é quem pediu** (médio): o e-mail de aviso agora diz por que chegou e como parar ("responda não"), repete "o link é só seu" e leva o
+  cabeçalho `List-Unsubscribe`. **Decisão do dono, ainda aberta**: confirmar o endereço (um código ou link que NÃO abre o pedido) antes do primeiro aviso com
+  link de retomada. A barreira de hoje é o sinal pago, a dupla digitação, o freio de 20 trocas por hora e o envio único por ocorrência.
+- Pedido encerrado: a tela também mostra o e-mail e deixa tirá-lo (a retenção é de 30 dias).

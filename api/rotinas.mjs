@@ -103,7 +103,7 @@ export async function executar(request, env, deps = {}) {
   try { await banco('rotinas_avisos_reter', {}); }
   catch (e) { if (!(e && (e.codigo === 'PGRST202' || e.codigo === '42883'))) falhou('retenção dos avisos', e); }
   /* (avisos automáticos, 04/12; spec 2026-12-02) os avisos devidos que a fila do painel traz, por e-mail, para quem informou o e-mail no passo do material. Só com
-     BZ_AVISOS=ligado em produção; até 6 avisos por rotina, cada um com 4 subpedidos e só se sobrar folga (gasto.restantes). O que o evento do painel já mandou não repete (a reserva) */
+     BZ_AVISOS=ligado em produção; até 6 avisos por rotina, cada um com 5 subpedidos e só se sobrar folga (gasto.restantes). O que o evento do painel já mandou não repete (a reserva) */
   let avisos = null;
   if (avisosLigados(env)) {
     try { avisos = await enviarAvisos({ banco, env, enviador: criarEnviador({ chave: env.RESEND_API_KEY, fetch: deps.fetch }).contado(gasto.contar), restantes: gasto.restantes }); }

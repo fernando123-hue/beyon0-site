@@ -256,6 +256,11 @@ test('avisos: o estado traz entrega.avisos só com BZ_AVISOS ligado, em qualquer
   const tira = await n.chamar('POST', 'aviso-email', { conversa_id: c, email: null });
   assert.equal(tira.status, 200); assert.equal(tira.corpo.tem, false);
   assert.equal((await cen.estado(n, c)).entrega.avisos, undefined, 'suspenso e sem e-mail: nada a mostrar');
+  /* encerrado: o e-mail dura até a retenção (30 dias), então a tela também o mostra, e a pessoa pode tirá-lo */
+  await forcarEntrega(local.db, { conversa_id: c }, { passo: 'encerrada' });
+  await local.db.query("update app.entregas set aviso_email = 'cliente@exemplo.com.br' where conversa_id = $1", [c]);
+  assert.deepEqual((await cen.estado(n, c)).entrega.avisos, { tem: true, pode_trocar: false, email: 'cliente@exemplo.com.br' });
+  assert.equal((await n.chamar('POST', 'aviso-email', { conversa_id: c, email: null })).status, 200);
   const outro = cen.navegador({ env: { BZ_ENTREGA: 'ligada', BZ_AVISOS: 'ligado' }, armazem: local.armazem }); await outro.iniciar();
   assert.equal((await outro.chamar('GET', 'estado', undefined, '&conversa=' + c)).status, 404, 'outro visitante não lê');
   assert.equal((await outro.chamar('POST', 'aviso-email', { conversa_id: c, email: null })).status, 404, 'nem tira');

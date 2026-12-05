@@ -387,10 +387,10 @@ test('avisos (enviador): o envio que o registro do dono recusou fica no log (sem
 test('avisos (enviador): sem folga no orçamento da rotina nenhum aviso começa (nunca para no meio, entre o envio e o registro)', async () => {
   const c = await previaDevida();
   const f = resendFalso();
-  const r = await rodarAvisos(f, { conversaId: c.conversa_id, restantes: () => 4 });
+  const r = await rodarAvisos(f, { conversaId: c.conversa_id, restantes: () => 5 });
   assert.equal(r.enviados, 0); assert.equal(r.sem_orcamento, 1); assert.equal(f.chamadas.length, 0);
   assert.equal(await envioDe(c, 'previa'), undefined, 'nem reservou');
-  assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id, restantes: () => 5 })).enviados, 1);
+  assert.equal((await rodarAvisos(f, { conversaId: c.conversa_id, restantes: () => 6 })).enviados, 1);
 });
 
 test('avisos (enviador): recusa do Resend libera a reserva e conta a falha; três seguidas param a insistência', async () => {
@@ -460,4 +460,24 @@ test('avisos (enviador): o e-mail de cada momento tem o assunto e o link no corp
     assert.ok(a && a.assunto && a.texto.includes(link) && a.html.includes(link), m);
   }
   assert.equal(montarAviso({ momento: 'qualquer' }, link), null);
+});
+
+test('avisos (enviador): se o cliente troca ou tira o e-mail entre a reserva e o envio, o link novo NÃO sai para o endereço antigo', async () => {
+  const c = await previaDevida();
+  const f = resendFalso();
+  /* a troca acontece depois da reserva e da criação do link (o ponto exato da corrida): o banco muda o e-mail e só então chega a conferência */
+  const trocaNoMeio = async (nome, p) => {
+    const r = await rpc(nome, p);
+    if (nome === 'vendas_criar_retomada') await db.query("update app.entregas set aviso_email = 'outro@exemplo.com.br' where conversa_id = $1", [c.conversa_id]);
+    return r;
+  };
+  const { r } = await comLog(() => enviarAvisos({ banco: trocaNoMeio, env: ENV_AVISOS, enviador: criarEnviador({ chave: ENV_AVISOS.RESEND_API_KEY, fetch: f.fetch }), conversaId: c.conversa_id }));
+  assert.equal(r.enviados, 0); assert.equal(r.pulados, 1); assert.equal(f.chamadas.length, 0, 'nada saiu para o e-mail antigo');
+  const e = await envioDe(c, 'previa');
+  assert.equal(e.reservado_ate, null, 'a reserva foi devolvida'); assert.equal(e.falhas, 0, 'sem contar falha: o aviso sai para o e-mail novo na próxima rotina');
+  const de = await rodarAvisos(f, { conversaId: c.conversa_id });
+  assert.equal(de.enviados, 1); assert.equal(f.chamadas[0].corpo.to[0], 'outro@exemplo.com.br');
+  const corpo = f.chamadas[0].corpo;
+  assert.match(corpo.text, /O link é só seu\. Não repasse/); assert.match(corpo.text, /porque este endereço foi informado/);
+  assert.match(corpo.headers['List-Unsubscribe'], /^<mailto:.+>$/);
 });
