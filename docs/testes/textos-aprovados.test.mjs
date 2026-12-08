@@ -61,7 +61,7 @@ test('6: a privacidade fala em botão de contato, diz que a medição do Google 
   assert.doesNotMatch(h, /botão de conversa/);
   assert.ok(h.includes('Hoje a medição do Google está desligada. Quando for ligada, o site pede o seu aceite e o link “Cookies” aparece no rodapé.'));
   assert.doesNotMatch(h, /Para os cookies, use o link/);
-  assert.match(h, /Última atualização: 4 de dezembro de 2026/);
+  assert.match(h, /Última atualização: 8 de dezembro de 2026/);   /* (08/12: a pasta de spam na leitura das respostas) */
   /* a frase só é verdadeira enquanto não houver conta do Google no código e o link só aparecer com ela: ligou, o texto muda junto */
   const medicao = ler('js/medicao.js');
   assert.match(medicao, /ga4: '',\s*ads: '',/, 'ligar a medição do Google exige mudar a frase da privacidade');
