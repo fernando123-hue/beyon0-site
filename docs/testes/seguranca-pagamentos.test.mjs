@@ -87,6 +87,10 @@ test('(e) os textos: um por evento e parcela, sem colchete nem número além do 
     }
   }
   assert.match(textoDoAvisoDePagamento({ codigo: 'BZ-ACDEF', evento: 'restante_pago', parcela: 'restante' }), /no ar/);
+  const tardio = textoDoAvisoDePagamento({ codigo: 'BZ-ACDEF', evento: 'restante_apos_encerrar', parcela: 'restante' });
+  assert.match(tardio, /^URGENTE: pedido BZ-ACDEF: /);
+  assert.match(tardio, /devolva/i);
+  assert.ok(!/[\r\n]/.test(tardio));
   assert.equal(textoDoAvisoDePagamento({ codigo: 'BZ-ACDEF', evento: 'qualquer', parcela: 'entrada' }), null);
   const canal = canalFalso();
   assert.equal(await avisarDonoPagamento({ AVISO_EMAIL: canal, AVISO_PARA: 'dono@exemplo.com' }, { codigo: 'BZ-ACDEF', evento: 'x' }, { EmailMessage: EmailFalso }), false);
@@ -123,8 +127,8 @@ function assuntoCompleto(bruto) {
 }
 
 test('revisão D: o assunto do alerta de pagamento sai INTEIRO (código, parcela e o que houve), sem reticências e sem quebra de linha dentro dele', async () => {
-  for (const evento of ['estorno', 'estorno_parcial', 'contestacao']) {
-    for (const parcela of ['entrada', 'restante']) {
+  for (const evento of ['estorno', 'estorno_parcial', 'contestacao', 'restante_apos_encerrar']) {
+    for (const parcela of evento === 'restante_apos_encerrar' ? ['restante'] : ['entrada', 'restante']) {
       const canal = canalFalso();
       assert.equal(await avisarDonoPagamento({ AVISO_EMAIL: canal, AVISO_PARA: 'dono@exemplo.com' }, { codigo: 'BZ-ACDEF', evento, parcela }, { EmailMessage: EmailFalso }), true);
       const assunto = assuntoCompleto(canal.enviados[0].bruto);

@@ -26,7 +26,10 @@
   /* o servidor manda; a tela só obedece (e só com o booleano verdadeiro, nunca "truthy") */
   function visivel(E) {
     var e = E && E.entrega;
-    return !!e && !!E.conversa && E.conversa.etapa === 'em_producao' && E.entrega_ligada !== false && e.pode_desistir === true && !e.bloqueada;
+    if (!e || !E.conversa || E.entrega_ligada === false || e.pode_desistir !== true) return false;
+    if (E.conversa.etapa === 'em_producao') return !e.bloqueada;
+    /* (07/12) encerrado por restante não pago: o direito dos 7 dias continua e só o servidor sabe disso. Ali o projeto cancelado conta como "bloqueada" */
+    return E.conversa.etapa === 'encerrada' && e.passo === 'encerrada';
   }
 
   function no(tag, classe, texto) {
@@ -39,6 +42,7 @@
   function criar(o) {
     var API = o.API, aoCancelar = o.aoCancelar || function () { return Promise.resolve(); };
     var link = null, painel = null, ocupado = false, titulo = null, erro = null, confirmar = null, voltar = null, recebido = false;   /* recebido: o servidor já tem o pedido ("estamos confirmando"); a frase fica na tela */
+    var jaEncerrado = false;   /* a última leitura já trazia o pedido encerrado: aí "encerrado" não é o fim do cancelamento */
 
     function fechar(devolverFoco) {
       if (painel) { painel.remove(); painel = null; titulo = erro = confirmar = voltar = null; }
@@ -115,7 +119,10 @@
     }
     function atualizar(E) {
       fimDoPedido(E);
-      if (ocupado || (recebido && !(E && E.conversa && E.conversa.etapa === 'encerrada'))) return;   /* (o servidor está trabalhando, ou já recebeu o pedido: a leitura não mexe no painel; só o pedido encerrado o tira) */
+      var encerrado = !!(E && E.conversa && E.conversa.etapa === 'encerrada');
+      var terminou = encerrado && (!jaEncerrado || !!(E.entrega && E.entrega.desistiu === true));
+      if (ocupado || (recebido && !terminou)) return;   /* (o servidor está trabalhando, ou já recebeu o pedido: a leitura não mexe no painel; só o fim do cancelamento o tira) */
+      jaEncerrado = encerrado;
       if (visivel(E)) { mostrarLink(); return; }
       limpar();
     }

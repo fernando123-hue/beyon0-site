@@ -40,8 +40,55 @@ async function pagarRestante(n, c) {
 const paraNoArAntigo = c => forcarEntrega(local.db, { conversa_id: c }, { passo: 'no_ar', site_url: SITE, no_ar_em: new Date().toISOString(), aviso_no_ar_desde: new Date().toISOString() });
 
 test('o painel conhece as ações novas (a lista que o ensaio de CPU confere contra o código)', () => {
-  for (const k of ['previa', 'no_ar', 'suspender', 'encerrar', 'material_dispensar', 'aviso_feito', 'religado']) assert.ok(ACOES_PAINEL.POST.includes(k), k);
-  assert.ok(ACOES_PAINEL.GET.includes('fila-avisos') && ACOES_PAINEL.GET.includes('ajustes-previa'));
+  for (const k of ['previa', 'no_ar', 'suspender', 'encerrar', 'material_dispensar', 'aviso_feito', 'religado', 'restante_cobrado']) assert.ok(ACOES_PAINEL.POST.includes(k), k);
+  assert.ok(ACOES_PAINEL.GET.includes('fila-avisos') && ACOES_PAINEL.GET.includes('ajustes-previa') && ACOES_PAINEL.GET.includes('fila-restante'));
+});
+
+test('restante não pago pelo painel: a fila, registrar a cobrança, a frase das 24 horas e encerrar; sem cobrança registrada nada encerra', async () => {
+  const { n, c, codigo } = await emProducao();
+  assert.equal((await publicar(codigo)).status, 200);
+  assert.equal((await n.chamar('POST', 'previa-aprovar', { conversa_id: c, rodada_base: 0 })).status, 200);
+  const naFila = async () => (await cen.painelGet('?fila=restante')).corpo.itens.find(i => i.codigo === codigo);
+  assert.equal((await naFila()).cobrado_em, null);
+  const sem = await cen.painelPost({ encerrar: codigo, motivo: 'restante' });
+  assert.equal(sem.status, 409); assert.match(sem.corpo.erro, /registre a cobrança/i);
+  assert.equal((await cen.painelPost({ restante_cobrado: codigo })).status, 200);
+  const dois = await cen.painelPost({ restante_cobrado: codigo });
+  assert.equal(dois.status, 409); assert.match(dois.corpo.erro, /já foi registrad/i);
+  const cedo = await cen.painelPost({ encerrar: codigo, motivo: 'restante' });
+  assert.equal(cedo.status, 409); assert.match(cedo.corpo.erro, /24 horas/);
+  assert.equal(await passo(c), 'aprovada', 'nada fechou');
+  await local.db.query("update app.entregas set cobrado_em = now() - interval '25 hours' where conversa_id = $1", [c]);
+  assert.equal((await naFila()).pode_encerrar, true);
+  const ok = await cen.painelPost({ encerrar: codigo, motivo: 'restante' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
+  assert.match(ok.corpo.lembrete, /cópia de trabalho.*6 meses/);
+  assert.equal(await passo(c), 'encerrada');
+  assert.equal(await naFila(), undefined);
+});
+
+test('desistência parada em "pedida": o painel manda conferir e devolver a entrada e encerrar com o motivo desistência, e esse caminho fecha o pedido', async () => {
+  const { n, c, codigo } = await emProducao();
+  assert.equal((await publicar(codigo)).status, 200);
+  assert.equal((await n.chamar('POST', 'previa-aprovar', { conversa_id: c, rodada_base: 0 })).status, 200);
+  const { visitante_id } = (await local.db.query('select visitante_id from app.conversas where id = $1', [c])).rows[0];
+  assert.equal((await local.rpc('desistencia_preparar', { conversa_id: c, visitante_id })).ok, true);
+  for (const corpo of [{ restante_cobrado: codigo }, { encerrar: codigo, motivo: 'restante' }]) {
+    const r = await cen.painelPost(corpo);
+    assert.equal(r.status, 409); assert.match(r.corpo.erro, /Mercado Pago.*se não voltou, devolva.*encerrar BZ-… desistencia/); assert.doesNotMatch(r.corpo.erro, /espere/i);
+  }
+  await local.db.query("update app.pagamentos set status = 'estornado' where parcela = 'sinal' and proposta_id = (select proposta_id from app.entregas where conversa_id = $1)", [c]);
+  const fim = await cen.painelPost({ encerrar: codigo, motivo: 'desistencia' });
+  assert.equal(fim.status, 200, JSON.stringify(fim.corpo));
+  assert.equal(await passo(c), 'encerrada');
+});
+
+test('restante não pago: fora da prévia aprovada o painel recusa com a frase certa', async () => {
+  const { c, codigo } = await emProducao();
+  const r = await cen.painelPost({ encerrar: codigo, motivo: 'restante' });
+  assert.equal(r.status, 409); assert.match(r.corpo.erro, /aprovad/i);
+  assert.equal((await cen.painelPost({ restante_cobrado: codigo })).status, 409);
+  assert.equal(await passo(c), 'producao');
 });
 
 test('sem a chave do painel, 401 em toda ação nova', async () => {
@@ -299,7 +346,7 @@ test('(e) nada do dono é alcançável pelo cliente nem pela rotina: as ações 
   const lista = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? lista(p) : [p]; });
   const raiz = fileURLToPath(new URL('../../api', import.meta.url));
   const arquivos = lista(raiz).filter(f => f.endsWith('.mjs')).map(f => ({ nome: f.replace(/\\/g, '/').split('/api/')[1], texto: readFileSync(f, 'utf8') }));
-  const DONO = /vendas_(previa_publicar|no_ar|suspender|encerrar|material_dispensar|aviso_feito|religado|avisos_lista|ajustes_da_entrega)/;
+  const DONO = /vendas_(previa_publicar|no_ar|suspender|encerrar|material_dispensar|aviso_feito|religado|avisos_lista|ajustes_da_entrega|restante_cobrado|restante_lista)/;
   /* (20/11) a desistência do cliente encerra o pedido (vendas_encerrar, motivo desistência) DEPOIS de conferir e devolver a entrada: api/_pagamentos/desistencia.mjs, só pela sessão do cliente, com o banco decidindo; é a única exceção */
   assert.deepEqual(arquivos.filter(a => DONO.test(a.texto)).map(a => a.nome).sort(), ['_entrega/painel-entrega.mjs', '_pagamentos/desistencia.mjs'], 'só o módulo do dono e a desistência do cliente chamam as funções do dono');
   assert.deepEqual(arquivos.filter(a => /painel-entrega/.test(a.texto)).map(a => a.nome), ['painel.mjs'], 'e só o painel (com a chave) usa o módulo');
@@ -329,9 +376,9 @@ test('sem a chave do painel, 401 nas 7 ações de POST e nos 2 GET (IPs diferent
   const env = { BZ_LOCAL: '1', PAINEL_CHAVE: 'k'.repeat(40) };
   const ip = i => ({ 'x-forwarded-for': '192.0.2.' + (150 + i) });
   const posts = [{ previa: 'BZ-33333', url: PREVIA }, { no_ar: 'BZ-33333', url: SITE }, { suspender: 'BZ-33333' }, { encerrar: 'BZ-33333', motivo: 'outro' },
-    { material_dispensar: 'BZ-33333' }, { aviso_feito: 'BZ-33333', momento: 'previa' }, { religado: 'BZ-33333' }];
+    { material_dispensar: 'BZ-33333' }, { aviso_feito: 'BZ-33333', momento: 'previa' }, { religado: 'BZ-33333' }, { restante_cobrado: 'BZ-33333' }];
   for (const [i, corpo] of posts.entries()) assert.equal((await mudar(new Request(BASE + '/api/painel', { method: 'POST', body: JSON.stringify(corpo), headers: ip(i) }), env)).status, 401, Object.keys(corpo)[0]);
-  for (const [i, q] of ['?fila=avisos', '?ajustes-previa=BZ-33333'].entries()) assert.equal((await ler(new Request(BASE + '/api/painel' + q, { headers: ip(20 + i) }), env)).status, 401, q);
+  for (const [i, q] of ['?fila=avisos', '?ajustes-previa=BZ-33333', '?fila=restante'].entries())assert.equal((await ler(new Request(BASE + '/api/painel' + q, { headers: ip(20 + i) }), env)).status, 401, q);
 });
 
 test('I1: a frase do prazo vencido não promete caminho que o site não tem: hoje é a devolução; seguir exige registrar a nova data antes (pendência)', async () => {

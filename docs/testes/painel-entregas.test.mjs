@@ -271,3 +271,90 @@ test('avisos automáticos: o texto do e-mail (servidor) é o do painel, palavra 
   assert.equal(textoDo({ momento: 'no_ar', passo: 'concluida' }), S.no_ar);
   assert.equal(textoDo({ momento: 'xx' }), null);
 });
+
+/* ---------- o bloco do restante não pago (js/painel-restante.js): registrar a cobrança e, 24 h depois, encerrar; nada fecha sem o toque e a confirmação ---------- */
+const RESTANTE = (i, extra = {}) => ({ conversa_id: 'c' + i, codigo: 'BZ-0000' + i, cobrado_em: null, encerrar_a_partir: null, pode_encerrar: false, pix_aberto: false, em_verificacao: false,
+  contato: { nome: 'Ana ' + i, telefone: '+55679912345' + i + '0' }, ...extra });
+const COBRADO = { cobrado_em: '2026-12-01T12:00:00Z', encerrar_a_partir: '2026-12-02T12:00:00Z' };
+function montarRestante({ itens, aoPostar = ok({ ok: true }), confirma = true }) {
+  const ids = {}, ouvintes = {}, chamadas = [], perguntas = [], avisos = [];
+  for (const id of ['restante', 'restante-estado', 'bloco-restante', 't-restante', 'restante-atualizar']) ids[id] = no('x');
+  ids['bloco-restante'].hidden = true;
+  const P = {
+    el: no, data: d => 'dia ' + String(d).slice(0, 10), recusada: e => !!(e && e.status === 401), avisar: (fonte, d) => avisos.push([fonte, d]),
+    pedir(caminho, opcoes) {
+      const corpo = opcoes && opcoes.body ? JSON.parse(opcoes.body) : null;
+      chamadas.push({ caminho, metodo: opcoes && opcoes.method, corpo });
+      if (caminho === '?fila=restante') return Promise.resolve({ json: () => Promise.resolve({ itens: P.itens, total: P.itens.length }) });
+      return aoPostar(corpo);
+    },
+    itens
+  };
+  const janelaR = { BZPainel: P, confirm: texto => { perguntas.push(texto); return confirma; } };
+  const doc = { getElementById: id => ids[id], addEventListener: (t, f) => { ouvintes[t] = f; } };
+  const contexto = vm.createContext({ window: janelaR, document: doc, location: { origin: 'https://x.test' }, navigator: {}, setTimeout, clearTimeout });
+  vm.runInContext(COMUM, contexto); vm.runInContext(ler('js/painel-restante.js'), contexto);
+  return { ids, ouvintes, chamadas, perguntas, avisos, P };
+}
+const botaoDe = (cartao, texto) => achar(cartao, n => n.tag === 'button' && n.textContent === texto);
+const temTexto = (cartao, re) => !!achar(cartao, n => re.test(n.textContent));
+
+test('restante no painel: o bloco, o módulo na ordem certa, só textContent, sem console nem armazenamento, e o CSS de celular dos outros blocos', () => {
+  assert.match(HTML, /id="bloco-restante"/); assert.match(HTML, /id="restante-estado"[^>]*role="status"/); assert.match(HTML, /id="t-restante" tabindex="-1"/);
+  assert.ok(HTML.indexOf('src="js/painel-pedido-comum.js"') < HTML.indexOf('src="js/painel-restante.js"'));
+  assert.ok(HTML.indexOf('src="js/painel-restante.js"') < HTML.indexOf('src="js/painel-inicio.js"'));
+  const s = semComentario(ler('js/painel-restante.js'));
+  assert.ok(!/innerHTML|insertAdjacentHTML|document\.write|console\.|localStorage|sessionStorage|\?text=/.test(s));
+  assert.match(CSS, /#bloco-restante \.pn__ajuda/); assert.match(CSS, /#bloco-restante \.pn__estado/);
+});
+
+test('restante no painel: cada cartão oferece só o que dá para fazer agora; o início conta só o que pede um toque', async () => {
+  const itens = [RESTANTE(1), RESTANTE(2, COBRADO), RESTANTE(3, { ...COBRADO, pode_encerrar: true }), RESTANTE(4, { ...COBRADO, pode_encerrar: true, pix_aberto: true }), RESTANTE(5, { em_verificacao: true })];
+  const { ids, ouvintes, avisos } = montarRestante({ itens });
+  ouvintes['bz-painel:entrou'](); await esperar();
+  assert.equal(ids['bloco-restante'].hidden, false);
+  const [novo, esperando, pronto, comPix, estranho] = ids.restante.children;
+  assert.ok(botaoDe(novo, 'Registrar cobrança') && !botaoDe(novo, 'Encerrar por restante'));
+  assert.ok(!botaoDe(esperando, 'Registrar cobrança') && !botaoDe(esperando, 'Encerrar por restante'));
+  assert.ok(temTexto(esperando, /Dá para encerrar a partir de dia 2026-12-02/));
+  assert.ok(botaoDe(pronto, 'Encerrar por restante'));
+  assert.ok(!botaoDe(comPix, 'Encerrar por restante') && temTexto(comPix, /Pix aberto/));
+  assert.ok(!botaoDe(estranho, 'Encerrar por restante') && temTexto(estranho, /Mercado Pago/));
+  assert.ok(temTexto(novo, /^WhatsApp \+55 67 99123-4510$/));
+  assert.equal(JSON.stringify([avisos.at(-1)[0], avisos.at(-1)[1].n]), '["restante",2]', 'o novo (cobrar) e o pronto (encerrar)');
+});
+
+test('restante no painel: registrar e encerrar pedem confirmação; sem o "sim" nada vai; com ele vai o pedido certo e o lembrete dos 6 meses aparece', async () => {
+  const itens = [RESTANTE(1), RESTANTE(3, { ...COBRADO, pode_encerrar: true })];
+  const nao = montarRestante({ itens, confirma: false });
+  nao.ouvintes['bz-painel:entrou'](); await esperar();
+  botaoDe(nao.ids.restante.children[0], 'Registrar cobrança').clicar();
+  botaoDe(nao.ids.restante.children[1], 'Encerrar por restante').clicar();
+  await esperar();
+  assert.equal(nao.perguntas.length, 2);
+  assert.match(nao.perguntas[0], /BZ-00001.*24 horas/); assert.match(nao.perguntas[1], /BZ-00003.*restante não foi pago.*cópia de trabalho.*6 meses/);
+  assert.equal(nao.chamadas.filter(c => c.metodo === 'POST').length, 0);
+
+  const sim = montarRestante({ itens, aoPostar: ok({ ok: true, lembrete: 'Guarde a cópia por 6 meses.' }) });
+  sim.ouvintes['bz-painel:entrou'](); await esperar();
+  botaoDe(sim.ids.restante.children[0], 'Registrar cobrança').clicar(); await esperar();
+  assert.match(sim.ids['restante-estado'].textContent, /^Cobrança de BZ-00001 registrada\./);
+  botaoDe(sim.ids.restante.children[1], 'Encerrar por restante').clicar(); await esperar();
+  assert.deepEqual(sim.chamadas.filter(c => c.metodo === 'POST').map(c => c.corpo), [{ restante_cobrado: 'BZ-00001' }, { encerrar: 'BZ-00003', motivo: 'restante' }]);
+  assert.match(sim.ids['restante-estado'].textContent, /^BZ-00003 encerrado\. Guarde a cópia por 6 meses\./);
+  assert.equal(sim.ids['t-restante'].focado, true);
+});
+
+test('restante no painel: a recusa do servidor aparece e o botão volta; sair esvazia o bloco', async () => {
+  const falha = () => Promise.reject(Object.assign(new Error('Há um Pix do restante em andamento.'), { status: 409 }));
+  const { ids, ouvintes } = montarRestante({ itens: [RESTANTE(3, { ...COBRADO, pode_encerrar: true })], aoPostar: falha });
+  ouvintes['bz-painel:entrou'](); await esperar();
+  const b = botaoDe(ids.restante.children[0], 'Encerrar por restante');
+  b.clicar();
+  assert.equal(b.disabled, true);
+  await esperar();
+  assert.equal(ids['restante-estado'].textContent, 'Há um Pix do restante em andamento.');
+  assert.equal(b.disabled, false);
+  ouvintes['bz-painel:saiu']();
+  assert.equal(ids.restante.children.length, 0); assert.equal(ids['bloco-restante'].hidden, true);
+});

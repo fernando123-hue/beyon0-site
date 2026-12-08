@@ -362,6 +362,56 @@ test('o POST do estorno dá tempo esgotado e o estorno NÃO saiu: a falha vale (
 
 /* ---------- o restante: ANTES de estornar ---------- */
 const PAGADOR_REST = { nome: 'Ana', sobrenome: 'Souza', email: 'ana@exemplo.com', documento: '52998224725' };
+/* o dono encerra por restante não pago, pela rota real do painel (a cobrança registrada há mais de 24 h) */
+async function encerrarPorRestante(c) {
+  const { codigo } = await um('select codigo from app.pedidos where conversa_id = $1', [c]);
+  await local.db.query("update app.entregas set cobrado_em = now() - interval '25 hours' where conversa_id = $1", [c]);
+  const r = await cen.painelPost({ encerrar: codigo, motivo: 'restante' });
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  return codigo;
+}
+
+test('encerrado por restante não pago, dentro dos 7 dias: o cliente ainda desiste pela tela e a entrada volta (um estorno, um aviso)', async () => {
+  const { servico, avisos } = servicoCom();
+  const { n, c } = await pedido({ pagamentos: servico, passo: 'aprovada' });
+  const e = await entradaDe(c);
+  await encerrarPorRestante(c);
+  assert.equal((await cen.estado(n, c)).entrega.pode_desistir, true);
+  const r = await desistir(n, c);
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.equal(r.corpo.encerrado, true);
+  assert.equal(refundsDe(e.ord).length, 1);
+  assert.equal((await linha(c)).status, 'concluida');
+  assert.deepEqual(avisos.map(a => a.evento), ['desistencia_apos_restante']);
+  const texto = textoDoAvisoDePagamento(avisos[0]);
+  assert.match(texto, /devolvida/); assert.match(texto, /[Aa]pague também a cópia de trabalho/); assert.doesNotMatch(texto, /URGENTE|encerrado em seguida/);
+  assert.equal(await doBanco(c, 'encerrada_motivo'), 'restante', 'o pedido já estava encerrado: o registro não é reescrito');
+  const lido = (await cen.estado(n, c)).entrega;
+  assert.equal(lido.desistiu, true); assert.equal(lido.pode_desistir, false);
+  semCru(r.corpo);
+});
+
+test('o Pix do restante pago DEPOIS do encerramento: o aviso do Mercado Pago manda o dono devolver, uma vez', async () => {
+  const { servico, avisos } = servicoCom();
+  const { n, c } = await pedido({ pagamentos: servico, passo: 'aprovada' });
+  assert.equal((await n.chamar('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: PAGADOR_REST })).status, 200);
+  const e = await entradaDe(c);
+  const { ord } = await um("select t.provedor_order_id as ord from app.tentativas_pagamento t join app.pagamentos pg on pg.id = t.pagamento_id where pg.parcela = 'saldo' and pg.proposta_id = $1", [e.proposta]);
+  const avisarMp = async acao => {
+    const a = sim.aviso(ord, { acao });
+    const r = await receber(new Request(BASE + '/api/pagamentos' + a.query, { method: 'POST', headers: a.cabecalhos, body: a.corpo }), {}, { banco: local.rpc, servico });
+    assert.equal(r.status, 200);
+  };
+  sim.expirar(ord);
+  await avisarMp('order.expired');
+  const codigo = await encerrarPorRestante(c);
+  sim.pagarPix(ord);
+  await avisarMp('order.processed');
+  await avisarMp('order.processed');
+  assert.deepEqual(avisos.map(a => a.evento), ['restante_apos_encerrar']);
+  assert.equal(avisos[0].codigo, codigo);
+  assert.match(textoDoAvisoDePagamento(avisos[0]), /devolva/i);
+});
 test('o Pix do restante aberto é CANCELADO antes de a entrada ser devolvida (cx-<tentativa> antes do dsc-<tentativa>)', async () => {
   const { servico } = servicoCom();
   const { n, c } = await pedido({ pagamentos: servico, passo: 'aprovada' });

@@ -14,12 +14,13 @@ const AGORA = Date.parse('2026-11-15T22:00:00Z');
 const h = n => new Date(AGORA - n * 36e5).toISOString();
 
 test('pendentes: soma fila, avisos, recados novos, lembretes e alertas; só diz "tudo certo" com tudo lido e sem erro', () => {
-  const tudo = { fila: { n: 2 }, avisos: { n: 1 }, recados: { n: 1 }, lembretes: { n: 0 }, saude: { n: 1 } };
+  const tudo = { fila: { n: 2 }, avisos: { n: 1 }, recados: { n: 1 }, lembretes: { n: 0 }, saude: { n: 1 }, restante: { n: 0 } };
   assert.deepEqual(I.somarPendentes(tudo), { n: 5, faltam: [], erros: [] });
   const semSaude = { ...tudo }; delete semSaude.saude;
   assert.deepEqual(I.somarPendentes(semSaude).faltam, ['saude'], 'enquanto falta uma fonte, não afirma nada');
   assert.deepEqual(I.somarPendentes({ ...tudo, avisos: { erro: true } }).erros, ['avisos']);
-  assert.equal(I.situacao(I.somarPendentes({ fila: { n: 0 }, avisos: { n: 0 }, recados: { n: 0 }, lembretes: { n: 0 }, saude: { n: 0 } })).texto, 'Tudo certo');
+  assert.equal(I.situacao(I.somarPendentes({ fila: { n: 0 }, avisos: { n: 0 }, recados: { n: 0 }, lembretes: { n: 0 }, saude: { n: 0 }, restante: { n: 0 } })).texto, 'Tudo certo');
+  assert.equal(I.somarPendentes({ ...tudo, restante: { n: 2 } }).n, 7, 'o restante para cobrar ou encerrar também precisa do dono');
   assert.equal(I.situacao(I.somarPendentes(tudo)).texto, '5 coisas precisam de você');
   assert.equal(I.situacao({ n: 1, faltam: [], erros: [] }).texto, '1 coisa precisa de você');
   assert.match(I.situacao(I.somarPendentes(semSaude)).texto, /^Conferindo/);
@@ -70,12 +71,12 @@ test('interessados: recado suspeito que chega depois do primeiro recado do mesmo
 });
 
 test('cartão Precisam de você: com fonte faltando ou com erro mostra "—", nunca a soma parcial', () => {
-  const tudo = { fila: { n: 2 }, avisos: { n: 1 }, recados: { n: 1 }, lembretes: { n: 0 }, saude: { n: 1 } };
+  const tudo = { fila: { n: 2 }, avisos: { n: 1 }, recados: { n: 1 }, lembretes: { n: 0 }, saude: { n: 1 }, restante: { n: 0 } };
   assert.equal(I.contagemAcoes(I.somarPendentes(tudo)), '5');
   assert.equal(I.contagemAcoes(I.somarPendentes({ ...tudo, avisos: { erro: true } })), '—', 'uma fonte falhou: 4 seria mentira');
   const semSaude = { ...tudo }; delete semSaude.saude;
   assert.equal(I.contagemAcoes(I.somarPendentes(semSaude)), '—');
-  assert.equal(I.contagemAcoes(I.somarPendentes({ fila: { n: 0 }, avisos: { n: 0 }, recados: { n: 0 }, lembretes: { n: 0 }, saude: { n: 0 } })), '0');
+  assert.equal(I.contagemAcoes(I.somarPendentes({ fila: { n: 0 }, avisos: { n: 0 }, recados: { n: 0 }, lembretes: { n: 0 }, saude: { n: 0 }, restante: { n: 0 } })), '0');
 });
 
 test('agir (cartões de pedido): depois de avisar que os pedidos mudaram, o foco vai para o título da fila (a fila vazia não some com a confirmação)', async () => {
@@ -125,7 +126,7 @@ test('painel.html: os cartões na ordem pedida, Interessados logo depois de Prec
   for (const id of ['kpis', 'funil', 'campanhas', 'entradas', 'dispositivos', 'botoes', 'paginas', 'formulario', 'ouro', 'dias']) assert.ok(!HTML.includes('id="' + id + '"'), id);
   for (const f of ['function tabela', 'function paginas', 'function formularioEOuro', 'pn__funil']) assert.ok(!PAINEL.includes(f), 'JS órfão removido: ' + f);
   /* as funções de sempre continuam: a fila, os recados, os lembretes, os avisos, o atendente e o CSV */
-  for (const id of ['bloco-fila', 'bloco-recados', 'bloco-lembretes', 'bloco-avisos', 'saude', 'contatos', 'atendente', 'baixarCsv']) assert.ok(HTML.includes('id="' + id + '"'), id);
+  for (const id of ['bloco-fila', 'bloco-recados', 'bloco-lembretes', 'bloco-avisos', 'bloco-restante', 'saude', 'contatos', 'atendente', 'baixarCsv']) assert.ok(HTML.includes('id="' + id + '"'), id);
   assert.ok(HTML.indexOf('src="js/painel-inicio.js"') > HTML.indexOf('src="js/painel-atendente.js"'), 'o início carrega por último');
   assert.ok(!/\sstyle=|<style/i.test(HTML), 'a CSP do painel não aceita estilo inline');
 });

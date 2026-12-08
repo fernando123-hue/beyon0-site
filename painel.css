@@ -165,8 +165,8 @@ body { font-size: 1rem; line-height: 1.55; background: var(--bg); color: var(--t
 .pn__redes { display: flex; flex-wrap: wrap; gap: 0 .9rem; margin: .25rem 0 0; padding: 0; list-style: none; }
 .pn__redes a { display: inline-block; min-height: 44px; line-height: 44px; color: var(--ac); overflow-wrap: anywhere; }
 .pn__fila-acoes .pn__btn { font-family: var(--sans); font-size: 1rem; letter-spacing: 0; text-transform: none; text-align: center; }
-#bloco-fila .pn__ajuda, #bloco-lembretes .pn__ajuda, #bloco-avisos .pn__ajuda { font-size: 1rem; }
-#bloco-fila .pn__estado, #bloco-lembretes .pn__estado, #bloco-avisos .pn__estado, #bloco-recados .pn__estado { font-family: var(--sans); font-size: 1rem; color: var(--t2); }
+#bloco-fila .pn__ajuda, #bloco-lembretes .pn__ajuda, #bloco-avisos .pn__ajuda, #bloco-restante .pn__ajuda { font-size: 1rem; }
+#bloco-fila .pn__estado, #bloco-lembretes .pn__estado, #bloco-avisos .pn__estado, #bloco-restante .pn__estado, #bloco-recados .pn__estado { font-family: var(--sans); font-size: 1rem; color: var(--t2); }
 /* na fila, o que o dono lê para decidir vai em Sora de 16px; o mono fica só no código, no id e no comando */
 .pn__fila .pn__fila-meta { font-family: var(--sans); font-size: 1rem; letter-spacing: 0; color: var(--t2); }
 .pn__fila-id { font-family: var(--mono); font-size: 1rem; color: var(--t3); }

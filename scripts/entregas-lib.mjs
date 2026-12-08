@@ -49,7 +49,7 @@ const dias = d => (d == null ? '' : paraTerminal(d, 10) + ' d');
 const diaDe = v => { try { return diaNoFuso(v); } catch { return paraTerminal(v, 40); } };
 const instanteOk = v => typeof v === 'string' && Number.isFinite(Date.parse(v));
 const prazoLegivel = p => !!p && typeof p === 'object' && instanteOk(p.conta_desde) && (p.pausas === undefined || (Array.isArray(p.pausas) && p.pausas.every(x => x && instanteOk(x.desde) && (x.ate === null || instanteOk(x.ate)))));
-const MOTIVOS = ['desistencia', 'atraso', 'producao_manual', 'outro'];   /* = api/_entrega/painel-entrega.mjs (lista fechada; nunca "sem resposta": D5, e desde 22/10 nunca "sem_material") */
+const MOTIVOS = ['desistencia', 'atraso', 'producao_manual', 'outro', 'restante'];   /* = api/_entrega/painel-entrega.mjs (lista fechada; nunca "sem resposta": D5, e desde 22/10 nunca "sem_material") */
 const MOMENTOS = { previa: 'previa', 'no-ar': 'no_ar', 'material-parado': 'material_parado', 'material-apagar': 'material_apagar', 'lembrete-1': 'restante_lembrete_1', 'lembrete-2': 'restante_lembrete_2' };
 const EXPLICACAO_DO_AVISO = { 'material-apagar': 'Aviso registrado. O material só é apagado quando o projeto completar 6 meses parado e 30 dias depois deste aviso; se o cliente mexer no material antes, a contagem recomeça e será preciso avisar de novo.' };
 const validarCodigo = codigo => { if (!CODIGO.test(String(codigo))) throw new Error('Código inválido: BZ- e mais 5 letras ou números.'); };

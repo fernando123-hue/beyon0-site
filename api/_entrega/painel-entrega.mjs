@@ -13,7 +13,7 @@ import { abrirPausa, iniciarPrazo, calcularEntregarAte, isoNoFuso, diasCorridosD
 import { LIMITES } from './alarmes.mjs';
 import ESQ from '../../js/orcamento-material-esquema.js';
 
-export const MOTIVOS_DE_ENCERRAR = Object.freeze(['desistencia', 'atraso', 'producao_manual', 'outro']);   /* lista fechada: nunca "sem resposta" (D5) e, desde 22/10, nunca "sem_material" */
+export const MOTIVOS_DE_ENCERRAR = Object.freeze(['desistencia', 'atraso', 'producao_manual', 'outro', 'restante']);   /* lista fechada: nunca "sem resposta" (D5) e, desde 22/10, nunca "sem_material"; "restante" = aprovou e não pagou (nunca sozinho) */
 export const MOMENTOS_DE_AVISO = Object.freeze(['previa', 'no_ar', 'material_parado', 'material_apagar', 'restante_lembrete_1', 'restante_lembrete_2']);
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const FALHA = () => json({ erro: 'Banco não configurado.' }, 503);   /* (uma resposta nova a cada uso: o corpo de uma Response só se lê uma vez) */
@@ -62,6 +62,19 @@ function recusar(r, frases = {}) {
   const motivo = r && r.motivo;
   return json({ erro: frases[motivo] || MOTIVO_RECUSA[motivo] || RECUSA_GENERICA }, motivo === 'endereco' ? 422 : 409);
 }
+/* encerrar por restante não pago (e registrar a cobrança, que vem antes): as recusas do banco com a frase de quem está no painel */
+const FRASES_RESTANTE = Object.freeze({
+  nao_aprovada: 'Encerrar por restante só vale com a prévia aprovada e o restante em aberto.',
+  sem_cobranca: 'Antes registre a cobrança do restante: as 24 horas contam a partir dela.',
+  cedo: 'Ainda não: só 24 horas depois da cobrança registrada.',
+  desistencia: 'O cliente pediu para desistir e o pedido não fechou. Confira no Mercado Pago se a entrada voltou (se não voltou, devolva) e depois encerre pelo terminal, com o motivo desistência (encerrar BZ-… desistencia).',
+  em_verificacao: 'Há um pagamento do restante em verificação: confira no Mercado Pago antes de encerrar.',
+  restante_pago: 'O restante deste pedido já foi pago.',
+  bloqueada: BLOQUEADA,
+  ja: 'A cobrança deste pedido já foi registrada.'
+});
+const LEMBRETE_DEVOLUCAO = 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações.';
+const LEMBRETE_RESTANTE = 'Guarde a sua cópia de trabalho (o site e o material), fora do Supabase, por 6 meses: o cliente pode voltar pagando só o restante.';
 /* "ainda cedo" por momento: o aviso de material parado é do limite de LIMITES.material_dias depois da entrada; os lembretes, do 2º e do 3º dia depois do aviso "no ar" */
 const fraseDoDia30 = dias => 'Ainda não: só depois de ' + LIMITES.material_dias + ' dias da entrada (hoje são ' + dias + ').';
 const fraseCedo = (momento, dias) => momento === 'restante_lembrete_1' ? 'Ainda não: o lembrete do 2º dia só vale a partir do 2º dia depois do aviso do site no ar (hoje são ' + dias + ').'
@@ -156,8 +169,25 @@ export function criarAcoesDoDono(env) {
       if (!MOTIVOS_DE_ENCERRAR.includes(bruto.motivo)) return json({ erro: 'Motivo fora da lista: ' + MOTIVOS_DE_ENCERRAR.join(', ') + '. Não existe encerrar por silêncio do cliente (D5).' }, 400);
       try {
         const r = await rpc('vendas_encerrar', { ...base(codigo), motivo: bruto.motivo });
-        return r && r.ok ? json({ ok: true, lembrete: 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações.' }) : recusar(r);
+        const porRestante = bruto.motivo === 'restante';
+        if (r && r.ok) return json({ ok: true, lembrete: porRestante ? LEMBRETE_RESTANTE : LEMBRETE_DEVOLUCAO });
+        return recusar(r, porRestante ? FRASES_RESTANTE : {});
       } catch (e) { return erroDoBanco(e, 'encerrar'); }
+    },
+
+    async restanteCobrado(codigo) {
+      if (!rpc) return FALHA();
+      try {
+        const r = await rpc('vendas_restante_cobrado', base(codigo));
+        return r && r.ok ? json({ ok: true }) : recusar(r, FRASES_RESTANTE);
+      } catch (e) { return erroDoBanco(e, 'cobrança do restante'); }
+    },
+
+    /* quem aprovou a prévia e ainda não pagou o restante: o contato é para o dono cobrar; nada aqui encerra */
+    async restante() {
+      if (!rpc) return FALHA();
+      try { const r = await rpc('vendas_restante_lista', { org_slug: ORG }); return json({ itens: r.itens || [], total: r.total || 0 }); }
+      catch (e) { console.error('[painel] restante:', e && e.codigo); return json({ erro: 'Não deu para ler os restantes agora.' }, 500); }
     },
 
     async dispensar(codigo) {
