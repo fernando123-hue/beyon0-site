@@ -540,6 +540,9 @@ test('os três avisos novos ao dono: texto fixo, só o código do pedido; "desis
   assert.match(b, /URGENTE/); assert.match(b, /BZ-ACDEF/); assert.match(b, /não devolveu|não foi devolvid/i);
   const c = textoDoAvisoDePagamento({ codigo, evento: 'desistencia_nao_encerrada', parcela: 'entrada' });
   assert.match(c, /URGENTE/); assert.match(c, /encerr/i);
+  /* o painel só tem o botão de encerrar por restante: o aviso não pode mandar o dono procurar um botão que não existe */
+  assert.match(c, /pelo terminal.*encerrar BZ-ACDEF desistencia/); assert.doesNotMatch(c, /pelo painel/);
+  assert.match(textoDoAvisoDePagamento({ codigo: null, evento: 'desistencia_nao_encerrada', parcela: 'entrada' }), /encerrar BZ-XXXXX desistencia/);
   for (const t of [a, b, c]) assert.ok(!/[\r\n]|R\$|@|\+55/.test(t), t);
   assert.ok(!/BZ-ACDEF\r\n/.test(textoDoAvisoDePagamento({ codigo: 'BZ-ACDEF\r\nBcc: x@y.com', evento: 'desistencia', parcela: 'entrada' })));
 });
