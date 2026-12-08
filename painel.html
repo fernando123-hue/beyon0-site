@@ -119,6 +119,14 @@
           <p class="pn__estado" id="avisos-estado" role="status"></p>
           <div id="avisos"></div>
         </section>
+
+        <!-- o RESTANTE não pago (js/painel-restante.js): aprovou a prévia e não pagou; registrar a cobrança e, 24 h depois, encerrar; vem de ?fila=restante -->
+        <section class="pn__bloco" aria-labelledby="t-restante" id="bloco-restante" hidden>
+          <div class="pn__cabeca"><h3 id="t-restante" tabindex="-1">Restante em aberto</h3><button class="pn__atualizar" type="button" id="restante-atualizar">Atualizar</button></div>
+          <details class="pn__como"><summary>Como funciona</summary><p class="pn__ajuda">Quem aprovou a prévia e ainda não pagou o restante. Cobre o cliente e toque em "Registrar cobrança": ele tem 24 horas. Sem o pagamento, aparece "Encerrar por restante". Nada encerra sozinho. Encerrado, guarde o site e o material por 6 meses.</p></details>
+          <p class="pn__estado" id="restante-estado" role="status"></p>
+          <div id="restante"></div>
+        </section>
       </section>
 
       <!-- INTERESSADOS (js/painel-inicio.js): quem deixou contato e está em andamento, montado SÓ com o que o painel já
@@ -243,6 +251,7 @@
   <script src="js/painel-fila.js" defer></script>
   <script src="js/painel-lembretes.js" defer></script>
   <script src="js/painel-entregas.js" defer></script>
+  <script src="js/painel-restante.js" defer></script>
   <script src="js/painel-recados.js" defer></script>
   <script src="js/painel-atendente.js" defer></script>
   <script src="js/painel-teste-pix.js" defer></script>
