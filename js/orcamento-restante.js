@@ -73,7 +73,7 @@
   function textoDoPronto(estado) {
     if (estado === 'conferencia') return { titulo: 'Estamos conferindo o pagamento', aviso: 'Estamos conferindo o pagamento do restante e falamos com você antes de colocar o site no ar. Não precisa pagar de novo.' };
     return estado ? { titulo: 'Restante pago', aviso: 'Recebemos o restante. Agora a Beyon Zero coloca o site no ar e passa para uma conta no seu nome. Você recebe o aviso quando ele entrar no ar.' }
-      : { titulo: 'Seu site está pronto', aviso: 'Você vê tudo na prévia. Com o restante pago, o site vai ao ar e passa para uma conta no seu nome.' };
+      : { titulo: 'Seu site está pronto', aviso: 'Você vê tudo na prévia.' };   /* (o "Com o restante pago..." é a nota #o-noar-nota, logo abaixo do link da prévia: uma vez só) */
   }
   /* a seção da prévia está na tela: os passos previa, ajustes e aprovada, com a conversa em produção e o interruptor do servidor não desligado (a mesma regra de js/orcamento-previa.js + entrega) */
   function previaAberta(E) {
@@ -97,6 +97,12 @@
       $(idTexto).textContent = url || '';
       $(idLink).hidden = !href;
       if (href) $(idLink).href = href;
+    }
+    /* o link da prévia aprovada, junto da frase "Você vê tudo na prévia": a MESMA regra de endereço do passo 3 (sem ela, nada abre) */
+    function linkDaPrevia(e, mostrar) {
+      var P = window.BZPreviaEntrega, href = mostrar && P ? P.hrefDaPrevia(e.previa && e.previa.url) : null;
+      $('o-noar-previa-acoes').hidden = !href;
+      if (href) $('o-noar-previa').href = href;
     }
     function pedirOPix(E, pag) {
       var valor = valorDoRestante(E.proposta, E.pagamentos), pct = window.BZPix && E.proposta ? window.BZPix.percentuais(E.proposta) : null;
@@ -128,6 +134,7 @@
       var aviso = t ? t.aviso : '';
       $('o-noar-aviso').textContent = aviso; $('o-noar-aviso').hidden = !aviso;
       $('o-noar-nota').hidden = !pronto || pago;   /* (a frase da ordem nova só vale para o site pronto ainda por pagar; a entrega antiga já está no ar ou saiu dele) */
+      linkDaPrevia(e, pronto && !pago);
       if (pago) {   /* pago: nada a cobrar; a espera do Pix para e o bloco some (o fim aparece quando o site entrar no ar) */
         chavePix = null; pag.hidden = true;
         if (tela && typeof tela.parar === 'function') tela.parar();

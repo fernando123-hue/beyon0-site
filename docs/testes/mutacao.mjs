@@ -603,7 +603,7 @@ export const SABOTAGENS = [
   { nome: "o verificador não varre os workflows nem o Worker atrás do BZ_ENTREGA (3b-3c, B3)", fonte: "scripts/antes-de-ligar.mjs", testes: ['docs/testes/antes-de-ligar.test.mjs'],
     de: "const mexem = mencionamOInterruptor(mundo);", para: "const mexem = [];" },
   { nome: "o recibo de cima continua prometendo o material depois de enviado (3b-3c, I1)", fonte: "js/orcamento-entrega.js", testes: ['docs/testes/orcamento-entrega.test.mjs'],
-    de: "return !passo || passo === 'material' || passo === 'producao' ? padrao : LEAD_DEPOIS_DO_MATERIAL;", para: "return padrao;" },
+    de: "return !passo || passo === 'material' ? padrao : LEAD_DEPOIS_DO_MATERIAL;", para: "return padrao;" },
   { nome: "quem volta pelo aviso \"A prévia está pronta\" cai no recibo e não na seção da prévia (3b-3c, I4)", fonte: "js/orcamento-restante.js", testes: ['docs/testes/orcamento-restante.test.mjs'],
     de: "previaAberta(E) ? 'o-previa' : restanteAberto", para: "previaAberta(E) ? 'o-pronto' : restanteAberto" },
   { nome: "aprovar aceita rodada_base que não é um inteiro (a forma do corpo não é conferida) (3b-3c, B1)", fonte: "api/_vendas/fluxo-previa.mjs", testes: ['docs/testes/previa-api.test.mjs'],

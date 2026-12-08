@@ -50,10 +50,10 @@
     return o.noEmail ? 'email' : 'gerar';
   }
 
-  /* I1 (revisão final): o lead do recibo de cima (a frase do HTML, a protegida) fala do próximo passo; "mandar o material, logo abaixo" só vale enquanto o material é o próximo passo.
-     Da prévia em diante o recibo diz só "Entrada recebida."; sem entrega (passo ausente), a frase de sempre */
+  /* I1 (revisão final): o lead do recibo de cima (a frase do HTML, a protegida) fala do próximo passo; "mandar o material, logo abaixo" só vale enquanto o material não foi enviado.
+     Com o material enviado (produção em diante) o recibo diz só "Entrada recebida."; sem entrega (passo ausente), a frase de sempre */
   function leadDoRecibo(passo, padrao) {
-    return !passo || passo === 'material' || passo === 'producao' ? padrao : LEAD_DEPOIS_DO_MATERIAL;
+    return !passo || passo === 'material' ? padrao : LEAD_DEPOIS_DO_MATERIAL;
   }
 
   /* A1 (revisão): o material "aqui mesmo" só é prometido antes do pagamento quando o servidor diz que a entrega está ligada */

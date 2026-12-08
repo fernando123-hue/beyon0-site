@@ -46,7 +46,10 @@
 .orc-mat__acoes { display: flex; flex-wrap: wrap; gap: .6rem; margin: .4rem 0; }
 .orc-mat__resumo { list-style: none; margin: .8rem 0 0; padding: 0; font-size: var(--fs-b); color: var(--t2); }
 .orc-arq { list-style: none; margin: .6rem 0 1rem; padding: 0; }
-.orc-arq__item { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; gap: .6rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
+/* três colunas em qualquer largura: o "Tentar de novo" ao lado espremia a mensagem de erro a 1 ou 2 letras por linha (381 a 430+ px). Ele vai para baixo do texto e o × fica na primeira linha */
+.orc-arq__item { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
+.orc-arq__item .btn { grid-column: 2 / -1; justify-self: start; }
+.orc-arq__item .orc-arq__tirar { grid-column: 3; grid-row: 1; }
 .orc-arq__mini { width: 48px; height: 48px; border: 1px solid var(--line-2); border-radius: var(--raio); overflow: hidden; background: var(--bg); }
 .orc-arq__mini img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .orc-arq__info { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-b); }
@@ -56,8 +59,6 @@
 .orc-arq__tirar { min-width: 44px; min-height: 44px; font: inherit; font-size: 1.4rem; line-height: 1; color: var(--t1); background: none; border: 1px solid var(--stroke); border-radius: var(--raio); cursor: pointer; }
 .orc-arq__tirar:disabled { opacity: .45; cursor: default; }
 .orc-arq__tirar:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
-@media (max-width: 380px) { .orc-arq__item { grid-template-columns: 48px minmax(0, 1fr) auto; } .orc-arq__item .btn { grid-column: 2 / -1; } }
-
 .orc-passos--curta .orc-passo { grid-template-columns: 2rem minmax(0, 1fr); padding: .6rem 0; }
 .orc-antes-passos { margin: 1rem 0 1.2rem; }
 

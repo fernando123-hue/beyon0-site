@@ -336,7 +336,7 @@
     info.appendChild(el('span', 'orc-arq__nome', it.nome)); info.appendChild(estadoEl);
     if (it.estado === 'enviando') { bar = el('progress'); bar.max = 1; bar.value = it.progresso; bar.setAttribute('aria-label', 'Envio de ' + it.nome); info.appendChild(bar); }
     li.appendChild(info);
-    if (it.estado === 'erro' && it.arquivo) { var nv = el('button', 'btn btn--ghost', 'Tentar de novo'); nv.type = 'button'; nv.addEventListener('click', function () { estado.motor.tentarDeNovo(it.id); }); li.appendChild(nv); }
+    if (it.estado === 'erro' && window.BZEnvio.podeTentarDeNovo(it)) { var nv = el('button', 'btn btn--ghost', 'Tentar de novo'); nv.type = 'button'; nv.addEventListener('click', function () { estado.motor.tentarDeNovo(it.id); }); li.appendChild(nv); }
     var x = el('button', 'orc-arq__tirar', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Tirar ' + it.nome);
     x.disabled = it.estado !== 'enviado' && it.estado !== 'erro';
     x.addEventListener('click', function () { estado.motor.remover(it.id); });
@@ -563,5 +563,12 @@
     estado.motor.hidratar(e.material.arquivos);
   }
 
-  window.BZMaterial = { atualizar: atualizar, avisosNoFim: avisosNoFim, leadDoMaterial: leadDoMaterial, blocos: BLOCOS, lerEmailDoAviso: lerEmailDoAviso, formatarTelefone: formatarTelefone, lerLista: lerLista, lerObjetos: lerObjetos, repetirNo429: repetirNo429, cidadeDoPedido: cidadeDoPedido, partesDoFalta: partesDoFalta, chaveDaLinha: chaveDaLinha, textoDoEstado: textoDoEstado, mudouDe: mudouDe, criarFilaDeSalvamento: criarFilaDeSalvamento };
+  /* há algo NOSSO no rascunho desta tela (arquivo que subiu ou está subindo, campo salvo ou por salvar)? A última leitura do servidor não sabe do que a pessoa acabou de fazer */
+  function mexeu() {
+    if (!estado) return false;
+    var preenchido = function (o) { return Object.keys(o || {}).some(function (k) { return o[k] !== '' && o[k] != null && !(Array.isArray(o[k]) && !o[k].length); }); };
+    return fila.pendentes() > 0 || preenchido(estado.atual.dados) || preenchido(estado.atual.negocio) || estado.motor.itens().some(function (i) { return i.estado !== 'erro' || !!i.arquivoId; });
+  }
+
+  window.BZMaterial = { atualizar: atualizar, mexeu: mexeu, avisosNoFim: avisosNoFim, leadDoMaterial: leadDoMaterial, blocos: BLOCOS, lerEmailDoAviso: lerEmailDoAviso, formatarTelefone: formatarTelefone, lerLista: lerLista, lerObjetos: lerObjetos, repetirNo429: repetirNo429, cidadeDoPedido: cidadeDoPedido, partesDoFalta: partesDoFalta, chaveDaLinha: chaveDaLinha, textoDoEstado: textoDoEstado, mudouDe: mudouDe, criarFilaDeSalvamento: criarFilaDeSalvamento };
 })();

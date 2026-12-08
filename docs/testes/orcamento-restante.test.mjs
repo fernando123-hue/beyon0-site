@@ -158,6 +158,7 @@ const estado = (passo, extra = {}) => ({ conversa: { etapa: 'em_producao', ...(e
 function montar({ comTela = true } = {}) {
   const doc = montarDoc(), chamadas = [];
   const win = { BZMaterialEsquema: ESQ, BZPix: janela.BZPix };
+  new Function('window', 'document', ler('js/orcamento-previa.js'))(win, doc);   /* (a regra do endereço da prévia, como na página) */
   new Function('window', 'document', FONTE)(win, doc);
   const tela = comTela ? { mostrar(...a) { chamadas.push(['mostrar', ...a]); return Promise.resolve(); }, parar() { chamadas.push(['parar']); } } : null;
   const rest = win.BZRestante.criar({ dinheiro, telaPagamento: tela });
@@ -382,7 +383,7 @@ test('19/11: prévia aprovada -> o passo 4 aparece com "Seu site está pronto", 
   assert.equal(t.rest.atualizar(estado('aprovada', { site: { url: null, dias_do_aviso: null } })), false);
   assert.equal(t.E('o-noar').hidden, false); assert.equal(t.E('o-noar-titulo').textContent, 'Seu site está pronto');
   assert.equal(t.E('o-noar-endereco').textContent, ''); assert.equal(t.E('o-noar-abrir').hidden, true);
-  assert.match(t.E('o-noar-aviso').textContent, /Com o restante pago, o site vai ao ar e passa para uma conta no seu nome/);
+  assert.equal(t.E('o-noar-aviso').textContent, 'Você vê tudo na prévia.');
   assert.equal(t.E('o-noar-nota').hidden, false);
   assert.equal(t.E('o-pagamento').hidden, false); assert.equal(t.E('o-pagamento').classes.has('is-restante'), true);
   assert.deepEqual(t.chamadas, [['mostrar', 1800, 60, { metodos: ['pix'] }]]);
@@ -486,4 +487,31 @@ test('S2: com QR a tela do Pix segue como sempre (o painel aparece, o código é
     const E = doc.getElementById.bind(doc);
     assert.equal(E('o-pix').hidden, false); assert.equal(E('o-pix-codigo').value, '00020126PIX');
   } finally { tela.parar(); }
+});
+
+/* ---------- telas depois do pagamento (08/12): a frase uma vez só e o link da prévia ---------- */
+const PREVIA = 'https://v2.bz-c-k7m3qa.pages.dev';
+const aprovada = (url = PREVIA) => { const E = estado('aprovada', { site: { url: null } }); return { ...E, entrega: { ...E.entrega, previa: { url } } }; };
+test('na cobrança do restante a frase "Com o restante pago, o site vai ao ar..." aparece UMA vez', () => {
+  const t = montar(); t.rest.atualizar(aprovada());
+  const nota = texto((NOAR.match(/id="o-noar-nota">([^<]*)</) || [])[1] || '');
+  const visivel = [t.E('o-noar-aviso').hidden ? '' : t.E('o-noar-aviso').textContent, t.E('o-noar-nota').hidden ? '' : nota].join(' ');
+  assert.equal(visivel.split('Com o restante pago').length - 1, 1, visivel);
+});
+test('"Você vê tudo na prévia" vem com o link da prévia aprovada, com o rótulo "Ver a prévia" que já existe', () => {
+  assert.match(NOAR, /<a class="btn btn--ghost" id="o-noar-previa" target="_blank" rel="noopener noreferrer" href="#">Ver a prévia<span class="sr-only"> \(abre em nova aba\)<\/span><\/a>/);
+  assert.match(NOAR, /id="o-noar-previa-acoes" hidden>/, 'nasce escondido');
+  assert.ok(NOAR.indexOf('id="o-noar-aviso"') < NOAR.indexOf('id="o-noar-previa"') && NOAR.indexOf('id="o-noar-previa"') < NOAR.indexOf('id="o-noar-nota"'), 'logo abaixo da frase que fala da prévia');
+  const t = montar(); t.rest.atualizar(aprovada(PREVIA + '/'));
+  assert.equal(t.E('o-noar-previa-acoes').hidden, false); assert.equal(t.E('o-noar-previa').href, PREVIA);
+});
+test('o link da prévia não aparece quando a tela não fala dela (pago, conferência, no ar, suspensa) nem com endereço fora da regra', () => {
+  const pago = { ...aprovada(), pagamentos: [...pagos, { parcela: 'saldo', status: 'pago', valor: '1800.00' }] };
+  const conferencia = { ...aprovada(), entrega: { ...aprovada().entrega, bloqueada: true } };
+  const noAr = passo => ({ ...estado(passo), entrega: { ...estado(passo).entrega, previa: { url: PREVIA } } });
+  for (const E of [pago, conferencia, noAr('no_ar'), noAr('suspensa'), aprovada('https://exemplo.com'), aprovada('javascript:alert(1)'), aprovada(null)]) {
+    const t = montar(); t.E('o-noar-previa-acoes').hidden = false; t.rest.atualizar(E);
+    assert.equal(t.E('o-noar-previa-acoes').hidden, true, JSON.stringify(E.entrega));
+    assert.equal(t.E('o-noar-previa').href, '', 'nenhum href');
+  }
 });

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ESQ from '../../js/orcamento-material-esquema.js';
+import { criarDoc, tique } from './_dom-falso.mjs';
 
 const ler = f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
 const FONTE = ler('js/orcamento-material.js');
@@ -175,4 +176,64 @@ test('avisos: o bloco só nasce com o recurso ligado no servidor (entrega.avisos
   const trecho = codigo.slice(codigo.indexOf('function montarAvisos'), codigo.indexOf('function envio('));
   assert.ok(!/innerHTML|insertAdjacentHTML|\.style\b|setAttribute\('style'/.test(trecho), 'só textContent e classes');
   assert.match(trecho, /type = 'email'/); assert.match(trecho, /autocomplete = 'email'/);
+});
+
+/* ---------- telas depois do pagamento (08/12): a linha do arquivo ---------- */
+test('a linha do arquivo cabe em qualquer largura: o texto fica com a coluna do meio e o "Tentar de novo" vai para a linha de baixo; o × fica na primeira', () => {
+  const css = ler('css/orcamento-entrega.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.orc-arq__item \{[^}]*grid-template-columns: 48px minmax\(0, 1fr\) auto;/, 'três colunas: a quarta, do botão, espremia o texto a 1 letra por linha');
+  assert.match(css, /\.orc-arq__item \.btn \{[^}]*grid-column: 2 \/ -1;/);
+  assert.match(css, /\.orc-arq__item \.orc-arq__tirar \{[^}]*grid-column: 3;[^}]*grid-row: 1;/, 'sem a posição fixa o × cairia numa terceira linha');
+  assert.doesNotMatch(css, /@media[^{]*\{\s*\.orc-arq__item/, 'vale em toda largura, não só até 380 px');
+});
+
+function montarMaterial() {
+  const doc = criarDoc();
+  const cria = doc.createElement;
+  doc.createElement = tag => {
+    const e = cria(tag);
+    e.dataset = {};
+    e.replaceWith = novo => { const p = e.parentNode; if (p) { p.insertBefore(novo, e); e.remove(); } };
+    return e;
+  };
+  const sec = doc.createElement('section'); sec.id = 'o-material';
+  const corpo = doc.createElement('div'); corpo.id = 'o-mat-corpo'; sec.appendChild(corpo);
+  const win = { BZMaterialEsquema: ESQ, BZOrcamento: { materialReservar: async () => { throw new Error(win.BZEnvio.FRASES.rede); }, materialRemover: async () => ({}), materialSalvar: async () => ({}) } };
+  for (const f of ['js/orcamento-envio.js', 'js/orcamento-material.js']) new Function('window', 'document', ler(f))(win, doc);
+  const estado = material => ({ conversa: { etapa: 'em_producao' }, entrega: { id: 'e1', passo: 'material', material: { status: 'rascunho', dados: {}, negocio: {}, autorizacao: {}, arquivos: [], ...material } } });
+  const escolher = arquivos => { const inp = corpo.todos().find(n => n.tagName === 'input' && n.type === 'file' && n.multiple); inp.files = arquivos; inp.dispatchEvent({ type: 'change' }); };
+  const linhas = () => doc.getElementById('o-arq-fotos').children;
+  const rotulos = li => li.todos().filter(n => n.tagName === 'button').map(n => n.textContent);
+  return { win, estado, escolher, linhas, rotulos, M: win.BZMaterial };
+}
+
+test('arquivo recusado (SVG, HEIC): a linha não oferece "Tentar de novo" (nunca ia funcionar); só o ×', () => {
+  const m = montarMaterial();
+  m.M.atualizar(m.estado());
+  m.escolher([{ name: 'desenho.svg', type: 'image/svg+xml', size: 40 }, { name: 'foto.heic', type: 'image/heic', size: 40 }]);
+  assert.equal(m.linhas().length, 2);
+  for (const li of m.linhas()) assert.deepEqual(m.rotulos(li), ['×']);
+});
+
+test('queda de internet: o "Tentar de novo" continua na linha', async () => {
+  const m = montarMaterial();
+  m.M.atualizar(m.estado());
+  m.escolher([{ name: 'IMG_1.jpg', type: 'image/jpeg', size: 1000 }]);
+  for (let i = 0; i < 5; i++) await tique();
+  assert.deepEqual(m.rotulos(m.linhas()[0]), ['Tentar de novo', '×']);
+});
+
+test('mexeu(): diz se a pessoa já mandou ou escreveu algo no rascunho (a desistência só fala em apagar o material quando há material)', () => {
+  const m = montarMaterial();
+  assert.equal(m.M.mexeu(), false, 'nem desenhado');
+  m.M.atualizar(m.estado());
+  assert.equal(m.M.mexeu(), false, 'rascunho vazio');
+  m.escolher([{ name: 'desenho.svg', type: 'image/svg+xml', size: 40 }]);
+  assert.equal(m.M.mexeu(), false, 'arquivo recusado no aparelho não saiu dele');
+  const campo = montarMaterial();
+  campo.M.atualizar(campo.estado({ dados: { whatsapp: '+5521999990001' } }));
+  assert.equal(campo.M.mexeu(), true, 'campo salvo');
+  const foto = montarMaterial();
+  foto.M.atualizar(foto.estado({ arquivos: [{ id: 'a1', papel: 'foto', tamanho: 10, status: 'conferido' }] }));
+  assert.equal(foto.M.mexeu(), true, 'arquivo no armazém');
 });

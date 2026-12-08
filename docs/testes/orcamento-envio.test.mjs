@@ -208,3 +208,16 @@ test('B9 (revisão): a recusa "tente amanhã" (balde cheio) não espera 33 s rep
   assert.equal(a.motor.itens()[0].estado, 'erro'); assert.deepEqual(a.esperas, [], 'nenhuma espera');
   assert.match(a.motor.itens()[0].erro, /amanhã/);
 });
+
+test('"Tentar de novo" só existe quando pode funcionar: o defeito do próprio arquivo (tipo, tamanho), no aparelho ou no servidor, não tem volta; rede e envio têm', async () => {
+  const a = arq('x.jpg', 'image/jpeg', MB);
+  for (const erro of [V.FRASES.tipo, V.FRASES.foto, V.FRASES.logo]) assert.equal(V.podeTentarDeNovo({ arquivo: a, erro }), false, erro);
+  for (const erro of [V.FRASES.rede, V.FRASES.envio, V.FRASES.fotos, V.FRASES.logoJa, 'O arquivo que chegou não é o que você escolheu. Tente de novo.']) assert.equal(V.podeTentarDeNovo({ arquivo: a, erro }), true, erro);
+  assert.equal(V.podeTentarDeNovo({ arquivo: null, erro: V.FRASES.abandonado }), false, 'sem o arquivo no aparelho não há o que repetir');
+  const { FRASES } = await import('../../api/_vendas/fluxo-material.mjs');
+  assert.deepEqual([FRASES.tipo, FRASES.fotoGrande, FRASES.logoGrande], [V.FRASES.tipo, V.FRASES.foto, V.FRASES.logo], 'o servidor recusa com as mesmas frases');
+  const { motor, log } = montar({ conferir: () => { throw erroHttp(422, V.FRASES.tipo); } });
+  motor.adicionar([a], 'foto'); await esperar({ motor });
+  const antes = log.length; motor.tentarDeNovo(motor.itens()[0].id); await esperar({ motor });
+  assert.equal(log.length, antes, 'e o motor não repete o que o servidor recusou pelo conteúdo');
+});
