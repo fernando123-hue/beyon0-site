@@ -256,3 +256,29 @@ test('a frase "estamos confirmando" some quando o pedido passa a encerrado (não
   assert.equal(m.raiz.hidden, true); assert.equal(m.raiz.textContent, '');
   assert.equal(m.titulo.textContent, 'Pedido cancelado');
 });
+
+/* (07/12) o pedido encerrado por restante não pago: o direito de desistir nos 7 dias continua; o servidor é quem diz (pode_desistir) e o projeto cancelado conta como "bloqueada" */
+const ENCERRADO = (extra = {}) => E({ passo: 'encerrada', bloqueada: true, ...extra }, { etapa: 'encerrada' });
+
+test('pedido já encerrado: o link só aparece quando o servidor diz que dá, sem texto novo na tela', () => {
+  const m = montar();
+  assert.equal(m.B.visivel(ENCERRADO()), true);
+  assert.equal(m.B.visivel(ENCERRADO({ pode_desistir: false })), false);
+  assert.equal(m.B.visivel({ ...ENCERRADO(), entrega_ligada: false }), false);
+  m.tela.atualizar(ENCERRADO());
+  assert.equal(m.raiz.hidden, false);
+  assert.equal(todo(m.raiz), 'Preciso desistir da compra');
+});
+
+test('pedido já encerrado e "estamos confirmando": a frase fica até a entrada constar devolvida', async () => {
+  const m = montar({ desistir: async () => ({ ok: true, encerrado: false, aguardando: true, mensagem: 'Recebemos o seu cancelamento e estamos confirmando com o Mercado Pago. Você não precisa fazer mais nada.' }) });
+  m.tela.atualizar(ENCERRADO());
+  botoes(m.raiz)[0].clicar();
+  m.doc.getElementById('o-desiste-confirmar').clicar();
+  await tique(); await tique(); await tique();
+  m.tela.atualizar(ENCERRADO({ pode_desistir: false }));
+  assert.match(m.raiz.textContent, /estamos confirmando/, 'o pedido já estava encerrado: isso não é o fim do cancelamento');
+  m.tela.atualizar(ENCERRADO({ pode_desistir: false, desistiu: true }));
+  assert.equal(m.raiz.hidden, true);
+  assert.equal(m.titulo.textContent, 'Pedido cancelado');
+});

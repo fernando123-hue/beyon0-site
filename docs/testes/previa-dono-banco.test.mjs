@@ -387,3 +387,139 @@ test('B5: publicar só mescla conta_desde e pausas; dispensar só mescla numero_
   for (const k of ['chave_solta', 'novas_datas']) assert.ok(!(k in ed.prazo), 'dispensar: ' + k + ' fica de fora');
   assert.equal(ed.prazo.pausas.length, 0, 'dispensar: a pausa que veio de fora não entra (a produção começa sem pausa)');
 });
+
+/* ---------- encerrar por RESTANTE não pago: o dono registra a cobrança e, 24 h depois, pode encerrar; nada encerra sozinho ---------- */
+const cobradoHa = (c, intervalo) => db.query('update app.entregas set cobrado_em = now() - $2::interval where conversa_id = $1', [c.conversa_id, intervalo]);
+const encerrarRestante = c => dono('vendas_encerrar', c, { motivo: 'restante' });
+const cobradoDe = async c => (await um('select cobrado_em from app.entregas where conversa_id = $1', [c.conversa_id])).cobrado_em;
+const pausarProjeto = c => db.query("update app.projetos set status = 'pausado' where id = (select projeto_id from app.propostas where id = $1)", [c.proposta]);
+
+test('registrar a cobrança do restante: só na prévia aprovada, grava o instante UMA vez e não muda o passo', async () => {
+  const c = await entregaEm(db, 'aprovada');
+  assert.equal(await cobradoDe(c), null);
+  assert.deepEqual(await dono('vendas_restante_cobrado', c), { ok: true });
+  const primeiro = await cobradoDe(c);
+  assert.ok(primeiro && Math.abs(Date.now() - new Date(primeiro).getTime()) < 60000, 'o relógio é o do banco');
+  assert.deepEqual(await dono('vendas_restante_cobrado', c), { ok: false, motivo: 'ja' });
+  assert.deepEqual(await cobradoDe(c), primeiro, 'o segundo toque não empurra o prazo');
+  assert.equal(await passoDe(c), 'aprovada');
+  for (const passo of ['producao', 'previa', 'no_ar']) {
+    const o = await entregaEm(db, passo);
+    assert.equal((await erroDe(dono('vendas_restante_cobrado', o))).codigo, '55000', passo);
+    assert.equal(await cobradoDe(o), null, passo);
+  }
+});
+
+test('registrar a cobrança recusa com o restante já pago e com o pedido bloqueado', async () => {
+  const pago = await entregaEm(db, 'aprovada');
+  await aprovarRestante(db, await iniciarRestante(db, pago));
+  assert.deepEqual(await dono('vendas_restante_cobrado', pago), { ok: false, motivo: 'restante_pago' });
+  const parado = await entregaEm(db, 'aprovada');
+  await pausarProjeto(parado);
+  assert.equal((await erroDe(dono('vendas_restante_cobrado', parado))).codigo, '55000');
+});
+
+test('encerrar por restante: sem a cobrança registrada recusa; 23h59 depois recusa; 24h00 depois aceita', async () => {
+  const c = await entregaEm(db, 'aprovada');
+  assert.deepEqual(await encerrarRestante(c), { ok: false, motivo: 'sem_cobranca' });
+  await cobradoHa(c, '23 hours 59 minutes');
+  assert.deepEqual(await encerrarRestante(c), { ok: false, motivo: 'cedo' });
+  assert.equal(await passoDe(c), 'aprovada', 'a recusa não mexe em nada');
+  /* a borda exata: dentro de UMA transação o relógio do banco não anda, então são 24h00m00s */
+  const codigo = await codigoDe(db, c);
+  const r = await db.transaction(async tx => {
+    await tx.query("update app.entregas set cobrado_em = now() - interval '24 hours' where conversa_id = $1", [c.conversa_id]);
+    return (await tx.query('select app.vendas_encerrar($1::jsonb) as r', [JSON.stringify({ org_slug: 'beyon-zero', codigo, motivo: 'restante' })])).rows[0].r;
+  });
+  assert.deepEqual(r, { ok: true });
+  const e = await um('select passo, encerrada_motivo, encerrada_em from app.entregas where conversa_id = $1', [c.conversa_id]);
+  assert.deepEqual([e.passo, e.encerrada_motivo], ['encerrada', 'restante']);
+  assert.ok(e.encerrada_em);
+  assert.equal((await um('select etapa from app.conversas where id = $1', [c.conversa_id])).etapa, 'encerrada');
+});
+
+test('encerrar por restante só vale na prévia APROVADA, mesmo com a cobrança antiga gravada', async () => {
+  for (const passo of ['material', 'producao', 'previa', 'ajustes', 'no_ar', 'suspensa']) {
+    const c = await entregaEm(db, passo);
+    await cobradoHa(c, '3 days');
+    assert.deepEqual(await encerrarRestante(c), { ok: false, motivo: 'nao_aprovada' }, passo);
+    assert.equal(await passoDe(c), passo);
+  }
+});
+
+test('encerrar por restante mantém as travas: recusa com o Pix aberto e com o restante pago', async () => {
+  const c = await entregaEm(db, 'aprovada');
+  await cobradoHa(c, '2 days');
+  await iniciarRestante(db, c);
+  assert.deepEqual(await encerrarRestante(c), { ok: false, motivo: 'pagamento_em_andamento' });
+  assert.equal(await passoDe(c), 'aprovada');
+  const pago = await entregaEm(db, 'aprovada');
+  await cobradoHa(pago, '2 days');
+  await aprovarRestante(db, await iniciarRestante(db, pago));
+  assert.deepEqual(await encerrarRestante(pago), { ok: false, motivo: 'restante_pago' });
+  assert.equal(await passoDe(pago), 'aprovada');
+});
+
+test('encerrar por restante recusa o que não é "só falta pagar": bloqueado, desistência pedida e pagamento em verificação', async () => {
+  const parado = await entregaEm(db, 'aprovada');
+  await cobradoHa(parado, '2 days');
+  await pausarProjeto(parado);
+  assert.deepEqual(await encerrarRestante(parado), { ok: false, motivo: 'bloqueada' });
+
+  const desistindo = await entregaEm(db, 'aprovada');
+  await cobradoHa(desistindo, '2 days');
+  assert.equal((await rpc('desistencia_preparar', { conversa_id: desistindo.conversa_id, visitante_id: desistindo.visitante_id })).ok, true);
+  assert.deepEqual(await encerrarRestante(desistindo), { ok: false, motivo: 'desistencia' });
+  assert.deepEqual(await dono('vendas_restante_cobrado', desistindo), { ok: false, motivo: 'desistencia' });
+
+  const estranho = await entregaEm(db, 'aprovada');
+  await cobradoHa(estranho, '2 days');
+  await semearSaldo(estranho, 'divergente');
+  assert.deepEqual(await encerrarRestante(estranho), { ok: false, motivo: 'em_verificacao' });
+  assert.equal(await passoDe(estranho), 'aprovada');
+});
+
+test('Pix do restante que cai DEPOIS de encerrar vira alerta para devolver, uma vez só', async () => {
+  const c = await entregaEm(db, 'aprovada');
+  const pix = await iniciarRestante(db, c);
+  await db.query("update app.tentativas_pagamento set status = 'expirada' where id = $1", [pix.t.tentativa_id]);
+  await cobradoHa(c, '2 days');
+  assert.deepEqual(await encerrarRestante(c), { ok: true });
+  const r = await aprovarRestante(db, pix);
+  assert.equal(r.duplicada, true);
+  assert.deepEqual(r.alerta, { codigo: await codigoDe(db, c), evento: 'restante_apos_encerrar', parcela: 'restante' });
+  assert.equal(await saldoDe(c), 'cancelado', 'o pedido continua encerrado: o dinheiro é para devolver');
+  assert.equal(await passoDe(c), 'encerrada');
+  assert.equal((await aprovarRestante(db, pix)).alerta, undefined, 'o aviso repetido do Mercado Pago não avisa de novo');
+});
+
+test('a fila do restante: só o que espera pagamento, com a hora a partir da qual dá para encerrar', async () => {
+  const nova = await entregaEm(db, 'aprovada');
+  const velha = await entregaEm(db, 'aprovada');
+  await cobradoHa(velha, '25 hours');
+  const pago = await entregaEm(db, 'aprovada');
+  await aprovarRestante(db, await iniciarRestante(db, pago));
+  const comPix = await entregaEm(db, 'aprovada');
+  await cobradoHa(comPix, '25 hours');
+  await iniciarRestante(db, comPix);
+  const r = await rpc('vendas_restante_lista', { org_slug: 'beyon-zero' });
+  const de = async c => { const cod = await codigoDe(db, c); return r.itens.find(i => i.codigo === cod); };
+  const n = await de(nova), v = await de(velha), x = await de(comPix);
+  assert.equal(await de(pago), undefined, 'pago não aparece');
+  assert.deepEqual([n.cobrado_em, n.pode_encerrar, n.pix_aberto], [null, false, false]);
+  assert.deepEqual([v.pode_encerrar, v.pix_aberto], [true, false]);
+  assert.equal(new Date(v.encerrar_a_partir) - new Date(v.cobrado_em), 24 * 3600e3);
+  assert.equal(x.pix_aberto, true);
+  assert.deepEqual(Object.keys(n.contato).sort(), ['nome', 'telefone']);
+  assert.equal(r.total, r.itens.length);
+});
+
+test('a cobrança, a fila e o encerrar por restante são só do servidor', async () => {
+  for (const f of ['vendas_restante_cobrado', 'vendas_restante_lista', 'vendas_encerrar', 'pagamentos_aplicar']) {
+    const r = await um(`select has_function_privilege('anon', 'app.${f}(jsonb)', 'execute') as anon, has_function_privilege('authenticated', 'app.${f}(jsonb)', 'execute') as auth,
+                               has_function_privilege('service_role', 'app.${f}(jsonb)', 'execute') as srv`);
+    assert.deepEqual([r.anon, r.auth, r.srv], [false, false, true], f);
+  }
+  const velha = await um("select has_function_privilege('service_role', 'app.pagamentos_aplicar_1120(jsonb)', 'execute') as srv");
+  assert.equal(velha.srv, false, 'a função de baixo não é chamável');
+});

@@ -52,23 +52,15 @@ test('o valor do restante: o do banco quando ele já o criou; senão total − e
   assert.equal(sem.BZRestante.valorDoRestante(pr, []), null, 'sem o módulo das contas da entrada, não cobra');
 });
 
-test('o aviso da tela (22/10: 3 dias do aviso "no ar", lembretes do dono no 2º e no 3º dia): nada antes do 2º dia; o 2º; o último dia; o fim; a suspensa; a frase da D4 fica sempre', () => {
-  assert.deepEqual(R.LEMBRETES, [2, 3]);
-  assert.equal(R.avisoDoRestante(null, 3, 'no_ar'), '', 'o aviso "no ar" ainda não foi registrado: a contagem não começou');
-  assert.equal(R.avisoDoRestante(undefined, 3, 'no_ar'), '');
-  assert.equal(R.avisoDoRestante(0, 3, 'no_ar'), ''); assert.equal(R.avisoDoRestante(1, 3, 'no_ar'), '');
-  assert.match(R.avisoDoRestante(2, 3, 'no_ar'), /Faltam 2 dias/);
-  assert.match(R.avisoDoRestante(3, 3, 'no_ar'), /último dia/); assert.doesNotMatch(R.avisoDoRestante(3, 3, 'no_ar'), /meia-noite|\d\s?h\b|horas/, 'o dono suspende na mão: nada de horário de corte automático');
-  for (const limite of [3, 4, 5, 6]) for (let d = 2; d < limite; d++) assert.match(R.avisoDoRestante(d, limite, 'no_ar'), new RegExp('^Faltam ' + (limite - d + 1) + ' dias '), 'nunca "Falta 1 dia": entre o 2º dia e o último são sempre 2 ou mais');
-  for (const dias of [4, 9]) {
-    assert.equal(R.avisoDoRestante(dias, 3, 'no_ar'), 'O prazo do restante terminou. O Pix está logo abaixo.');
-    assert.doesNotMatch(R.avisoDoRestante(dias, 3, 'no_ar'), /pague agora|sair do ar|sai do ar/i, 'sem pressão nem ameaça sem data');
-  }
-  assert.match(R.avisoDoRestante(12, 3, 'suspensa'), /saiu do ar/); assert.match(R.avisoDoRestante(12, 3, 'suspensa'), /quando o pagamento cair/i);
-  assert.match(R.avisoDoRestante(null, 3, 'suspensa'), /saiu do ar/, 'suspensa mostra o aviso mesmo sem a contagem');
+test('não existe saída do ar pelo restante: a tela não conta dias nem avisa que o site sai do ar', () => {
+  assert.equal(R.avisoDoRestante, undefined); assert.equal(R.LEMBRETES, undefined);
+  assert.doesNotMatch(FONTE.replace(/\/\*[\s\S]*?\*\//g, ''), /sai do ar|prazo do restante|não foi pago em/i);   /* (fora dos comentários) */
   assert.match(texto(NOAR), /Com o restante pago, o site vai ao ar e passa para uma conta no seu nome\./, '19/11: a nota do passo 4 é a da ordem nova');
   assert.doesNotMatch(texto(NOAR), /3 dias depois do nosso aviso/);
-  for (const d of [2, 3, 4]) assert.doesNotMatch(R.avisoDoRestante(d, 3, 'no_ar'), /\d+\s*horas|fique à vontade|solução|Prezad/i);
+  for (const passo of ['no_ar', 'suspensa']) for (const dias of [2, 3, 9]) {
+    const t = montar(); t.rest.atualizar(estado(passo, { site: { dias_do_aviso: dias } }));
+    assert.equal(t.E('o-noar-aviso').hidden, true, passo + ' dia ' + dias); assert.equal(t.E('o-noar-aviso').textContent, '');
+  }
 });
 
 test('dadosDoFim: as duas partes ✓ vêm do banco (entrada e restante pagos) e o total da proposta; sem as duas pagas, null', () => {
@@ -178,7 +170,7 @@ test('criar: no ar -> a seção aparece com o título, o endereço em textConten
   assert.equal(t.E('o-noar').hidden, false); assert.equal(t.E('o-fim').hidden, true);
   assert.equal(t.E('o-noar-titulo').textContent, 'Seu site está no ar'); assert.equal(t.E('o-noar-endereco').textContent, SITE);
   assert.equal(t.E('o-noar-abrir').hidden, false); assert.equal(t.E('o-noar-abrir').href, SITE);
-  assert.match(t.E('o-noar-aviso').textContent, /Faltam 2 dias/); assert.equal(t.E('o-noar-aviso').hidden, false);
+  assert.equal(t.E('o-noar-aviso').textContent, ''); assert.equal(t.E('o-noar-aviso').hidden, true, 'sem contagem de dias');
   assert.equal(t.E('o-noar').depois.length, 1); assert.equal(t.E('o-noar').depois[0], t.E('o-pagamento'));
   assert.equal(t.E('o-pagamento').hidden, false); assert.equal(t.E('o-pagamento').classes.has('is-restante'), true);
   assert.equal(t.E('o-pag-titulo').textContent, 'Falta o restante');
@@ -211,12 +203,10 @@ test('criar: o endereço que não passa na regra aparece só como texto, sem lin
   const t = montar(); t.rest.atualizar(estado('no_ar', { site: { url: SITE + '/' } })); assert.equal(t.E('o-noar-abrir').href, SITE, 'sem a barra final');
 });
 
-test('criar: o site que saiu do ar (suspensa) ainda cobra o restante: título, aviso e o mesmo Pix; no último dia o aviso diz meia-noite', () => {
+test('criar: o site que saiu do ar (suspensa) ainda cobra o restante: título e o mesmo Pix, sem contagem de dias', () => {
   const t = montar(); t.rest.atualizar(estado('suspensa', { site: { dias_do_aviso: 5 } }));
-  assert.equal(t.E('o-noar-titulo').textContent, 'Seu site saiu do ar'); assert.match(t.E('o-noar-aviso').textContent, /quando o pagamento cair/i);
+  assert.equal(t.E('o-noar-titulo').textContent, 'Seu site saiu do ar'); assert.equal(t.E('o-noar-aviso').hidden, true);
   assert.equal(t.E('o-pagamento').hidden, false); assert.deepEqual(t.chamadas, [['mostrar', 1800, 60, { metodos: ['pix'] }]]);
-  const u = montar(); u.rest.atualizar(estado('no_ar', { site: { dias_do_aviso: 3 } })); assert.match(u.E('o-noar-aviso').textContent, /último dia/);
-  u.rest.atualizar(estado('no_ar', { site: { dias_do_aviso: 1 } })); assert.equal(u.E('o-noar-aviso').hidden, true, 'o aviso sai quando a contagem não o justifica');
 });
 
 test('criar: fora do passo 4 (outra etapa, outro passo, sem entrega) a seção some, a classe do restante sai e o Pix não é pedido', () => {

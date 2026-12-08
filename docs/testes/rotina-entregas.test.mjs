@@ -1,5 +1,5 @@
 /* A ROTINA DIÁRIA E OS PRAZOS (PR 3b-3; spec §2.1, §5, §10; D4, D5): o alarme de prazo vencido (urgente: a regra devolve a entrada), 30 dias sem material (só enquanto o aviso de material parado não foi registrado),
-   os 3 dias do restante (vencido: mais de 3 dias desde o REGISTRO do aviso "no ar"), só com CONTAGEM; a lista de ajustes some 30 dias depois da última atividade; e a prévia parada há um ano NÃO muda de passo nem
+   nenhum alarme de prazo do restante (não há saída do ar por ele), só com CONTAGEM; a lista de ajustes some 30 dias depois da última atividade; e a prévia parada há um ano NÃO muda de passo nem
    gera alerta (D5); o pedido parado esperando o material (22/10) também NÃO muda de passo nem é encerrado. Sem cron novo.  PGlite real.  node --test */
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ const rodar = () => executar(new Request('http://x/api/rotinas?acao=diaria', { h
   { CRON_SECRET: CRON }, { banco: rpc, armazem: { remover: async () => {} }, metricas: null });
 const alertas = async () => (await db.query('select tipo, nivel, mensagem from app.alertas order by tipo')).rows;
 
-test('os três alarmes viram alerta (só contagem, sem dado pessoal); a prévia parada e o material parado há 400 dias NÃO geram nada e NÃO mudam de passo (D5 e 22/10)', async () => {
+test('os alarmes viram alerta (só contagem, sem dado pessoal); a prévia parada e o material parado há 400 dias NÃO geram nada e NÃO mudam de passo (D5 e 22/10)', async () => {
   const material = await entregaEm(db, 'material');
   await forcarEntrega(db, material, { prazo: JSON.stringify({ entrada_em: diasAtras(31) }) });
   /* 22/10: o pedido sem material, com o aviso de material parado já registrado, fica PARADO: sem alarme diário, sem prazo vencido, sem encerrar, sem publicar */
@@ -29,13 +29,9 @@ test('os três alarmes viram alerta (só contagem, sem dado pessoal); a prévia 
   /* 20/11 (dono): o prazo PARA na aprovação da prévia; aprovada, mesmo com o prazo de antes vencido, NÃO alarma (o restante pago é a única condição para ir ao ar) */
   const aprovada = await entregaEm(db, 'aprovada', { prazo: 5 });
   await forcarEntrega(db, aprovada, { prazo: JSON.stringify({ entrada_em: diasAtras(20), numero_em: diasAtras(20), conta_desde: diasAtras(20), pausas: [{ desde: diasAtras(18), ate: diasAtras(17) }] }) });
-  /* 22/10: o restante vale 3 dias do REGISTRO do aviso "no ar": passou do 3º dia, conta; no 3º dia, ou sem o aviso registrado, não */
+  /* não há saída do ar pelo restante: a entrega antiga no ar há dias, com o aviso registrado, não alarma */
   const noAr = await entregaEm(db, 'no_ar');
   await forcarEntrega(db, noAr, { no_ar_em: diasAtras(11), aviso_no_ar_feito_em: diasAtras(4) });
-  const noTerceiroDia = await entregaEm(db, 'no_ar');
-  await forcarEntrega(db, noTerceiroDia, { aviso_no_ar_feito_em: diasAtras(3) });
-  const semAviso = await entregaEm(db, 'no_ar');
-  await forcarEntrega(db, semAviso, { no_ar_em: diasAtras(30) });
   const parada = await entregaEm(db, 'previa');
   await forcarEntrega(db, parada, { previa_em: diasAtras(400), prazo: JSON.stringify({ entrada_em: diasAtras(400), numero_em: diasAtras(400), conta_desde: diasAtras(400), pausas: [{ desde: diasAtras(399), ate: null }] }) });
   await db.query("update app.entregas set updated_at = now() - interval '400 days' where conversa_id = $1", [parada.conversa_id]);
@@ -46,7 +42,7 @@ test('os três alarmes viram alerta (só contagem, sem dado pessoal); a prévia 
   const por = Object.fromEntries((await alertas()).map(a => [a.tipo, a]));
   assert.equal(por.prazo_vencido.nivel, 'urgente'); assert.match(por.prazo_vencido.mensagem, /^1 entrega\(s\) com o prazo vencido/, 'só a em produção: a aprovada tem o prazo parado');
   assert.equal(por.material_30_dias.nivel, 'aviso'); assert.match(por.material_30_dias.mensagem, /^1 pedido\(s\) com 30 dias ou mais sem o material/, 'só o que ainda não teve o aviso de material parado');
-  assert.equal(por.restante_3_dias.nivel, 'urgente'); assert.match(por.restante_3_dias.mensagem, /^1 site\(s\) com o prazo de 3 dias do restante vencido/);
+  assert.equal(por.restante_3_dias, undefined, 'o alerta da regra antiga não é mais criado');
   for (const a of Object.values(por)) assert.ok(!/BZ-|@|\d{8}/.test(a.mensagem), 'só contagem, nada pessoal: ' + a.mensagem);
   const depois = (await db.query('select conversa_id, passo, rodadas_usadas from app.entregas order by conversa_id')).rows;
   assert.deepEqual(depois, antes, 'a rotina não mudou o passo de ninguém (D5): nem encerrou o pedido parado esperando o material (22/10)');

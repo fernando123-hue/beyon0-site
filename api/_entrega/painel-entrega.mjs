@@ -13,8 +13,8 @@ import { abrirPausa, iniciarPrazo, calcularEntregarAte, isoNoFuso, diasCorridosD
 import { LIMITES } from './alarmes.mjs';
 import ESQ from '../../js/orcamento-material-esquema.js';
 
-export const MOTIVOS_DE_ENCERRAR = Object.freeze(['desistencia', 'atraso', 'producao_manual', 'outro']);   /* lista fechada: nunca "sem resposta" (D5) e, desde 22/10, nunca "sem_material" */
-export const MOMENTOS_DE_AVISO = Object.freeze(['previa', 'no_ar', 'material_parado', 'material_apagar', 'restante_lembrete_1', 'restante_lembrete_2']);
+export const MOTIVOS_DE_ENCERRAR = Object.freeze(['desistencia', 'atraso', 'producao_manual', 'outro', 'restante']);   /* lista fechada: nunca "sem resposta" (D5) e, desde 22/10, nunca "sem_material"; "restante" = aprovou e não pagou (nunca sozinho) */
+export const MOMENTOS_DE_AVISO = Object.freeze(['previa', 'no_ar', 'material_parado', 'material_apagar']);
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const FALHA = () => json({ erro: 'Banco não configurado.' }, 503);   /* (uma resposta nova a cada uso: o corpo de uma Response só se lê uma vez) */
 
@@ -45,8 +45,6 @@ const MOTIVO_RECUSA = {
   endereco: 'O endereço não vale (o banco recusou).',
   estado: 'O material já não está em rascunho.',
   pagamento_em_andamento: 'Há um Pix do restante em andamento: espere ele expirar (30 minutos) ou cancele no Mercado Pago, e tente de novo.',
-  sem_aviso: 'O aviso "seu site está no ar" ainda não foi registrado: os 3 dias do restante só contam a partir dele (aviso BZ-… no-ar).',
-  fora_do_ar: 'O site não está no ar: o lembrete do restante só existe com o site no ar.',
   dispensar: 'O número já está autorizado: o caminho é dispensar o material (dispensar BZ-…), não o aviso de material parado.',
   ja: 'Isso já foi registrado.',
   restante_pago: 'O restante deste pedido já foi pago: estorne o restante no Mercado Pago antes de encerrar (o pedido não fecha com o valor inteiro recebido e sem entrega).',
@@ -62,11 +60,22 @@ function recusar(r, frases = {}) {
   const motivo = r && r.motivo;
   return json({ erro: frases[motivo] || MOTIVO_RECUSA[motivo] || RECUSA_GENERICA }, motivo === 'endereco' ? 422 : 409);
 }
-/* "ainda cedo" por momento: o aviso de material parado é do limite de LIMITES.material_dias depois da entrada; os lembretes, do 2º e do 3º dia depois do aviso "no ar" */
+/* encerrar por restante não pago (e registrar a cobrança, que vem antes): as recusas do banco com a frase de quem está no painel */
+const FRASES_RESTANTE = Object.freeze({
+  nao_aprovada: 'Encerrar por restante só vale com a prévia aprovada e o restante em aberto.',
+  sem_cobranca: 'Antes registre a cobrança do restante: as 24 horas contam a partir dela.',
+  cedo: 'Ainda não: só 24 horas depois da cobrança registrada.',
+  desistencia: 'O cliente pediu para desistir e o pedido não fechou. Confira no Mercado Pago se a entrada voltou (se não voltou, devolva) e depois encerre pelo terminal, com o motivo desistência (encerrar BZ-… desistencia).',
+  em_verificacao: 'Há um pagamento do restante em verificação: confira no Mercado Pago antes de encerrar.',
+  restante_pago: 'O restante deste pedido já foi pago.',
+  bloqueada: BLOQUEADA,
+  ja: 'A cobrança deste pedido já foi registrada.'
+});
+const LEMBRETE_DEVOLUCAO = 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações.';
+const LEMBRETE_RESTANTE = 'Guarde a sua cópia de trabalho (o site e o material), fora do Supabase, por 6 meses: o cliente pode voltar pagando só o restante.';
+/* "ainda cedo" do dispensar e do aviso de material parado: os dois contam LIMITES.material_dias depois da entrada */
 const fraseDoDia30 = dias => 'Ainda não: só depois de ' + LIMITES.material_dias + ' dias da entrada (hoje são ' + dias + ').';
-const fraseCedo = (momento, dias) => momento === 'restante_lembrete_1' ? 'Ainda não: o lembrete do 2º dia só vale a partir do 2º dia depois do aviso do site no ar (hoje são ' + dias + ').'
-  : momento === 'restante_lembrete_2' ? 'Ainda não: o último lembrete é do 3º dia depois do aviso do site no ar (hoje são ' + dias + ').'
-  : 'O aviso de material parado é a partir do dia ' + LIMITES.material_dias + ' depois da entrada (captação: o aviso só vale depois desse dia; hoje são ' + dias + ').';
+const fraseCedo = dias => 'O aviso de material parado é a partir do dia ' + LIMITES.material_dias + ' depois da entrada (captação: o aviso só vale depois desse dia; hoje são ' + dias + ').';
 
 /* o aviso prévio do apagamento do material (22/10, projeto parado há 5 meses): as recusas do banco com a frase certa (as de material parado falariam da entrada) */
 const FRASES_APAGAR = Object.freeze({
@@ -138,26 +147,30 @@ export function criarAcoesDoDono(env) {
       } catch (e) { return erroDoBanco(e, 'no ar', { prazo: true }); }
     },
 
-    async suspender(codigo) {
-      if (!rpc) return FALHA();
-      try {
-        const r = await rpc('vendas_suspender', base(codigo));
-        if (r && r.ok) {
-          return json({ ok: true, lembretes: r.lembretes, aviso: r.lembretes >= 2 ? 'Suspenso no site. Tire o site do ar pela captação.'
-            : 'Suspenso no site. ATENÇÃO: só ' + r.lembretes + ' dos 2 lembretes do restante (2º e 3º dia) foram registrados; a captação só deixa tirar o site do ar com os 2. Tire o site do ar pela captação.' });
-        }
-        if (r && r.motivo === 'cedo') return json({ erro: 'Ainda não: o aviso do site no ar foi há ' + r.dias + ' dia(s). O site só sai do ar à 00:00 depois do 3º dia (D4, 22/10).' }, 409);
-        return recusar(r);
-      } catch (e) { return erroDoBanco(e, 'suspender'); }
-    },
-
     async encerrar(codigo, bruto) {
       if (!rpc) return FALHA();
       if (!MOTIVOS_DE_ENCERRAR.includes(bruto.motivo)) return json({ erro: 'Motivo fora da lista: ' + MOTIVOS_DE_ENCERRAR.join(', ') + '. Não existe encerrar por silêncio do cliente (D5).' }, 400);
       try {
         const r = await rpc('vendas_encerrar', { ...base(codigo), motivo: bruto.motivo });
-        return r && r.ok ? json({ ok: true, lembrete: 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações.' }) : recusar(r);
+        const porRestante = bruto.motivo === 'restante';
+        if (r && r.ok) return json({ ok: true, lembrete: porRestante ? LEMBRETE_RESTANTE : LEMBRETE_DEVOLUCAO });
+        return recusar(r, porRestante ? FRASES_RESTANTE : {});
       } catch (e) { return erroDoBanco(e, 'encerrar'); }
+    },
+
+    async restanteCobrado(codigo) {
+      if (!rpc) return FALHA();
+      try {
+        const r = await rpc('vendas_restante_cobrado', base(codigo));
+        return r && r.ok ? json({ ok: true }) : recusar(r, FRASES_RESTANTE);
+      } catch (e) { return erroDoBanco(e, 'cobrança do restante'); }
+    },
+
+    /* quem aprovou a prévia e ainda não pagou o restante: o contato é para o dono cobrar; nada aqui encerra */
+    async restante() {
+      if (!rpc) return FALHA();
+      try { const r = await rpc('vendas_restante_lista', { org_slug: ORG }); return json({ itens: r.itens || [], total: r.total || 0 }); }
+      catch (e) { console.error('[painel] restante:', e && e.codigo); return json({ erro: 'Não deu para ler os restantes agora.' }, 500); }
     },
 
     async dispensar(codigo) {
@@ -189,13 +202,8 @@ export function criarAcoesDoDono(env) {
       try {
         const r = await rpc('vendas_aviso_feito', { ...base(codigo), momento: bruto.momento });
         if (r && r.ok) return json({ ok: true });
-        return recusar(r, bruto.momento === 'material_apagar' ? FRASES_APAGAR : { cedo: fraseCedo(bruto.momento, r && r.dias), estado: 'O aviso de material parado só existe enquanto o cliente ainda não enviou o material (passo "material").' });
+        return recusar(r, bruto.momento === 'material_apagar' ? FRASES_APAGAR : { cedo: fraseCedo(r && r.dias), estado: 'O aviso de material parado só existe enquanto o cliente ainda não enviou o material (passo "material").' });
       } catch (e) { return erroDoBanco(e, 'aviso'); }
-    },
-
-    async religado(codigo) {
-      if (!rpc) return FALHA();
-      try { await rpc('vendas_religado', base(codigo)); return json({ ok: true }); } catch (e) { return erroDoBanco(e, 'religado'); }
     },
 
     /* a fila dos avisos da D1: o contato vai para o painel montar a mensagem (e o link de retomada de uso único, pelo `link_retomada` que já existe) */

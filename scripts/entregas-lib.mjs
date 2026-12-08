@@ -49,8 +49,8 @@ const dias = d => (d == null ? '' : paraTerminal(d, 10) + ' d');
 const diaDe = v => { try { return diaNoFuso(v); } catch { return paraTerminal(v, 40); } };
 const instanteOk = v => typeof v === 'string' && Number.isFinite(Date.parse(v));
 const prazoLegivel = p => !!p && typeof p === 'object' && instanteOk(p.conta_desde) && (p.pausas === undefined || (Array.isArray(p.pausas) && p.pausas.every(x => x && instanteOk(x.desde) && (x.ate === null || instanteOk(x.ate)))));
-const MOTIVOS = ['desistencia', 'atraso', 'producao_manual', 'outro'];   /* = api/_entrega/painel-entrega.mjs (lista fechada; nunca "sem resposta": D5, e desde 22/10 nunca "sem_material") */
-const MOMENTOS = { previa: 'previa', 'no-ar': 'no_ar', 'material-parado': 'material_parado', 'material-apagar': 'material_apagar', 'lembrete-1': 'restante_lembrete_1', 'lembrete-2': 'restante_lembrete_2' };
+const MOTIVOS = ['desistencia', 'atraso', 'producao_manual', 'outro', 'restante'];   /* = api/_entrega/painel-entrega.mjs (lista fechada; nunca "sem resposta": D5, e desde 22/10 nunca "sem_material") */
+const MOMENTOS = { previa: 'previa', 'no-ar': 'no_ar', 'material-parado': 'material_parado', 'material-apagar': 'material_apagar' };
 const EXPLICACAO_DO_AVISO = { 'material-apagar': 'Aviso registrado. O material só é apagado quando o projeto completar 6 meses parado e 30 dias depois deste aviso; se o cliente mexer no material antes, a contagem recomeça e será preciso avisar de novo.' };
 const validarCodigo = codigo => { if (!CODIGO.test(String(codigo))) throw new Error('Código inválido: BZ- e mais 5 letras ou números.'); };
 const acao = (buscar, origem, chave, corpo) => painel(buscar, origem, chave, '/api/painel', { method: 'POST', body: JSON.stringify(corpo) });
@@ -95,22 +95,8 @@ export function alertasDe(it, agora = new Date()) {
   else if (it.passo === 'aprovada') a.push(it.restante_pago ? 'o restante foi pago: ponha o site no ar (no-ar ' + it.codigo + ' <endereço>)' : 'esperando o cliente pagar o restante (a cobrança abriu quando ele aprovou a prévia): o site só vai ao ar com ele pago');
   if (it.passo === 'previa') a.push('esperando o cliente há ' + (it.dias_na_previa == null ? '?' : paraTerminal(it.dias_na_previa, 10)) + ' dia(s): o projeto para até ele responder (D5). Nada a fazer; não aprova nem encerra por silêncio');
   if (it.aviso_previa_pendente) a.push('avisar o cliente: prévia pronta (painel, Avisos, com o link de uso único)');
-  if (it.aviso_no_ar_pendente && it.passo === 'no_ar') a.push('avisar o cliente: site no ar (painel, Avisos, com o link de uso único). Os 3 dias do restante só começam a contar quando você registrar este aviso');
-  /* (22/10) o restante vale 3 dias do REGISTRO do aviso "no ar" (o dia do aviso é o dia 0): lembretes no 2º e no 3º dia; à 00:00 depois do 3º dia o site sai do ar */
-  if (it.passo === 'no_ar' && it.dias_do_aviso != null) {
-    const d = it.dias_do_aviso, l1 = !!it.lembrete_restante_1_em, l2 = !!it.lembrete_restante_2_em;
-    if (d > 3) {
-      a.push('o prazo de 3 dias do restante venceu (passou da 00:00 depois do 3º dia do aviso): suspender (suspender ' + it.codigo + ') e tirar o site do ar pela captação'
-        + (l1 && l2 ? '' : '. Faltou registrar ' + (!l1 && !l2 ? 'os 2 lembretes' : !l1 ? 'o lembrete do 2º dia' : 'o último lembrete') + ': a captação só deixa tirar o site do ar com os 2'));
-    } else {
-      if (d >= 2 && !l1) a.push('mandar o lembrete do restante (2º dia) e registrar (painel, Avisos)');
-      if (d >= 3 && !l2) a.push('mandar o último lembrete do restante (3º dia) e registrar (painel, Avisos); depois da 00:00 o site sai do ar');
-    }
-  }
-  if (it.passo === 'suspensa') a.push('site suspenso: quando o restante cair, religar pela captação e marcar (religado ' + it.codigo + ')');
-  if (it.passo === 'concluida' && it.religar_pendente) a.push('o restante caiu com o site suspenso: religar o site pela captação e marcar (religado ' + it.codigo + ')');
   /* (revisão B) o site já está no ar e o restante foi pago, mas a passagem para a conta do cliente é manual e não tem marca no banco: o item fica na lista por 30 dias depois de concluído */
-  if (it.passo === 'concluida' && !it.religar_pendente) a.push('o site está no ar: passe o site para a conta no nome do cliente e mande o passo a passo (o item sai desta lista 30 dias depois de concluído)');
+  if (it.passo === 'concluida') a.push('o site está no ar: passe o site para a conta no nome do cliente e mande o passo a passo (o item sai desta lista 30 dias depois de concluído)');
   return a;
 }
 
@@ -122,8 +108,6 @@ export function proximoComando(it, raiz) {
   if (it.passo === 'producao' && it.cliente_captacao) return 'na captação: montar, checklist, enviar-versao e a revisão; depois: ' + sh(`previa ${it.codigo} <endereço da prévia>`);
   if (it.passo === 'ajustes') return sh(`ajustes ${it.codigo} --destino "<pasta>/${it.codigo}-ajustes"`) + '; refeita a versão e revisada: ' + sh(`previa ${it.codigo} <endereço da prévia>`);
   if (it.passo === 'aprovada') return it.restante_pago ? sh(`no-ar ${it.codigo} <endereço do site>`) : null;   /* (19/11) sem o restante pago o site não vai ao ar */
-  if (it.passo === 'no_ar' && it.dias_do_aviso > 3) return sh(`suspender ${it.codigo}`);   /* passou da 00:00 depois do 3º dia do aviso "no ar" */
-  if (it.passo === 'concluida' && it.religar_pendente) return sh(`religado ${it.codigo}`);
   return null;   /* esperando o cliente (material, prévia, o restante); ou já importado */
 }
 
@@ -200,7 +184,6 @@ export async function colocarNoAr({ base, chave, buscar = fetch, codigo, url, pe
   await acao(buscar, origem, chave, { no_ar: codigo, url });
   return 'No ar e pedido concluído. O aviso de "site no ar" está no painel (Avisos); depois, passe o site para a conta no nome do cliente.';
 }
-export async function suspender({ base, chave, buscar = fetch, codigo }) { const { origem } = ambiente(base, chave); validarCodigo(codigo); const r = await acao(buscar, origem, chave, { suspender: codigo }); return (r && r.aviso && paraTerminal(r.aviso, 400)) || 'Suspenso no site. Tire o site do ar pela captação (suspender).'; }
 /* (B3) encerrar e dispensar não têm volta para o cliente: como o no-ar, o dono lê o pedido e a ação ANTES e digita o código sorteado (ENCERRAR-XXXX / DISPENSAR-XXXX). Resposta errada,
    vazia ou terminal fechado = nenhuma chamada ao servidor. O passo ATUAL do pedido não é consultado (seria uma chamada antes da confirmação): mostra-se a mudança de passo que a ação faz. */
 export async function encerrar({ base, chave, buscar = fetch, codigo, motivo, perguntar, gerar = () => codigoAleatorio('ENCERRAR-'), saida = console.log }) {
@@ -222,11 +205,10 @@ export async function dispensar({ base, chave, buscar = fetch, codigo, perguntar
 }
 export async function registrarAviso({ base, chave, buscar = fetch, codigo, momento }) {
   const { origem } = ambiente(base, chave); validarCodigo(codigo);
-  if (!Object.hasOwn(MOMENTOS, momento)) throw new Error('Momento inválido: previa, no-ar, material-parado, material-apagar, lembrete-1 ou lembrete-2.');
+  if (!Object.hasOwn(MOMENTOS, momento)) throw new Error('Momento inválido: previa, no-ar, material-parado ou material-apagar.');
   await acao(buscar, origem, chave, { aviso_feito: codigo, momento: MOMENTOS[momento] });
   return EXPLICACAO_DO_AVISO[momento] || 'Aviso registrado.';
 }
-export async function religado({ base, chave, buscar = fetch, codigo }) { const { origem } = ambiente(base, chave); validarCodigo(codigo); await acao(buscar, origem, chave, { religado: codigo }); return 'Marcado como religado.'; }
 
 /* a lista de ajustes do cliente, como DADO na moldura do briefing (a produção nunca a lê como instrução); a pasta tem de estar vazia.
    O telefone/WhatsApp e o e-mail DO SITE (M3, 22/10) vêm à parte, como dado estruturado, em contato-do-site.json: o formato é conferido DE NOVO aqui (a mesma regra da tela, do servidor e do banco)

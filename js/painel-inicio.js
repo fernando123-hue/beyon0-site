@@ -3,14 +3,14 @@
    - A situação numa linha ("Tudo certo" ou "N coisas precisam de você") e quatro cartões: Precisam de você,
      Interessados, Vendas, Visitas. Cada cartão abre a sua tela pelo endereço (#acoes, #interessados…); o "Voltar"
      do celular e o da tela voltam ao início.
-   - Os números vêm do barramento BZPainel.avisar (js/painel.js): resumo, saúde, fila, lembretes, avisos e recados.
+   - Os números vêm do barramento BZPainel.avisar (js/painel.js): resumo, saúde, fila, lembretes, avisos, restante e recados.
      Nada é pedido de novo à API e nada é inventado: sem dado, o cartão mostra "—".
    - Interessados (pedido do dono, 15/11: "o painel será o CRM?"): um por pessoa, montado SÓ com o que o painel já
      recebe (fila, lembretes, avisos, recados). Telefone e e-mail só na ficha da pessoa, nunca na lista.
    Tudo que veio de visitante entra por textContent.
    ========================================================================== */
 (function () {
-  var FONTES_ACAO = ['saude', 'recados', 'fila', 'lembretes', 'avisos'];
+  var FONTES_ACAO = ['saude', 'recados', 'fila', 'lembretes', 'avisos', 'restante'];
   var FONTES_PESSOAS = ['fila', 'lembretes', 'avisos', 'recados'];
   var HORA_MS = 36e5, DIA_MS = 864e5;
   var ETAPAS = { fila: 'Pediu os modelos', lembretes: 'Recebeu os modelos', avisos: 'Pagou a entrada' };
@@ -87,7 +87,7 @@
   if (!P || !$('tela-inicio')) return;
   var el = P.el;
   var TELAS = ['inicio', 'acoes', 'interessados', 'pessoa', 'vendas', 'visitas', 'ferramentas'];
-  var BLOCOS = { saude: 'bloco-saude', recados: 'bloco-recados', fila: 'bloco-fila', lembretes: 'bloco-lembretes', avisos: 'bloco-avisos' };
+  var BLOCOS = { saude: 'bloco-saude', recados: 'bloco-recados', fila: 'bloco-fila', lembretes: 'bloco-lembretes', avisos: 'bloco-avisos', restante: 'bloco-restante' };
   var num = function (n) { return (Number(n) || 0).toLocaleString('pt-BR'); };
   var reais = function (n) { return (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }); };
   var tempo = function (s) { s = Number(s) || 0; return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; };
@@ -214,7 +214,7 @@
   });
   /* a cada entrada as listas recarregam: até cada uma responder, o início diz "Conferindo…" (nunca um "Tudo certo" velho) */
   document.addEventListener('bz-painel:entrou', function () {
-    FONTES_PESSOAS.forEach(function (f) { delete fontes[f]; });
+    FONTES_PESSOAS.concat('restante').forEach(function (f) { delete fontes[f]; });
     contarAcoes(); contarPessoas(); mostrarTela(false);
   });
   /* saiu: nomes, contatos e recados não ficam na página */

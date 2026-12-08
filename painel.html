@@ -112,12 +112,20 @@
           <div id="lembretes"></div>
         </section>
 
-        <!-- os AVISOS (js/painel-entregas.js, PR 3b-3c): prévia pronta, site no ar, material parado, aviso antes de apagar o material e os 2 lembretes do restante; vêm de ?fila=avisos -->
+        <!-- os AVISOS (js/painel-entregas.js, PR 3b-3c): prévia pronta, site no ar, material parado, aviso antes de apagar o material; vêm de ?fila=avisos -->
         <section class="pn__bloco" aria-labelledby="t-avisos" id="bloco-avisos" hidden>
           <div class="pn__cabeca"><h3 id="t-avisos" tabindex="-1">Avisos para mandar</h3><button class="pn__atualizar" type="button" id="avisos-atualizar">Atualizar</button></div>
-          <details class="pn__como"><summary>Como funciona</summary><p class="pn__ajuda">Prévia pronta, site no ar, material parado e o restante. Cada aviso tem a mensagem pronta e um link novo para o cliente. Toque em "Preparar", copie a mensagem, abra a conversa, cole e envie; depois toque em "Já avisei". Já mandou o link? Não prepare de novo: o novo invalida o que o cliente recebeu.</p></details>
+          <details class="pn__como"><summary>Como funciona</summary><p class="pn__ajuda">Prévia pronta, site no ar e material parado. Cada aviso tem a mensagem pronta e um link novo para o cliente. Toque em "Preparar", copie a mensagem, abra a conversa, cole e envie; depois toque em "Já avisei". Já mandou o link? Não prepare de novo: o novo invalida o que o cliente recebeu.</p></details>
           <p class="pn__estado" id="avisos-estado" role="status"></p>
           <div id="avisos"></div>
+        </section>
+
+        <!-- o RESTANTE não pago (js/painel-restante.js): aprovou a prévia e não pagou; registrar a cobrança e, 24 h depois, encerrar; vem de ?fila=restante -->
+        <section class="pn__bloco" aria-labelledby="t-restante" id="bloco-restante" hidden>
+          <div class="pn__cabeca"><h3 id="t-restante" tabindex="-1">Restante em aberto</h3><button class="pn__atualizar" type="button" id="restante-atualizar">Atualizar</button></div>
+          <details class="pn__como"><summary>Como funciona</summary><p class="pn__ajuda">Quem aprovou a prévia e ainda não pagou o restante. Cobre o cliente e toque em "Registrar cobrança": ele tem 24 horas. Sem o pagamento, aparece "Encerrar por restante". Nada encerra sozinho. Encerrado, guarde a sua cópia de trabalho (site e material) por 6 meses; no Supabase o material sai em 30 dias.</p></details>
+          <p class="pn__estado" id="restante-estado" role="status"></p>
+          <div id="restante"></div>
         </section>
       </section>
 
@@ -243,6 +251,7 @@
   <script src="js/painel-fila.js" defer></script>
   <script src="js/painel-lembretes.js" defer></script>
   <script src="js/painel-entregas.js" defer></script>
+  <script src="js/painel-restante.js" defer></script>
   <script src="js/painel-recados.js" defer></script>
   <script src="js/painel-atendente.js" defer></script>
   <script src="js/painel-teste-pix.js" defer></script>

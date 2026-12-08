@@ -455,10 +455,12 @@ test('avisos (enviador): falha do banco não derruba a rodada; o orçamento esgo
 
 test('avisos (enviador): o e-mail de cada momento tem o assunto e o link no corpo; momento desconhecido não monta', () => {
   const link = 'https://beyonzero.com.br/orcamento#retomar=abc';
-  for (const m of ['previa', 'no_ar', 'material_parado', 'material_apagar', 'restante_lembrete_1', 'restante_lembrete_2']) {
-    const a = montarAviso({ momento: m, passo: m === 'no_ar' ? 'no_ar' : 'previa' }, link);
+  for (const m of ['previa', 'no_ar', 'material_parado', 'material_apagar']) {
+    const a = montarAviso({ momento: m, passo: m === 'no_ar' ? 'concluida' : 'previa' }, link);
     assert.ok(a && a.assunto && a.texto.includes(link) && a.html.includes(link), m);
   }
+  /* a regra antiga (o site sai do ar 3 dias depois) acabou: nenhum e-mail dela pode ser montado */
+  for (const m of ['restante_lembrete_1', 'restante_lembrete_2', 'no_ar']) assert.equal(montarAviso({ momento: m, passo: 'no_ar' }, link), null, m);
   assert.equal(montarAviso({ momento: 'qualquer' }, link), null);
 });
 

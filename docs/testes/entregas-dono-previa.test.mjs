@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publicarPrevia, colocarNoAr, suspender, encerrar, dispensar, registrarAviso, religado, baixarAjustes, alertasDe, proximoComando, listar } from '../../scripts/entregas-lib.mjs';
+import * as LIB from '../../scripts/entregas-lib.mjs';
+import { publicarPrevia, colocarNoAr, encerrar, dispensar, registrarAviso, baixarAjustes, alertasDe, proximoComando, listar } from '../../scripts/entregas-lib.mjs';
 import { executar } from '../../scripts/entregas.mjs';
 
 const CHAVE = 'k'.repeat(40), BASE = 'http://127.0.0.1:8899', RAIZ = '/repo';
@@ -53,19 +54,19 @@ test('encerrar: o motivo é da lista fechada e é conferido ANTES da rede ("sem 
   const f = falso();
   for (const ruim of ['sem_resposta', 'silencio', 'sem_material', '', undefined]) await assert.rejects(encerrar({ ...comum(f), codigo: COD, motivo: ruim }), /motivo/i, String(ruim));
   assert.equal(f.chamadas.length, 0);
-  for (const bom of ['desistencia', 'atraso', 'producao_manual', 'outro']) await encerrar({ ...comum(f), codigo: COD, motivo: bom, ...sim('ENCERRAR-AB3D') });
-  assert.deepEqual(f.chamadas.map(c => c.corpo.motivo), ['desistencia', 'atraso', 'producao_manual', 'outro']);
+  for (const bom of ['desistencia', 'atraso', 'producao_manual', 'outro', 'restante']) await encerrar({ ...comum(f), codigo: COD, motivo: bom, ...sim('ENCERRAR-AB3D') });
+  assert.deepEqual(f.chamadas.map(c => c.corpo.motivo), ['desistencia', 'atraso', 'producao_manual', 'outro', 'restante']);
 });
 
-test('suspender, dispensar, aviso e religado: cada um é um POST com a chave certa', async () => {
+test('dispensar e aviso: cada um é um POST com a chave certa; suspender, religado e os lembretes do restante não existem mais', async () => {
   const f = falso();
-  await suspender({ ...comum(f), codigo: COD }); await dispensar({ ...comum(f), codigo: COD, ...sim('DISPENSAR-AB3D') });
-  for (const m of ['material-parado', 'no-ar', 'lembrete-1', 'lembrete-2']) await registrarAviso({ ...comum(f), codigo: COD, momento: m });
-  await religado({ ...comum(f), codigo: COD });
-  assert.deepEqual(f.chamadas.map(c => c.corpo), [{ suspender: COD }, { material_dispensar: COD }, { aviso_feito: COD, momento: 'material_parado' }, { aviso_feito: COD, momento: 'no_ar' },
-    { aviso_feito: COD, momento: 'restante_lembrete_1' }, { aviso_feito: COD, momento: 'restante_lembrete_2' }, { religado: COD }]);
-  await assert.rejects(registrarAviso({ ...comum(f), codigo: COD, momento: 'qualquer' }), /momento/i);
+  await dispensar({ ...comum(f), codigo: COD, ...sim('DISPENSAR-AB3D') });
+  for (const m of ['material-parado', 'no-ar']) await registrarAviso({ ...comum(f), codigo: COD, momento: m });
+  assert.deepEqual(f.chamadas.map(c => c.corpo), [{ material_dispensar: COD }, { aviso_feito: COD, momento: 'material_parado' }, { aviso_feito: COD, momento: 'no_ar' }]);
+  for (const momento of ['qualquer', 'lembrete-1', 'lembrete-2']) await assert.rejects(registrarAviso({ ...comum(f), codigo: COD, momento }), /momento/i, momento);
   await assert.rejects(registrarAviso({ ...comum(f), codigo: COD, momento: 'ultimo-material' }), /momento/i, '22/10: o "último aviso" não existe mais');
+  await assert.rejects(registrarAviso({ ...comum(f), codigo: COD, momento: 'qualquer' }), e => !/lembrete/.test(e.message), 'a recusa não oferece os lembretes que não existem');
+  assert.equal(LIB.suspender, undefined); assert.equal(LIB.religado, undefined);
 });
 
 test('dispensar: lembra de importar SEM --completo e mostra a data real da marcação da autorização (B5)', async () => {
@@ -76,7 +77,7 @@ test('dispensar: lembra de importar SEM --completo e mostra a data real da marca
 
 test('a chave do painel só vai para o site (BZ_BASE): outro endereço é recusado antes de qualquer chamada', async () => {
   const f = falso();
-  await assert.rejects(suspender({ base: 'https://evil.example.com', chave: CHAVE, buscar: f.buscar, codigo: COD }), /BZ_BASE/);
+  await assert.rejects(publicarPrevia({ base: 'https://evil.example.com', chave: CHAVE, buscar: f.buscar, codigo: COD, url: 'https://v1.bz-c-k7m3qa.pages.dev' }), /BZ_BASE/);
   assert.equal(f.chamadas.length, 0);
 });
 
@@ -138,21 +139,10 @@ test('alertas por passo: 30 dias sem material (dispensar com a autorização exp
   const bloqMaterial = alertasDe(base({ passo: 'material', dias_desde_entrada: 200, apagar_material_devido: true, bloqueada: true }), HOJE);
   assert.equal(bloqMaterial.length, 1, 'bloqueada: uma linha só, sem sugerir o que o banco recusa'); assert.match(bloqMaterial[0], /BLOQUEADA/);
   assert.deepEqual(alertasDe(base({ passo: 'producao', prazo_dias: 5, prazo: { conta_desde: '2026-10-01T12:00:00-04:00', pausas: [{ desde: '2026-10-05T12:00:00-04:00', ate: null }] } }), HOJE), [], 'pausa aberta: não vence');
-  /* 22/10: o restante vale 3 dias do REGISTRO do aviso "no ar"; lembretes no 2º e no 3º dia; à 00:00 depois do 3º dia o site sai do ar */
-  const noAr = extra => base({ passo: 'no_ar', ...extra });
-  const pendente = alertasDe(noAr({ aviso_no_ar_pendente: true }), HOJE).join(' ');
-  assert.match(pendente, /avisar o cliente: site no ar/); assert.match(pendente, /só começam a contar quando você registrar/);
-  const suspensaComAviso = alertasDe(base({ passo: 'suspensa', aviso_no_ar_pendente: true }), HOJE).join(' ');
-  assert.ok(!/site no ar/.test(suspensaComAviso), 'suspensa: o terminal não manda avisar "site no ar": ' + suspensaComAviso);
-  assert.match(suspensaComAviso, /site suspenso/);
-  assert.deepEqual(alertasDe(noAr({ dias_do_aviso: 1 }), HOJE), [], 'dia 1: nada');
-  assert.match(alertasDe(noAr({ dias_do_aviso: 2 }), HOJE).join(' '), /lembrete do restante \(2º dia\)/);
-  assert.match(alertasDe(noAr({ dias_do_aviso: 3, lembrete_restante_1_em: 'x' }), HOJE).join(' '), /último lembrete do restante \(3º dia\)/);
-  assert.deepEqual(alertasDe(noAr({ dias_do_aviso: 3, lembrete_restante_1_em: 'x', lembrete_restante_2_em: 'y' }), HOJE), [], 'os 2 lembretes já foram: o site sai à 00:00');
-  const vencido = alertasDe(noAr({ dias_do_aviso: 4, lembrete_restante_1_em: 'x', lembrete_restante_2_em: 'y' }), HOJE);
-  assert.match(vencido[0], /suspender/); assert.match(vencido[0], /00:00/);
-  assert.match(alertasDe(noAr({ dias_do_aviso: 4 }), HOJE).join(' '), /Faltou registrar os 2 lembretes/);
-  assert.match(alertasDe(base({ passo: 'concluida', religar_pendente: true }), HOJE)[0], /religar/);
+  /* não existe saída do ar pelo restante: a entrega antiga (no ar ou suspensa) não gera alerta de prazo, lembrete, suspensão nem religação */
+  for (const passo of ['no_ar', 'suspensa']) {
+    assert.deepEqual(alertasDe(base({ passo, aviso_no_ar_pendente: true, dias_do_aviso: 9, religar_pendente: true }), HOJE), [], passo);
+  }
   const parada = alertasDe(base({ passo: 'previa', dias_na_previa: 400 }), HOJE);
   assert.equal(parada.length, 1, 'uma nota só, sem ação: ' + parada.join(' | '));
   assert.match(parada[0], /esperando o cliente/); assert.ok(!/vencid|suspender|dispensar|devolve/i.test(parada[0]));
@@ -169,8 +159,8 @@ test('o próximo comando de cada passo (pronto para copiar); em prévia, nenhum:
   assert.match(cmd(base({ passo: 'aprovada', restante_pago: true })), /no-ar BZ-K7M3Q <endereço do site>/);
   for (const passo of ['aprovada', 'producao', 'ajustes', 'material']) assert.equal(cmd(base({ passo, restante_pago: true, material_status: 'enviado', cliente_captacao: 'c-k7m3qa', apagar_material_devido: true, bloqueada: true })), null, passo + ' bloqueada (estorno, contestação): nada avança');
   assert.equal(cmd(base({ passo: 'no_ar' })), null);
-  assert.match(cmd(base({ passo: 'no_ar', dias_do_aviso: 4 })), /suspender BZ-K7M3Q/, '22/10: passou da 00:00 depois do 3º dia do aviso');
-  assert.match(cmd(base({ passo: 'concluida', religar_pendente: true })), /religado BZ-K7M3Q/);
+  assert.equal(cmd(base({ passo: 'no_ar', dias_do_aviso: 4 })), null, 'o site não sai do ar pelo restante');
+  assert.equal(cmd(base({ passo: 'concluida', religar_pendente: true })), null);
 });
 
 test('listar: uma linha por pedido com o passo, as rodadas e os dias; alertas e o próximo comando por baixo', async () => {
@@ -225,11 +215,11 @@ test('as recusas legíveis do painel (409 com frase) chegam ao dono sem a chave 
   const f = falso({ padrao: { ok: false, status: 409, corpo: { erro: 'Ainda não: só depois de 30 dias da entrada (hoje são 12).' } } });
   await assert.rejects(registrarAviso({ ...comum(f), codigo: COD, momento: 'material-parado' }), e => e.message === 'Ainda não: só depois de 30 dias da entrada (hoje são 12).');
   const eco = falso({ padrao: { ok: false, status: 500, corpo: { erro: 'falhou com ' + CHAVE + ' dentro' } } });
-  await assert.rejects(suspender({ ...comum(eco), codigo: COD }), e => !e.message.includes(CHAVE) && /falhou/.test(e.message));
+  await assert.rejects(registrarAviso({ ...comum(eco), codigo: COD, momento: 'previa' }), e => !e.message.includes(CHAVE) && /falhou/.test(e.message));
   const esc = falso({ padrao: { ok: false, status: 409, corpo: { erro: 'ok\u001b[2Jsumiu‮x' } } });
-  await assert.rejects(suspender({ ...comum(esc), codigo: COD }), e => !/[\u001b‮]/.test(e.message));
+  await assert.rejects(registrarAviso({ ...comum(esc), codigo: COD, momento: 'previa' }), e => !/[\u001b‮]/.test(e.message));
   const mudo = falso({ padrao: { ok: false, status: 502, corpo: null } });
-  await assert.rejects(suspender({ ...comum(mudo), codigo: COD }), /502/);
+  await assert.rejects(registrarAviso({ ...comum(mudo), codigo: COD, momento: 'previa' }), /502/);
 });
 
 test('ajustes: o selo de texto suspeito vale também quando o servidor não o trouxe (a conferência é refeita aqui)', async () => {
@@ -261,22 +251,23 @@ test('CLI: sem a chave ou com BZ_BASE de fora, nada vai à rede; comando desconh
   const semChave = terminal({}, { env: { BZ_BASE: BASE } });
   assert.equal(await semChave.rodar(['listar']), 1); assert.match(semChave.erro[0], /PAINEL_CHAVE/);
   const fora = terminal({}, { env: { BZ_BASE: 'https://evil.example.com', PAINEL_CHAVE: CHAVE } });
-  assert.equal(await fora.rodar(['suspender', COD]), 1); assert.match(fora.erro[0], /BZ_BASE/); assert.equal(fora.f.chamadas.length, 0);
+  assert.equal(await fora.rodar(['previa', COD, 'https://v1.bz-c-k7m3qa.pages.dev']), 1); assert.match(fora.erro[0], /BZ_BASE/); assert.equal(fora.f.chamadas.length, 0);
   const t = terminal({});
   assert.equal(await t.rodar(['voar']), 2); assert.match(t.erro.join('\n'), /material-apagar/);
+  assert.doesNotMatch(t.erro.join('\n'), /suspender|religado|lembrete-/, 'o uso não oferece os comandos da regra antiga');
+  for (const velho of ['suspender', 'religado']) assert.equal(await t.rodar([velho, COD]), 2, velho + ': comando que não existe mais');
   assert.equal(t.f.chamadas.length, 0);
 });
 
-test('CLI: cada comando chama a lib certa (previa, no-ar com o código sorteado, aviso, dispensar, religado)', async () => {
+test('CLI: cada comando chama a lib certa (previa, no-ar com o código sorteado, aviso, dispensar)', async () => {
   const t = terminal({}, { resposta: 'NO-AR-ZZZZ' });
   assert.equal(await t.rodar(['no-ar', COD, 'https://clinicasol.com.br']), 1, 'resposta errada ao código sorteado: não publica');
   assert.equal(t.f.chamadas.length, 0);
   const u = terminal({}, { resposta: 'DISPENSAR-AB3D', gerar: () => 'DISPENSAR-AB3D' });
   assert.equal(await u.rodar(['previa', COD, 'https://v1.bz-c-k7m3qa.pages.dev']), 0);
   assert.equal(await u.rodar(['aviso', COD, 'material-apagar']), 0);
-  assert.equal(await u.rodar(['religado', COD]), 0);
   assert.equal(await u.rodar(['dispensar', COD]), 0);
-  assert.deepEqual(u.f.chamadas.map(c => Object.keys(c.corpo)[0]), ['previa', 'aviso_feito', 'religado', 'material_dispensar']);
+  assert.deepEqual(u.f.chamadas.map(c => Object.keys(c.corpo)[0]), ['previa', 'aviso_feito', 'material_dispensar']);
   assert.match(u.saida.join('\n'), /SEM --completo/);
 });
 
@@ -307,7 +298,6 @@ test('no-ar: o dono VÊ o pedido e o endereço (BZ-… -> https://…) antes de 
 test('o que o servidor devolve em texto (aviso, lembrete, marcada_em, rodada) chega ao terminal do dono sem sequência de controle', async () => {
   const SUJO = 'ok\u001b[2Jsumiu‮x';
   const limpo = m => assert.ok(!/[\u001b‮]/.test(m), JSON.stringify(m));
-  limpo(await suspender({ ...comum(falso({ padrao: { corpo: { aviso: SUJO } } })), codigo: COD }));
   limpo(await encerrar({ ...comum(falso({ padrao: { corpo: { lembrete: SUJO } } })), codigo: COD, motivo: 'outro', ...sim('ENCERRAR-AB3D') }));
   limpo(await dispensar({ ...comum(falso({ padrao: { corpo: { marcada_em: SUJO } } })), codigo: COD, ...sim('DISPENSAR-AB3D') }));
   const destino = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bz-aj-')), 'x');
@@ -386,7 +376,7 @@ test('revisão B: o pedido CONCLUÍDO lembra a passagem do site para a conta do 
   const bloq = alertasDe(fim({ bloqueada: true }), HOJE);
   assert.equal(bloq.length, 1); assert.match(bloq[0], /BLOQUEADA/); assert.match(bloq[0], /já está no ar/); assert.match(bloq[0], /antes de passar o site/);
   assert.ok(!/Nada avança nem vai ao ar/.test(bloq[0]), 'o site JÁ está no ar: a frase de "nada vai ao ar" seria falsa');
-  assert.deepEqual(alertasDe(fim({ religar_pendente: true }), HOJE).filter(t => /religar/.test(t)).length, 1, 'a religação pendente continua avisando');
+  assert.deepEqual(alertasDe(fim({ religar_pendente: true }), HOJE), normal, 'não há religação: o concluído só lembra a passagem do site');
   assert.equal(proximoComando(fim(), '/x'), null, 'sem comando: a passagem é manual');
   /* 20/11 (dono): o material de entrega bloqueada é guardado por 60 dias a partir do bloqueio e depois apagado: o terminal diz a data */
   const comData = alertasDe(base({ passo: 'producao', bloqueada: true, bloqueada_desde: '2026-10-01T12:00:00-04:00' }), HOJE);
