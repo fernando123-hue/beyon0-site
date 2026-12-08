@@ -25,7 +25,9 @@
      POST {previa: <BZ-código>, url}          publica a prévia (https://vN.bz-<cliente>.pages.dev, do projeto desta entrega); abre a pausa do prazo
      POST {no_ar: <BZ-código>, url}           põe o site no ar, SÓ depois de o cliente aprovar (D5) e com o restante pago e a entrega sem bloqueio (19/11); com o prazo vencido, 409 com o caminho (nova data com o cliente; devolução só se ele cancelar, 21/11)
      POST {suspender: <BZ-código>}            suspende o site (3 dias depois do aviso "no ar"; 22/10)
-     POST {encerrar: <BZ-código>, motivo}     motivo de lista fechada: desistencia, atraso, producao_manual, outro (nunca silêncio nem falta de material)
+     POST {encerrar: <BZ-código>, motivo}     motivo de lista fechada: desistencia, atraso, producao_manual, outro, restante (nunca silêncio nem falta de material; "restante" só 24 h depois da cobrança registrada)
+     POST {restante_cobrado: <BZ-código>}     o dono cobrou o restante agora: começam as 24 h (uma vez só)
+     GET  ?fila=restante                      quem aprovou a prévia e ainda não pagou o restante
      POST {material_dispensar: <BZ-código>}   dia 30, só com o número AUTORIZADO: segue sem o resto do material
      POST {aviso_feito: <BZ-código>, momento} previa | no_ar | material_parado | material_apagar | restante_lembrete_1 | restante_lembrete_2
      POST {religado: <BZ-código>}             o site foi religado depois do pagamento do restante
@@ -126,6 +128,7 @@ export async function ler(request, env, deps = {}) {
   }
   if (q.get('material') !== null) return materialParaBaixar(env, q.get('material'));
   if (q.get('fila') === 'avisos') return criarAcoesDoDono(env).avisos();
+  if (q.get('fila') === 'restante') return criarAcoesDoDono(env).restante();
   if (q.get('ajustes-previa') !== null) { const cod = codigoDaBusca(q.get('ajustes-previa')); return cod ? criarAcoesDoDono(env).ajustes(cod) : json({ erro: 'Código inválido: são 5 letras ou números depois de "BZ-".' }, 400); }
   try {
     if (q.get('csv') === 'ads') {
@@ -344,13 +347,13 @@ async function ajusteRecusado(id, env) {
 }
 
 /* ---------- o PEDIDO DE MODELOS (orçamento sem IA, PR 2a): descartar e arquivar (o pedido nasce confirmado desde 30/10) ---------- */
-const ACOES_ENTREGA = { previa: 'previaPublicar', no_ar: 'noAr', suspender: 'suspender', encerrar: 'encerrar', material_dispensar: 'dispensar', aviso_feito: 'avisoFeito', religado: 'religado' };
+const ACOES_ENTREGA = { previa: 'previaPublicar', no_ar: 'noAr', suspender: 'suspender', encerrar: 'encerrar', material_dispensar: 'dispensar', aviso_feito: 'avisoFeito', religado: 'religado', restante_cobrado: 'restanteCobrado' };
 const ACOES_PEDIDO = { descartar_pedido: 'descartar', arquivar_pedido: 'arquivar' };
 /* o que `ler` (GET: ?fila=…, ?csv=ads ou o resumo) e `mudar` (POST: a chave do corpo) despacham: a bancada de CPU (M1) e o
    limite por rota do Worker conferem esta lista contra o código. `excluir` e `mudar_contato` são os dois POST sem chave
    própria no despacho de `mudar` (apagar contato; status/valor/nota por `codigo`) */
 export const ACOES_PAINEL = Object.freeze({
-  GET: ['resumo', 'csv-ads', 'fila-direcoes', 'fila-lembretes', 'fila-ajustes', 'fila-entregas', 'material', 'fila-avisos', 'ajustes-previa', 'fila-recados', 'fila-atendente', 'atendente', 'atendente-conversas', 'teste_pix'],
+  GET: ['resumo', 'csv-ads', 'fila-direcoes', 'fila-lembretes', 'fila-ajustes', 'fila-entregas', 'material', 'fila-avisos', 'fila-restante', 'ajustes-previa', 'fila-recados', 'fila-atendente', 'atendente', 'atendente-conversas', 'teste_pix'],
   POST: ['entregar_direcao', 'avisado', 'link_retomada', 'lembrado', 'ajuste_feito', 'ajuste_recusado', 'resolver_alerta', 'excluir', 'mudar_contato', 'importado', 'recado_lido', 'atendente_salvar', 'teste_pix', 'teste_pix_reembolsar',
     ...Object.keys(ACOES_ENTREGA), ...Object.keys(ACOES_PEDIDO)]
 });

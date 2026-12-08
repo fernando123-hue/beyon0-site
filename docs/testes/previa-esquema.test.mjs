@@ -140,7 +140,7 @@ test('o endereço da prévia que o banco aceita: https, vN.bz-c-xxxxxx.pages.dev
 test('22/10: não existe encerrar por falta de material: o motivo "sem_material" não existe na lista fechada (o pedido sem material fica PARADO)', async () => {
   const c = await entregaEm(db, 'material');
   assert.equal((await erroDe(forcarEntrega(db, c, { encerrada_motivo: 'sem_material' }))).codigo, '23514');
-  for (const ok of ['desistencia', 'atraso', 'producao_manual', 'outro']) await forcarEntrega(db, c, { encerrada_motivo: ok });
+  for (const ok of ['desistencia', 'atraso', 'producao_manual', 'outro', 'restante']) await forcarEntrega(db, c, { encerrada_motivo: ok });
 });
 
 test('a lista de ajustes: uma por rodada, de 1 a 1.500 caracteres (ou só o contato do site), e o backend não lê nem escreve por fora das funções', async () => {

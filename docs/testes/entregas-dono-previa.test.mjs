@@ -53,8 +53,8 @@ test('encerrar: o motivo é da lista fechada e é conferido ANTES da rede ("sem 
   const f = falso();
   for (const ruim of ['sem_resposta', 'silencio', 'sem_material', '', undefined]) await assert.rejects(encerrar({ ...comum(f), codigo: COD, motivo: ruim }), /motivo/i, String(ruim));
   assert.equal(f.chamadas.length, 0);
-  for (const bom of ['desistencia', 'atraso', 'producao_manual', 'outro']) await encerrar({ ...comum(f), codigo: COD, motivo: bom, ...sim('ENCERRAR-AB3D') });
-  assert.deepEqual(f.chamadas.map(c => c.corpo.motivo), ['desistencia', 'atraso', 'producao_manual', 'outro']);
+  for (const bom of ['desistencia', 'atraso', 'producao_manual', 'outro', 'restante']) await encerrar({ ...comum(f), codigo: COD, motivo: bom, ...sim('ENCERRAR-AB3D') });
+  assert.deepEqual(f.chamadas.map(c => c.corpo.motivo), ['desistencia', 'atraso', 'producao_manual', 'outro', 'restante']);
 });
 
 test('suspender, dispensar, aviso e religado: cada um é um POST com a chave certa', async () => {

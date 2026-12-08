@@ -15,7 +15,8 @@
          pede o código sorteado NO-AR-XXXX (abre a cobrança do restante); resposta errada ou vazia não faz nada
      node "<repo>/scripts/entregas.mjs" suspender BZ-K7M3Q
          marca a suspensão NO SITE; tirar o site do ar é outra marcação, na captação (são duas)
-     node "<repo>/scripts/entregas.mjs" encerrar BZ-K7M3Q desistencia|atraso|producao_manual|outro
+     node "<repo>/scripts/entregas.mjs" encerrar BZ-K7M3Q desistencia|atraso|producao_manual|outro|restante
+         "restante" (aprovou a prévia e não pagou) só vale 24 h depois da cobrança registrada no painel
          marca o encerramento NO SITE; se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações. Nunca "sem resposta" (D5) nem por falta de material (22/10)
      node "<repo>/scripts/entregas.mjs" dispensar BZ-K7M3Q
          material dispensado, só com a autorização EXPRESSA do cliente; na captação, importe SEM --completo

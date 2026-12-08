@@ -186,3 +186,34 @@ test('S1/backfill: a migration preenche status_em com o updated_at ANTES de cria
   const bloco = sql.slice(preencher, gatilho);
   for (const t of ['app.tentativas_pagamento', 'app.pagamentos', 'app.projetos']) assert.match(bloco, new RegExp('update ' + t.replace('.', '\\.') + ' set status_em = updated_at where status_em is null'), t);
 });
+
+/* ---------- encerrado por RESTANTE não pago: o material fica 6 meses (nem o "1 dia depois de encerrar" nem os "60 dias bloqueado") ---------- */
+async function encerradaPorRestante() {
+  const c = await entrega();
+  await forcarEntrega(db, c, { passo: 'aprovada' });
+  await db.query("update app.entregas set cobrado_em = now() - interval '25 hours' where conversa_id = $1", [c.conversa_id]);
+  const { codigo } = await um('select codigo from app.pedidos where conversa_id = $1', [c.conversa_id]);
+  assert.deepEqual(await rpc('vendas_encerrar', { org_slug: 'beyon-zero', codigo, motivo: 'restante' }), { ok: true });
+  const datarTudo = async intervalo => {
+    await datar('update app.entregas set encerrada_em = now() - $2::interval, updated_at = now() - $2::interval where id = $1', [c.entrega, intervalo]);
+    await datar('update app.projetos set status_em = now() - $2::interval where id = (select projeto_id from app.propostas where id = $1)', [c.proposta, intervalo]);
+  };
+  return { ...c, datarTudo };
+}
+
+test('encerrado por restante: o material fica com 2 dias, com 61 dias e até 6 meses; depois entra na limpeza', async () => {
+  const c = await encerradaPorRestante();
+  for (const quando of ['2 days', '61 days', '5 months 27 days']) {
+    await c.datarTudo(quando);
+    assert.deepEqual(await pendencias(), [], quando + ': guardado');
+  }
+  await c.datarTudo('6 months 2 days');
+  assert.deepEqual(await pendencias(), [c.caminho]);
+});
+
+test('encerrado por restante e depois a entrada estornada (desistência): volta a regra curta', async () => {
+  const c = await encerradaPorRestante();
+  await c.datarTudo('2 days');
+  await BLOQUEIOS['o sinal estornado'](c, 61);
+  assert.deepEqual(await pendencias(), [c.caminho]);
+});

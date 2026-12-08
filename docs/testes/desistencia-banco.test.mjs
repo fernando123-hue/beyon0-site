@@ -382,3 +382,46 @@ test('desistencia_pendentes: as estornadas (só faltam encerrar) passam à frent
   const ids = (await rpc('desistencia_pendentes', {})).itens.map(i => i.desistencia_id);
   assert.ok(ids.includes(x.desistencia_id), 'a estornada mais nova entra apesar de 3 pedidas mais antigas');
 });
+
+/* ---------- encerrado por restante não pago: o direito de desistir (7 dias) não se perde ---------- */
+async function encerradoPorRestante() {
+  const c = await entregaEm(db, 'aprovada');
+  const codigo = await codigoDe(db, c);
+  await db.query("update app.entregas set cobrado_em = now() - interval '25 hours' where conversa_id = $1", [c.conversa_id]);
+  assert.deepEqual(await rpc('vendas_encerrar', { org_slug: 'beyon-zero', codigo, motivo: 'restante' }), { ok: true });
+  return c;
+}
+
+test('encerrado por restante, dentro dos 7 dias: a tela oferece a desistência e o banco libera a entrada de volta', async () => {
+  const c = await encerradoPorRestante();
+  const lido = await rpc('vendas_estado', base(c));
+  assert.equal(lido.conversa.etapa, 'encerrada');
+  assert.equal(lido.entrega.pode_desistir, true);
+  const t = await tentativaDe(c);
+  const r = await preparar(c);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.order_id, t.order);
+  assert.equal(Number(r.valor), 1200);
+  assert.equal((await estornar(c)).alerta.evento, 'desistencia');
+});
+
+test('encerrado por restante, fora dos 7 dias: sem desistência', async () => {
+  const c = await encerradoPorRestante();
+  await recuar(c, '8 days');
+  assert.equal((await rpc('vendas_estado', base(c))).entrega.pode_desistir, false);
+  assert.deepEqual(await preparar(c), { ok: false, motivo: 'prazo' });
+});
+
+test('encerrado por restante com a entrada já estornada: nada a devolver', async () => {
+  const c = await encerradoPorRestante();
+  await estornar(c);
+  assert.equal((await rpc('vendas_estado', base(c))).entrega.pode_desistir, false);
+  assert.deepEqual(await preparar(c), { ok: false, motivo: 'bloqueada' });
+});
+
+test('encerrado por OUTRO motivo continua sem desistência pela tela', async () => {
+  const c = await entregaEm(db, 'aprovada');
+  await rpc('vendas_encerrar', { org_slug: 'beyon-zero', codigo: await codigoDe(db, c), motivo: 'outro' });
+  assert.equal((await rpc('vendas_estado', base(c))).entrega.pode_desistir, false);
+  assert.notEqual(await erroDe(preparar(c)), null);
+});
