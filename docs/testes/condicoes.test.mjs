@@ -182,7 +182,10 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
   assert.ok(!/Quem indica um negócio|chave Pix que você informar|recompensa/.test(priv), 'a indicação paga saiu (dono, 2026-10-14): nada de guardar o Pix de quem indica');
   /* 30/11: o e-mail do domínio passa por dois operadores, e a página diz quais (sem inventar prazo de guarda) */
   assert.match(priv, /Cloudflare \([^)]*encaminhamento dos e-mails enviados a contato@beyonzero\.com\.br[^)]*\), Google \(Gmail, onde esses e-mails ficam guardados, e também os e-mails que a Beyon Zero manda a negócios que procura e as respostas deles\)/, 'a Cloudflare e o Google (Gmail) como operadores do e-mail do domínio');
-  assert.match(priv, /Última atualização: 4 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
+  /* 08/12 (dono): o programa que lê as respostas olha a caixa de entrada e também a pasta de spam; a frase aprovada, inteira */
+  assert.ok(priv.includes('Quando você responde a um e-mail nosso: um programa da Beyon Zero pode ler a resposta na caixa de entrada ou na pasta de spam do e-mail da Beyon Zero (Google, Gmail).'),
+    'a política diz que a leitura das respostas alcança a pasta de spam');
+  assert.match(priv, /Última atualização: 8 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
   /* 03/12: o leitor automático das respostas por e-mail está na política antes de ser ligado */
   for (const trecho of ['um programa da Beyon Zero pode ler a resposta', 'sem inteligência artificial', 'por 90 dias', 'pedir que uma pessoa reveja o que o programa decidiu',
     /* revisão de 03/12: o texto diz o que o código faz, com as exceções, e tudo o que a leitura deixa guardado */
