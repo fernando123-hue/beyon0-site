@@ -28,7 +28,10 @@ function trocarProjeto(destino, arquivos, projeto) {
   for (const a of arquivos.filter(x => x === '_headers' || x.endsWith('.html'))) {
     const alvo = path.join(destino, a);
     const texto = fs.readFileSync(alvo, 'utf8');
-    if (texto.includes(endereco(SUPABASE_PRODUCAO))) fs.writeFileSync(alvo, texto.split(endereco(SUPABASE_PRODUCAO)).join(endereco(projeto)));
+    const temProducao = texto.includes(endereco(SUPABASE_PRODUCAO));
+    /* o formato do endereço mudou e a troca não pegaria nada: erro, nunca um ensaio calado com o banco de produção */
+    if (!temProducao && a === '_headers') throw new Error('montar-publico: _headers sem o endereço de produção, nada a trocar pelo de ensaio');
+    if (temProducao) fs.writeFileSync(alvo, texto.split(endereco(SUPABASE_PRODUCAO)).join(endereco(projeto)));
   }
 }
 

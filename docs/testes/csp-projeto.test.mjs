@@ -2,7 +2,7 @@
    staging e das prévias troca pelo do projeto de ensaio. Sem curinga em lugar nenhum. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,4 +48,16 @@ test('a montagem do ensaio troca nos dois lugares e não deixa o de produção',
 
 test('um projeto fora dos dois conhecidos faz a montagem falhar', () => {
   assert.throws(() => montar('aaaaaaaaaaaaaaaaaaaa'), /projeto/i);
+});
+
+test('no ensaio, um _headers sem o endereço de produção faz a montagem falhar em vez de não trocar nada', () => {
+  const raiz = mkdtempSync(path.join(tmpdir(), 'bz-csp-raiz-'));
+  const destino = mkdtempSync(path.join(tmpdir(), 'bz-csp-'));
+  try {
+    writeFileSync(path.join(raiz, '_headers'), "/orcamento\n  Content-Security-Policy: connect-src 'self'\n");
+    assert.throws(() => montarPublico({ raiz, destino, arquivos: ['_headers'], projeto: SUPABASE_ENSAIO }), /endereço de produção/);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+    rmSync(destino, { recursive: true, force: true });
+  }
 });
