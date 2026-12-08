@@ -211,10 +211,15 @@ declare r jsonb; v_codigo text;
 begin
   r := app.pagamentos_aplicar_1120(p);
   -- a desistência de quem já estava encerrado por restante: o aviso é outro (o dono guarda uma cópia de trabalho que agora deve sair)
-  if r #>> '{alerta,evento}' = 'desistencia'
-     and exists (select 1 from app.pagamentos pg join app.entregas e on e.proposta_id = pg.proposta_id
+  if r #>> '{alerta,evento}' = 'desistencia' then
+    begin   -- (o aviso nunca derruba o registro do pagamento: com a entrega quebrada o dinheiro tem de ficar anotado)
+      if exists (select 1 from app.pagamentos pg join app.entregas e on e.proposta_id = pg.proposta_id
                   where pg.parcela = 'sinal' and pg.gateway_ref = p -> 'retrato' ->> 'order_id' and privado.encerrada_por_restante(e)) then
-    r := jsonb_set(r, '{alerta,evento}', '"desistencia_apos_restante"');
+        r := jsonb_set(r, '{alerta,evento}', '"desistencia_apos_restante"');
+      end if;
+    exception when others then
+      raise warning 'pagamentos_aplicar: o aviso da desistência depois do restante falhou (%)', sqlstate;
+    end;
   end if;
   if r ->> 'duplicada' = 'true' then
     begin   -- (o aviso nunca derruba o registro do pagamento)
