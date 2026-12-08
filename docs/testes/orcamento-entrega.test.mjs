@@ -171,11 +171,11 @@ test('as notas dos passos 3 e 4 por passo da entrega (3b-3c): "Previsão", nunca
   assert.doesNotMatch(semComentario(FONTE), /Pronto até/, 'só "Previsão" até existir o importar-site da captação');
 });
 
-test('I1: o recibo de cima só promete o material enquanto o material é o próximo passo; da prévia em diante diz só "Entrada recebida."', () => {
+test('I1: o recibo de cima só pede o material enquanto ele não foi enviado; depois do envio diz só "Entrada recebida."', () => {
   const PADRAO = 'Entrada recebida. O próximo passo é mandar o material do seu site, aqui mesmo, logo abaixo.';
   assert.ok(HTML.includes(PADRAO), 'a frase protegida segue no HTML');
-  for (const passo of ['material', 'producao']) assert.equal(B.leadDoRecibo(passo, PADRAO), PADRAO, passo + ': o próximo passo ainda é o material');
-  for (const passo of ['previa', 'ajustes', 'aprovada', 'no_ar', 'suspensa', 'concluida', 'encerrada']) assert.equal(B.leadDoRecibo(passo, PADRAO), 'Entrada recebida.', passo + ': o material já foi');
+  assert.equal(B.leadDoRecibo('material', PADRAO), PADRAO, 'o próximo passo ainda é o material');
+  for (const passo of ['producao', 'previa', 'ajustes', 'aprovada', 'no_ar', 'suspensa', 'concluida', 'encerrada']) assert.equal(B.leadDoRecibo(passo, PADRAO), 'Entrada recebida.', passo + ': o material já foi');
   for (const semPasso of [undefined, null, '']) assert.equal(B.leadDoRecibo(semPasso, PADRAO), PADRAO, 'sem entrega: a frase de sempre');
   assert.match(semComentario(FONTE), /lead\.textContent = leadDoRecibo\(e \? e\.passo : null, lead\.dataset\.padrao\)/, 'o atualizar troca o lead pelo passo da entrega');
 });
@@ -248,7 +248,7 @@ test('T2: a corrida com o link do e-mail (o estado ainda sem link, o servidor di
    Os três módulos de verdade (o passo 4, o material e o "Seu pedido") rodam juntos no DOM de mentira: o que importa é o botão estar
    num bloco que a pessoa VÊ, não o texto existir no código. */
 const IDS_DO_FIM = ['o-pagamento', 'o-mat-corpo', 'o-fim-concluido', 'o-fim-encerrado', 'o-fim-titulo', 'o-fim-encerrado-titulo', 'o-fim-entrada', 'o-fim-restante',
-  'o-fim-total', 'o-fim-partes', 'o-fim-endereco', 'o-fim-abrir', 'o-noar-titulo', 'o-noar-endereco', 'o-noar-abrir', 'o-noar-aviso', 'o-noar-nota', 'o-pag-titulo', 'o-pag-lead', 'o-pag-form', 'o-pag-indisponivel'];
+  'o-fim-total', 'o-fim-partes', 'o-fim-endereco', 'o-fim-abrir', 'o-noar-titulo', 'o-noar-endereco', 'o-noar-abrir', 'o-noar-aviso', 'o-noar-nota', 'o-noar-previa', 'o-noar-previa-acoes', 'o-pag-titulo', 'o-pag-lead', 'o-pag-form', 'o-pag-indisponivel'];
 function montarFim() {
   const doc = criarDoc();
   doc.querySelector = () => null;
@@ -309,4 +309,23 @@ test('avisos no fim do pedido: o pedido que termina com a página aberta leva o 
   m.tela.atualizar(m.estado('encerrada'));
   assert.equal(m.botoes('Tirar o e-mail').length, 0);
   assert.ok(!m.vistoNoFim('Avisos do pedido'));
+});
+
+/* ---------- telas depois do pagamento (08/12): o link PERMANENTE não "vale uma vez" ---------- */
+function abrirPeloLink(prefixo) {
+  const doc = criarDoc();
+  for (const id of ['o-retomada', 'o-ret-abrir', 'o-ret-salvo', 'o-ret-estado', 'o-ret-wa', 'o-ret-uma-vez']) {
+    const e = doc.createElement('div'); e.id = id; e.getBoundingClientRect = () => ({ bottom: 0 });
+  }
+  doc.documentElement = doc.createElement('html');
+  const win = { innerHeight: 844 };
+  new Function('window', 'document', 'location', 'history', ler('js/orcamento-retomada.js'))(win, doc,
+    { hash: prefixo + 'A'.repeat(32), pathname: '/orcamento', search: '' }, { replaceState() {} });
+  win.BZRetomada.mostrar(async () => {}, { mensagemDe: () => '', rolarAte() {} });
+  return doc.getElementById('o-ret-uma-vez');
+}
+test('o link permanente do pedido (#pedido=) não diz que "vale uma vez"; o do aviso (#retomar=), que vale mesmo, continua dizendo', () => {
+  assert.match(HTML, /<p class="orc-bloco__lead">O link do aviso abre o seu pedido neste aparelho\.<span id="o-ret-uma-vez"> Ele vale uma vez: depois, o pedido fica salvo aqui\.<\/span><\/p>/, 'a mesma frase de sempre, com a parte do uso único marcada');
+  assert.equal(abrirPeloLink('#pedido=').hidden, true);
+  assert.equal(abrirPeloLink('#retomar=').hidden, false);
 });

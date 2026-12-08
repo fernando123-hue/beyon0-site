@@ -112,20 +112,24 @@
   /* ---------- a tela ---------- */
   var estado = null;   /* { id, motor, atual: { dados, negocio, autorizacao }, entrega } */
   var fila = criarFilaDeSalvamento();
+  var gravando = 0;   /* pedidos de gravação sem resposta, com ou sem a fila (caixas, escolhas e cor gravam direto) */
 
   function status() { var s = el('span', 'orc-mat__salvo'); s.setAttribute('role', 'status'); s.setAttribute('aria-live', 'polite'); return s; }
   async function salvar(campo, valor, saida, extra) {
     if (valor === false) { saida.classList.add('is-erro'); saida.textContent = 'Confira esse campo.'; return false; }
     if (!extra && valor !== undefined && !mudouDe(valorAtualDe(campo), valor)) { saida.classList.remove('is-erro'); saida.textContent = 'Salvo'; return true; }   /* nada mudou: não gasta o freio */
     saida.classList.remove('is-erro'); saida.textContent = 'Salvando…';
+    gravando++;
     try {
       await repetirNo429(function () { return window.BZOrcamento.materialSalvar(campo, valor === undefined ? undefined : valor, extra); },
         { aoEsperar: function () { saida.textContent = 'Aguardando um instante…'; } });   /* M2: espera e repete, sem a pessoa tocar em nada */
       saida.textContent = 'Salvo';
       guardarLocal(campo, valor);
+      if (valor === undefined) estado.soNoServidor = true;   /* o número do pedido: só o servidor o conhece até a tela reler */
       atualizarEnvio();
       return true;
     } catch (e) { saida.classList.add('is-erro'); saida.textContent = (e && e.message) || 'Não foi possível salvar agora.'; return false; }
+    finally { gravando--; }
   }
   function valorAtualDe(campo) {
     var p = campo.indexOf('.') > 0 ? campo.split('.') : ['dados', campo];
@@ -336,7 +340,7 @@
     info.appendChild(el('span', 'orc-arq__nome', it.nome)); info.appendChild(estadoEl);
     if (it.estado === 'enviando') { bar = el('progress'); bar.max = 1; bar.value = it.progresso; bar.setAttribute('aria-label', 'Envio de ' + it.nome); info.appendChild(bar); }
     li.appendChild(info);
-    if (it.estado === 'erro' && it.arquivo) { var nv = el('button', 'btn btn--ghost', 'Tentar de novo'); nv.type = 'button'; nv.addEventListener('click', function () { estado.motor.tentarDeNovo(it.id); }); li.appendChild(nv); }
+    if (it.estado === 'erro' && window.BZEnvio.podeTentarDeNovo(it)) { var nv = el('button', 'btn btn--ghost', 'Tentar de novo'); nv.type = 'button'; nv.addEventListener('click', function () { estado.motor.tentarDeNovo(it.id); }); li.appendChild(nv); }
     var x = el('button', 'orc-arq__tirar', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Tirar ' + it.nome);
     x.disabled = it.estado !== 'enviado' && it.estado !== 'erro';
     x.addEventListener('click', function () { estado.motor.remover(it.id); });
@@ -535,6 +539,7 @@
     }
     estado.motor.hidratar(e.material.arquivos);
     /* campos simples que a pessoa não está editando seguem o servidor (o número do pedido, por exemplo) */
+    estado.soNoServidor = false;
     estado.atual = { dados: Object.assign({}, e.material.dados), negocio: Object.assign({}, e.material.negocio), autorizacao: Object.assign({}, e.material.autorizacao) };
     estado.simples.forEach(function (s) {
       if (s.inp === document.activeElement || s.inp.dataset.sujo === '1') return;
@@ -563,5 +568,12 @@
     estado.motor.hidratar(e.material.arquivos);
   }
 
-  window.BZMaterial = { atualizar: atualizar, avisosNoFim: avisosNoFim, leadDoMaterial: leadDoMaterial, blocos: BLOCOS, lerEmailDoAviso: lerEmailDoAviso, formatarTelefone: formatarTelefone, lerLista: lerLista, lerObjetos: lerObjetos, repetirNo429: repetirNo429, cidadeDoPedido: cidadeDoPedido, partesDoFalta: partesDoFalta, chaveDaLinha: chaveDaLinha, textoDoEstado: textoDoEstado, mudouDe: mudouDe, criarFilaDeSalvamento: criarFilaDeSalvamento };
+  /* há algo NOSSO no rascunho desta tela (arquivo que subiu ou está subindo, campo salvo ou por salvar)? A última leitura do servidor não sabe do que a pessoa acabou de fazer */
+  function mexeu() {
+    if (!estado) return false;
+    var preenchido = function (o) { return Object.keys(o || {}).some(function (k) { return o[k] !== '' && o[k] != null && !(Array.isArray(o[k]) && !o[k].length); }); };
+    return gravando > 0 || !!estado.soNoServidor || fila.pendentes() > 0 || preenchido(estado.atual.dados) || preenchido(estado.atual.negocio) || estado.motor.itens().some(function (i) { return i.estado !== 'erro' || !!i.arquivoId; });
+  }
+
+  window.BZMaterial = { atualizar: atualizar, mexeu: mexeu, avisosNoFim: avisosNoFim, leadDoMaterial: leadDoMaterial, blocos: BLOCOS, lerEmailDoAviso: lerEmailDoAviso, formatarTelefone: formatarTelefone, lerLista: lerLista, lerObjetos: lerObjetos, repetirNo429: repetirNo429, cidadeDoPedido: cidadeDoPedido, partesDoFalta: partesDoFalta, chaveDaLinha: chaveDaLinha, textoDoEstado: textoDoEstado, mudouDe: mudouDe, criarFilaDeSalvamento: criarFilaDeSalvamento };
 })();

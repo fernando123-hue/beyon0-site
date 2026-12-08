@@ -100,7 +100,8 @@ try {
   await page.click('.orc-desiste__abrir');
   await page.waitForSelector('#o-desiste-confirmar', { timeout: 5000 });
   const painelTxt = await page.textContent('.orc-desiste__painel');
-  ok(/entrada volta pelo mesmo Pix/.test(painelTxt) && /pedido é cancelado/.test(painelTxt) && /apagado em até um dia/.test(painelTxt) && /site não vai ao ar/.test(painelTxt), 'o painel diz o que acontece');
+  ok(/entrada volta pelo mesmo Pix/.test(painelTxt) && /pedido é cancelado/.test(painelTxt), 'o painel diz o que acontece');
+  ok(/O site não vai ao ar\./.test(painelTxt) && !/apagado em até um dia/.test(painelTxt), 'este pedido não mandou material: o painel diz que o site não vai ao ar e não fala em apagar material');
   ok((await page.textContent('#o-desiste-confirmar')) === 'Confirmar desistência e devolver a entrada' && (await page.textContent('#o-desiste-voltar')) === 'Voltar', 'os dois botões, com as palavras combinadas');
   ok(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'o-desiste-titulo', 'o foco foi para o título do painel');
   ok(await semRolagem(), 'celular com o painel aberto: sem rolagem lateral');

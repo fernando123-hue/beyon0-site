@@ -69,6 +69,7 @@
     var bloco = $('o-retomada'), botao = $('o-ret-abrir'), salvo = $('o-ret-salvo');
     var mensagemDe = ajuda.mensagemDe;
     bloco.hidden = false;
+    $('o-ret-uma-vez').hidden = acao === 'abrir-pedido';   /* o link do pedido (#pedido=) é permanente: só o do aviso (#retomar=) vale uma vez */
     /* a saída é o recado (o único lugar de feedback do site); o link vira o botão dele */
     var recado = $('o-ret-wa');
     recado.href = '#recado'; recado.removeAttribute('target'); recado.removeAttribute('data-wa'); recado.textContent = 'Deixar um recado';

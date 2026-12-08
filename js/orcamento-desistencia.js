@@ -13,12 +13,15 @@
   'use strict';
   var TEXTO_LINK = 'Preciso desistir da compra';
   var TITULO = 'Desistir da compra';
-  var EXPLICA = 'Se você desistir agora, a sua entrada volta pelo mesmo Pix e o pedido é cancelado. O material que você enviou é apagado em até um dia e o site não vai ao ar.';
+  var EXPLICA = 'Se você desistir agora, a sua entrada volta pelo mesmo Pix e o pedido é cancelado.';
+  var EXPLICA_APAGA = ' O material que você enviou é apagado em até um dia e o site não vai ao ar.';   /* só para quem mandou algo (nadaMandado) */
+  var EXPLICA_FORA_DO_AR = ' O site não vai ao ar.';
   var NOTA = 'O prazo para o dinheiro chegar depende do seu banco. Isto não pode ser desfeito.';
   var CONFIRMAR = 'Confirmar desistência e devolver a entrada';
   var VOLTAR = 'Voltar';
   var CANCELADO = 'Pedido cancelado. A entrada volta pelo Pix; o prazo depende do seu banco.';
-  var CANCELADO_FIM = 'A entrada volta pelo Pix; o prazo depende do seu banco. O material que você enviou é apagado em até um dia.';
+  var CANCELADO_FIM = 'A entrada volta pelo Pix; o prazo depende do seu banco.';
+  var APAGA_NO_FIM = ' O material que você enviou é apagado em até um dia.';
   var TITULO_ENCERRADO = 'Este pedido foi encerrado';
   var RESERVA = 'Não foi possível agora. Nada foi alterado no seu pedido. Tente de novo em alguns minutos ou deixe um recado.';
   var $ = function (id) { return document.getElementById(id); };
@@ -32,6 +35,18 @@
     return E.conversa.etapa === 'encerrada' && e.passo === 'encerrada';
   }
 
+  var temAlgo = function (v) {
+    if (v == null || v === '') return false;
+    return typeof v !== 'object' || Object.keys(v).some(function (k) { return temAlgo(v[k]); });
+  };
+  /* nada chegou até nós: nem envio, nem arquivo, nem campo salvo (na última leitura E na tela do material de agora). Na dúvida (sem o dado), a frase fica */
+  function nadaMandado(E) {
+    var m = E && E.entrega && E.entrega.material;
+    if (!m || m.enviado_em || temAlgo(m.arquivos) || temAlgo(m.dados) || temAlgo(m.negocio)) return false;
+    var tela = window.BZMaterial;
+    return !(tela && tela.mexeu && tela.mexeu());
+  }
+
   function no(tag, classe, texto) {
     var el = document.createElement(tag);
     if (classe) el.className = classe;
@@ -43,6 +58,7 @@
     var API = o.API, aoCancelar = o.aoCancelar || function () { return Promise.resolve(); };
     var link = null, painel = null, ocupado = false, titulo = null, erro = null, confirmar = null, voltar = null, recebido = false;   /* recebido: o servidor já tem o pedido ("estamos confirmando"); a frase fica na tela */
     var jaEncerrado = false;   /* a última leitura já trazia o pedido encerrado: aí "encerrado" não é o fim do cancelamento */
+    var ultimo = null;   /* a última leitura do pedido: o painel só nasce no toque e precisa saber se há material */
 
     function fechar(devolverFoco) {
       if (painel) { painel.remove(); painel = null; titulo = erro = confirmar = voltar = null; }
@@ -92,7 +108,7 @@
       erro = no('p', 'orc-erro', ''); erro.id = 'o-desiste-erro'; erro.setAttribute('role', 'alert');
       var acoes = no('div', 'orc-desiste__acoes');
       acoes.appendChild(confirmar); acoes.appendChild(voltar);
-      [titulo, no('p', 'orc-desiste__texto', EXPLICA), no('p', 'orc-desiste__nota', NOTA), acoes, erro].forEach(function (x) { painel.appendChild(x); });
+      [titulo, no('p', 'orc-desiste__texto', EXPLICA + (nadaMandado(ultimo) ? EXPLICA_FORA_DO_AR : EXPLICA_APAGA)), no('p', 'orc-desiste__nota', NOTA), acoes, erro].forEach(function (x) { painel.appendChild(x); });
       confirmar.addEventListener('click', confirmarDesistencia);
       voltar.addEventListener('click', function () { if (!ocupado) fechar(true); });
       $('o-desiste').appendChild(painel);
@@ -115,9 +131,10 @@
       var t = $('o-fim-encerrado-titulo'), lead = $('o-fim-desistiu');
       var desistiu = !!(E && E.entrega && E.entrega.desistiu === true && E.conversa && E.conversa.etapa === 'encerrada');
       if (t) t.textContent = desistiu ? 'Pedido cancelado' : TITULO_ENCERRADO;
-      if (lead) { lead.textContent = desistiu ? CANCELADO_FIM : ''; lead.hidden = !desistiu; }
+      if (lead) { lead.textContent = desistiu ? CANCELADO_FIM + (nadaMandado(E) ? '' : APAGA_NO_FIM) : ''; lead.hidden = !desistiu; }
     }
     function atualizar(E) {
+      ultimo = E;
       fimDoPedido(E);
       var encerrado = !!(E && E.conversa && E.conversa.etapa === 'encerrada');
       var terminou = encerrado && (!jaEncerrado || !!(E.entrega && E.entrega.desistiu === true));
