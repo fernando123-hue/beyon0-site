@@ -138,3 +138,68 @@ test('conferir-armazem: roda contra o armazém local sem vazar segredo e termina
   assert.ok(!linhas.some(l => /token=|sb_secret|_armazem-local/.test(l)), 'nenhuma linha leva link nem segredo');
   assert.equal(local.objetos.size, 0, 'apagou o que criou');
 });
+
+/* armazém local atrás de um `buscar` que imita o Supabase real nos pontos em que a conferência podia mentir */
+function cenario({ pedeChave = false, recusaDepoisDoPrimeiro = false, baldePublico = false, semVisitante = false } = {}) {
+  const local = criarArmazemLocal({ base: '' });
+  const puts = [];
+  const buscar = async (url, o = {}) => {
+    if (o.method === 'PUT') {
+      puts.push(o);
+      if (pedeChave && !o.headers.apikey) return { status: 401 };
+      if (recusaDepoisDoPrimeiro && puts.length > 1) return { status: 401 };
+      return { status: local.gravarPorUrl(url, Buffer.from(o.body), o.headers['content-type']).status };
+    }
+    if (String(url).includes('/object/public/')) return { status: baldePublico && local.objetos.has(String(url).split('/material/')[1]) ? 200 : 400 };
+    if (semVisitante && String(url).endsWith('/signup')) return { status: 422, json: async () => ({}) };
+    return { status: 404, json: async () => null };
+  };
+  return { local, puts, buscar };
+}
+const URL_FALSA = 'https://projeto.supabase.co';
+const linhaDe = (linhas, n) => linhas.find(l => new RegExp('^\\S+ +' + n + '\\.').test(l)) || '';
+
+test('conferir-armazem: se o envio pede a chave pública, todos os envios seguintes a levam', async () => {
+  const { puts, buscar, local } = cenario({ pedeChave: true });
+  const linhas = await rodarConferencias({ armazem: local, buscar, publica: 'chave-publica-de-teste' });
+  assert.ok(puts.slice(1).every(o => o.headers.apikey === 'chave-publica-de-teste'), 'algum envio foi sem a chave');
+  for (const n of ['3', '4', '5', '5b']) assert.match(linhaDe(linhas, n), /^OK /, linhas.join('\n'));
+});
+
+test('conferir-armazem: recusa por acesso (401) não prova a regra do balde', async () => {
+  const { buscar, local } = cenario({ recusaDepoisDoPrimeiro: true });
+  const linhas = await rodarConferencias({ armazem: local, buscar });
+  for (const n of ['3', '4', '5', '5b']) assert.match(linhaDe(linhas, n), /^FALHA /, linhas.join('\n'));
+});
+
+test('conferir-armazem: não pede link novo para arquivo que já existe (o Storage real recusa)', async () => {
+  const { buscar, local } = cenario();
+  const armazem = { ...local, linkDeEnvio: async c => { if (local.objetos.has(c)) throw new ErroArmazem('link de envio: HTTP 400'); return local.linkDeEnvio(c); } };
+  const linhas = await rodarConferencias({ armazem, buscar });
+  assert.match(linhaDe(linhas, '5'), /^OK /, linhas.join('\n'));
+});
+
+test('conferir-armazem: balde público é pego, porque a conferência roda com o arquivo ainda lá', async () => {
+  const { buscar, local } = cenario({ baldePublico: true });
+  let removeu = false;   /* e se o link não regravar depois de removido (6b), não sobra arquivo para a conferência 7 */
+  const armazem = { ...local, remover: async c => { removeu = true; return local.remover(c); } };
+  const linhas = await rodarConferencias({ armazem, buscar: async (u, o = {}) => (o.method === 'PUT' && removeu ? { status: 400 } : buscar(u, o)), urlBase: URL_FALSA });
+  assert.match(linhaDe(linhas, '7'), /^FALHA /, linhas.join('\n'));
+});
+
+test('conferir-armazem: com a chave pública informada, visitante que não nasce é FALHA', async () => {
+  const { buscar, local } = cenario({ semVisitante: true });
+  const linhas = await rodarConferencias({ armazem: local, buscar, publica: 'chave-publica-de-teste', urlBase: URL_FALSA });
+  assert.match(linhaDe(linhas, '8'), /^FALHA /, linhas.join('\n'));
+});
+
+test('conferir-armazem: erro no meio vira FALHA, mantém o já conferido, limpa e não vaza endereço', async () => {
+  const { buscar, local } = cenario();
+  let vez = 0;
+  const armazem = { ...local, linkDeEnvio: async c => { if (++vez === 2) throw new Error('fetch ' + URL_FALSA + '?token=TOKEN_QUE_NAO_PODE_SAIR'); return local.linkDeEnvio(c); } };
+  const linhas = await rodarConferencias({ armazem, buscar });
+  assert.match(linhaDe(linhas, '1'), /^OK /);
+  assert.ok(linhas.some(l => /^FALHA +o teste parou no meio/.test(l)), linhas.join('\n'));
+  assert.ok(!linhas.some(l => /token=|TOKEN_QUE/.test(l)));
+  assert.equal(local.objetos.size, 0);
+});
