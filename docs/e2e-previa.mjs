@@ -239,12 +239,11 @@ async function rodar(page, { ok, espera, foto, semRolagemLateral, chave, convers
   await aoTopo(B.p, '#o-noar');
   await foto(B.p, '7d-restante-pago-cel');
 
-  /* 7b. o dono põe no ar (só agora): o pedido conclui; o aviso do ar fica na fila; nada a suspender */
+  /* 7b. o dono põe no ar (só agora): o pedido conclui; o aviso do ar fica na fila */
   ok((await painel('POST', '', { no_ar: codigo, url: SITE })).status === 200, 'o dono põe o site no ar com o restante pago');
   const avisos = (await painel('GET', '?fila=avisos')).corpo.itens || [];
   ok(avisos.some(i => i.codigo === codigo && i.momento === 'no_ar') && !avisos.some(i => i.codigo === codigo && i.momento === 'previa'), 'D1: o aviso do site no ar está na fila (e o da prévia não)');
   ok((await painel('POST', '', { aviso_feito: codigo, momento: 'no_ar' })).status === 200, 'D1: o dono registra o aviso "site no ar"');
-  ok((await painel('POST', '', { suspender: codigo })).status === 409, '19/11: o pedido concluído não tem o que suspender');
   await voltaAba(B.p);
   await B.p.waitForSelector('#o-fim:not([hidden])', { timeout: 40000 });
   ok(/Pedido concluído/.test(await B.p.textContent('#o-fim-titulo')), 'fim: "Pedido concluído"');

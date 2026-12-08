@@ -521,8 +521,6 @@ export const SABOTAGENS = [
     de: "  if (!(await pedirConfirmacao(perguntar, gerar, 'pôr o site no ar e concluir o pedido'))) throw new Error('Não confirmado: nada foi feito.');\n", para: "  /* (confirmação removida) */\n" },
   { nome: "o \"no ar\" não mostra o pedido e o endereço antes do código (terminal do dono)", fonte: "scripts/entregas-lib.mjs", testes: ['docs/testes/entregas-dono-previa.test.mjs'],
     de: "  saida(codigo + ' -> ' + paraTerminal(url, 300));", para: "  /* (impressão removida) */" },
-  { nome: "o aviso da suspensão chega ao terminal sem limpar a sequência de controle", fonte: "scripts/entregas-lib.mjs", testes: ['docs/testes/entregas-dono-previa.test.mjs'],
-    de: "return (r && r.aviso && paraTerminal(r.aviso, 400)) ||", para: "return (r && r.aviso) ||" },
   { nome: "um valor torto no prazo (TypeError) derruba o listar", fonte: "scripts/entregas-lib.mjs", testes: ['docs/testes/entregas-dono-previa.test.mjs'],
     de: "e instanceof RangeError || e instanceof TypeError", para: "e instanceof RangeError" },
   { nome: "o encerrar aceita \"sem resposta\" e \"sem material\" (terminal do dono)", fonte: "scripts/entregas-lib.mjs", testes: ['docs/testes/entregas-dono-previa.test.mjs'],
@@ -638,9 +636,7 @@ export const SABOTAGENS = [
   { nome: "a fila de avisos abre a função para o anon (privilégio da nova versão)", arquivo: '20261119120000_seguranca_pagamentos.sql', testes: ['docs/testes/previa-dono-banco.test.mjs'],
     acrescentar: '\ngrant execute on function app.vendas_avisos_lista(jsonb) to anon;\n' },
   { nome: "o painel oferece o aviso \"no ar\" mesmo com a entrega fora do ar (segunda trava)", fonte: "js/painel-entregas.js", testes: ['docs/testes/painel-entregas.test.mjs'],
-    de: "if (a.momento === 'no_ar' && a.passo !== 'no_ar' && a.passo !== 'concluida') return null;", para: "/* sem a segunda trava */" },
-  { nome: "o terminal manda avisar o \"site no ar\" com a entrega suspensa", fonte: "scripts/entregas-lib.mjs", testes: ['docs/testes/entregas-dono-previa.test.mjs'],
-    de: "if (it.aviso_no_ar_pendente && it.passo === 'no_ar') a.push(", para: "if (it.aviso_no_ar_pendente) a.push(" },
+    de: "if (a.momento === 'no_ar' && a.passo !== 'concluida') return null;", para: "/* sem a segunda trava */" },
   /* ---- 10/11: o modo sombra do JEV (F3): registro só de rótulos e números, tabela fechada ---- */
   { nome: "a sombra grava na conversa de OUTRO visitante", arquivo: '20261110120000_jev_sombra.sql', testes: ['docs/testes/jev-sombra-banco.test.mjs'],
     de: "and visitante_id = (p ->> 'visitante_id')::uuid;", para: ";" },
@@ -998,7 +994,7 @@ export const SABOTAGENS = [
   { nome: '(D) a palavra codificada do assunto passa de 75 caracteres (um bloco só)', fonte: 'api/_aviso.mjs', testes: ['docs/testes/seguranca-pagamentos.test.mjs'],
     de: 'const BYTES_POR_PALAVRA = 42;', para: 'const BYTES_POR_PALAVRA = 400;' },
   { nome: '(B) o terminal esquece de lembrar a passagem do site para a conta do cliente', fonte: 'scripts/entregas-lib.mjs', testes: ['docs/testes/entregas-dono-previa.test.mjs'],
-    de: "if (it.passo === 'concluida' && !it.religar_pendente) a.push(", para: "if (false) a.push(" },
+    de: "if (it.passo === 'concluida') a.push(", para: "if (false) a.push(" },
   /* ---- a 2ª revisão do PR 196 (19/11) ---- */
   { nome: '(R2) o terminal não distingue a entrega concluída bloqueada (o site já está no ar)', fonte: 'scripts/entregas-lib.mjs', testes: ['docs/testes/entregas-dono-previa.test.mjs'],
     de: "if (it.bloqueada && it.passo === 'concluida') return [", para: 'if (false) return [' },

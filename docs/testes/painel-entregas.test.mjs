@@ -1,5 +1,5 @@
-/* OS AVISOS DA D1 NO PAINEL (PR 3b-3c, Task 11; spec §1 item 3 e §12): os 6 momentos que o dono avisa (prévia pronta, site no ar, material parado, aviso prévio do apagamento
-   do material e os 2 lembretes do restante), cada um com a mensagem pronta; o link de retomada de uso único NUNCA vai num href (nem wa.me/?text=, nem mailto com corpo): o dono
+/* OS AVISOS DA D1 NO PAINEL (PR 3b-3c, Task 11; spec §1 item 3 e §12): os 4 momentos que o dono avisa (prévia pronta, site no ar, material parado e aviso prévio do apagamento
+   do material), cada um com a mensagem pronta; o link de retomada de uso único NUNCA vai num href (nem wa.me/?text=, nem mailto com corpo): o dono
    copia e cola. Sem innerHTML (tudo por textContent). O módulo é JS de navegador (IIFE): roda aqui com um window de mentira.  node --test */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,12 +17,11 @@ const LINK = 'https://x.test/orcamento#retomar=ABC';
 
 test('há texto pronto para cada momento que a API do dono lista, nem um a mais nem a menos', () => {
   assert.deepEqual(Object.keys(T).sort(), [...MOMENTOS_DE_AVISO].sort());
-  assert.equal(Object.keys(T).length, 6);
+  assert.equal(Object.keys(T).length, 4);
 });
 
-test('os 6 textos: o link entra, valem 7 dias e abrem uma vez, sem preço, sem "Prezado", em voz da empresa, sem o nome do dono e sem fecho de telemarketing', () => {
-  for (const [momento, esperado] of [['previa', /prévia do seu site está pronta/i], ['no_ar', /site está no ar/i], ['material_parado', /aguardando o material/i], ['material_apagar', /material do seu site está parado/i],
-    ['restante_lembrete_1', /lembrar do restante/i], ['restante_lembrete_2', /último lembrete do restante/i]]) {
+test('os 4 textos: o link entra, valem 7 dias e abrem uma vez, sem preço, sem "Prezado", em voz da empresa, sem o nome do dono e sem fecho de telemarketing', () => {
+  for (const [momento, esperado] of [['previa', /prévia do seu site está pronta/i], ['no_ar', /site está no ar/i], ['material_parado', /aguardando o material/i], ['material_apagar', /material do seu site está parado/i]]) {
     const t = T[momento].texto(LINK);
     assert.match(t, esperado, momento); assert.ok(t.includes('#retomar=ABC'), momento + ': o link entra no texto');
     assert.ok(!/R\$|\d+\s?%|prezad|estimado cliente|fico à disposição|aguardo (o )?retorno|solução|fique à vontade|qualquer dúvida/i.test(t), 'sem preço nem fórmula de carta: ' + t);
@@ -37,8 +36,8 @@ test('os 6 textos: o link entra, valem 7 dias e abrem uma vez, sem preço, sem "
   assert.match(T.no_ar.texto('L'), /passamos o site para uma conta no seu nome/);
   assert.doesNotMatch(T.no_ar.texto('L'), /paga o restante|3 dias|sai do ar/);
   assert.match(T.material_parado.texto('L'), /projeto fica parado/); assert.match(T.material_parado.texto('L'), /Nada vai ao ar sem a sua autorização/);
-  for (const m of ['restante_lembrete_1', 'restante_lembrete_2']) assert.match(T[m].texto('L'), /sai do ar à meia-noite, no fim do 3º dia/, m);
-  assert.equal(new Set(Object.values(T).map(x => x.assunto)).size, 6, 'cada aviso tem o seu assunto');
+  for (const [m, x] of Object.entries(T)) assert.doesNotMatch(x.texto('L'), /sai do ar|3 dias|3º dia/, m + ': não existe saída do ar pelo restante');
+  assert.equal(new Set(Object.values(T).map(x => x.assunto)).size, 4, 'cada aviso tem o seu assunto');
   assert.ok(!/imagens do modelo/.test(JSON.stringify(Object.values(T).map(x => x.texto('L')))), '22/10: nenhuma promessa de imagens do modelo');
 });
 
@@ -114,7 +113,7 @@ function no(tag, classe, texto) {
 }
 const achar = (raiz, pred) => { if (pred(raiz)) return raiz; for (const f of raiz.children) { const r = achar(f, pred); if (r) return r; } return null; };
 const esperar = () => new Promise(r => setTimeout(r, 5));
-const PASSO_DO = { previa: 'previa', no_ar: 'no_ar', material_parado: 'material', material_apagar: 'material', restante_lembrete_1: 'no_ar', restante_lembrete_2: 'no_ar' };   /* (o passo que a fila traz: vendas_avisos_lista, 28/10) */
+const PASSO_DO = { previa: 'previa', no_ar: 'concluida', material_parado: 'material', material_apagar: 'material' };   /* (o passo que a fila traz: vendas_avisos_lista, 28/10) */
 const ITEM = (momento, i) => ({ conversa_id: '1111111' + i + '-1111-4111-8111-111111111111', codigo: 'BZ-0000' + i, momento, passo: PASSO_DO[momento], desde: '2026-10-20T12:00:00Z', contato: { nome: 'Ana ' + i, telefone: '+55679912345' + i + '0', email: null } });
 
 function montarPainel({ itens, aoPostar }) {
@@ -138,7 +137,7 @@ function montarPainel({ itens, aoPostar }) {
   return { ids, ouvintes, chamadas, P };
 }
 const ok = corpo => () => Promise.resolve({ json: () => Promise.resolve(corpo) });
-const MOMENTOS = ['previa', 'no_ar', 'material_parado', 'material_apagar', 'restante_lembrete_1', 'restante_lembrete_2'];
+const MOMENTOS = ['previa', 'no_ar', 'material_parado', 'material_apagar'];
 
 test('o painel de verdade: um cartão por momento, momento desconhecido ignorado sem quebrar, e a contagem diz só o que foi desenhado', async () => {
   const itens = [...MOMENTOS.map(ITEM), ITEM('momento_que_ninguem_conhece', 9)];
@@ -146,8 +145,8 @@ test('o painel de verdade: um cartão por momento, momento desconhecido ignorado
   ouvintes['bz-painel:entrou']();
   await esperar();
   assert.equal(ids['bloco-avisos'].hidden, false, 'o bloco aparece');
-  assert.equal(ids.avisos.children.length, 6, 'seis cartões, o desconhecido fica de fora');
-  assert.equal(ids['avisos-estado'].textContent, '6 avisos para mandar.');
+  assert.equal(ids.avisos.children.length, 4, 'quatro cartões, o desconhecido fica de fora');
+  assert.equal(ids['avisos-estado'].textContent, '4 avisos para mandar.');
   const titulos = ids.avisos.children.map(c => achar(c, n => / desde dia/.test(n.textContent)).textContent.split(' desde ')[0]);
   assert.deepEqual(titulos, MOMENTOS.map(m => T[m].titulo), 'cada cartão usa o título do seu momento');
   for (const c of ids.avisos.children) {
@@ -157,19 +156,24 @@ test('o painel de verdade: um cartão por momento, momento desconhecido ignorado
   assert.ok(achar(ids.avisos.children[0], n => n.textContent === 'WhatsApp +55 67 99123-4500'), 'o telefone vem como o banco manda e aparece formatado');
 });
 
-test('o painel de verdade: o aviso "no ar" de uma entrega que não está no ar (suspensa, encerrada ou sem o passo) NÃO vira cartão: não se oferece "O seu site está no ar!"; a concluída da ordem nova (19/11) oferece', async () => {
-  for (const passo of ['suspensa', 'encerrada', undefined]) {
+test('o painel de verdade: o aviso "no ar" só vira cartão na CONCLUÍDA (restante pago); suspensa, encerrada, sem o passo e a antiga no ar sem o restante não oferecem "O seu site está no ar!"', async () => {
+  for (const passo of ['no_ar', 'suspensa', 'encerrada', undefined]) {
     const { ids, ouvintes } = montarPainel({ itens: [{ ...ITEM('no_ar', 5), passo }], aoPostar: ok({}) });
     ouvintes['bz-painel:entrou'](); await esperar();
     assert.equal(ids.avisos.children.length, 0, 'passo ' + passo + ': nenhum cartão');
     assert.equal(ids['avisos-estado'].textContent, 'Nenhum aviso para mandar hoje.');
   }
-  const certo = montarPainel({ itens: [ITEM('no_ar', 5)], aoPostar: ok({}) });
-  certo.ouvintes['bz-painel:entrou'](); await esperar();
-  assert.equal(certo.ids.avisos.children.length, 1, 'no ar de verdade: o cartão aparece');
-  const concluida = montarPainel({ itens: [{ ...ITEM('no_ar', 5), passo: 'concluida' }], aoPostar: ok({}) });
+  const concluida = montarPainel({ itens: [ITEM('no_ar', 5)], aoPostar: ok({}) });
   concluida.ouvintes['bz-painel:entrou'](); await esperar();
   assert.equal(concluida.ids.avisos.children.length, 1, '19/11: o pedido conclui ao entrar no ar (restante já pago) e o aviso "no ar" ainda é devido');
+});
+
+test('o painel de verdade: os lembretes do restante da regra antiga não viram cartão (não existe saída do ar)', async () => {
+  const itens = ['restante_lembrete_1', 'restante_lembrete_2'].map((m, i) => ({ ...ITEM('previa', i), momento: m, passo: 'no_ar' }));
+  const { ids, ouvintes } = montarPainel({ itens, aoPostar: ok({}) });
+  ouvintes['bz-painel:entrou'](); await esperar();
+  assert.equal(ids.avisos.children.length, 0);
+  assert.equal(ids['avisos-estado'].textContent, 'Nenhum aviso para mandar hoje.');
 });
 
 test('o painel de verdade: fila vazia diz que não há aviso; um item só diz "1 aviso"', async () => {
@@ -192,9 +196,9 @@ test('o painel de verdade: "Já avisei" manda {aviso_feito: código, momento}, e
   await esperar();
   const post = chamadas.filter(c => c.metodo === 'POST');
   assert.deepEqual(post, [{ caminho: '', metodo: 'POST', corpo: { aviso_feito: 'BZ-00003', momento: 'material_apagar' } }]);
-  assert.match(ids['avisos-estado'].textContent, /^Aviso marcado\. 5 avisos para mandar\.$/);
+  assert.match(ids['avisos-estado'].textContent, /^Aviso marcado\. 3 avisos para mandar\.$/);
   assert.equal(ids['t-avisos'].focado, true, 'o foco volta ao título do bloco');
-  assert.equal(ids.avisos.children.length, 5, 'a lista foi lida de novo');
+  assert.equal(ids.avisos.children.length, 3, 'a lista foi lida de novo');
 });
 
 test('o painel de verdade: se o POST falha, mostra a mensagem do servidor, não diz "Aviso marcado." e libera o botão para tentar de novo', async () => {
@@ -250,26 +254,26 @@ test('anonimato (dono, 20/11): nenhum texto do painel carrega o nome do dono', (
   }
 });
 
-test('19/11 (revisão): o aviso "no ar" da entrega ANTIGA (no ar sem o restante) mantém o texto do Pix e dos 3 dias; o da ordem nova (concluída) não cobra nada', () => {
+test('o aviso "no ar" não cobra nada; a entrega antiga (no ar sem o restante) não tem mensagem, e os lembretes da regra antiga também não', () => {
   const P = janela.BZPainelEntregas;
-  assert.equal(P.textoDo({ momento: 'no_ar', passo: 'no_ar' }), P.NO_AR_ANTIGO);
+  assert.equal(P.textoDo({ momento: 'no_ar', passo: 'no_ar' }), null);
   assert.equal(P.textoDo({ momento: 'no_ar', passo: 'concluida' }), T.no_ar);
   assert.equal(P.textoDo({ momento: 'previa', passo: 'previa' }), T.previa);
-  assert.equal(P.textoDo({ momento: 'inventado' }), null);
-  const antigo = P.NO_AR_ANTIGO.texto('L');
-  assert.match(antigo, /paga o restante por Pix/); assert.match(antigo, /3 dias/); assert.match(antigo, /sai do ar à meia-noite/);
+  for (const momento of ['restante_lembrete_1', 'restante_lembrete_2', 'inventado']) assert.equal(P.textoDo({ momento, passo: 'no_ar' }), null, momento);
+  assert.equal(P.NO_AR_ANTIGO, undefined);
   assert.doesNotMatch(T.no_ar.texto('L'), /restante|3 dias/);
 });
 
 test('avisos automáticos: o texto do e-mail (servidor) é o do painel, palavra por palavra, sem a abertura "Aqui é a Beyon Zero. "', async () => {
-  const { TEXTOS: S, NO_AR_ANTIGO: SA, textoDo } = await import('../../api/_entrega/avisos-textos.mjs');
+  const textos = await import('../../api/_entrega/avisos-textos.mjs');
+  const { TEXTOS: S, textoDo } = textos;
   const ABERTURA = 'Aqui é a Beyon Zero. ';
   assert.deepEqual(Object.keys(S).sort(), Object.keys(T).sort(), 'os mesmos momentos');
   for (const m of Object.keys(T)) assert.equal(ABERTURA + S[m].texto(LINK), T[m].texto(LINK), m);
-  assert.equal(ABERTURA + SA.texto(LINK), janela.BZPainelEntregas.NO_AR_ANTIGO.texto(LINK), 'no ar da entrega antiga (abre a contagem de 3 dias)');
-  assert.equal(textoDo({ momento: 'no_ar', passo: 'no_ar' }), SA);
+  assert.equal(textos.NO_AR_ANTIGO, undefined);
+  assert.equal(textoDo({ momento: 'no_ar', passo: 'no_ar' }), null, 'nada sai para um site no ar sem o restante pago');
   assert.equal(textoDo({ momento: 'no_ar', passo: 'concluida' }), S.no_ar);
-  assert.equal(textoDo({ momento: 'xx' }), null);
+  for (const momento of ['restante_lembrete_1', 'restante_lembrete_2', 'xx']) assert.equal(textoDo({ momento, passo: 'no_ar' }), null, momento);
 });
 
 /* ---------- o bloco do restante não pago (js/painel-restante.js): registrar a cobrança e, 24 h depois, encerrar; nada fecha sem o toque e a confirmação ---------- */

@@ -99,7 +99,7 @@ test('captação: URL_PREVIA e os limites de dias que não mudaram são os dela 
 
 /* 21/11 (D2 do dono; captação 7bdb9e9): a captação conta o restante em HORAS da cobrança com o site pronto (24 h, lembretes às 8 h e 20 h) e saiu da ordem antiga
    (restante_fora_do_ar_dias e lembretes_restante não existem mais lá). O que os dois lados contam igual é o site pago e fora do ar: pago_sem_ar_dias = site_parado_dias.
-   Os 3 dias e os lembretes do 2º e 3º dia de LIMITES ficam só no site, para a entrega antiga que foi ao ar antes de 19/11 (passos no_ar/suspensa) */
+   O site também não tem mais os 3 dias nem os lembretes do 2º e 3º dia: não há saída do ar pelo restante */
 test('captação: o site pago e fora do ar alarma no mesmo dia (pago_sem_ar_dias = site_parado_dias) e a ordem antiga do restante saiu de lá', opcoes, async () => {
   const { LIMITES } = await import('../../api/_entrega/alarmes.mjs');
   const cfg = JSON.parse(fs.readFileSync(path.join(PASTA, 'config', 'entrega.json'), 'utf8'));

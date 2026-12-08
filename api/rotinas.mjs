@@ -10,7 +10,7 @@
      1c. o WhatsApp da Beyon (PR 2a): mensagens recebidas em 7 dias, contatos 60 dias depois da última mensagem (app.rotinas_whatsapp)
      2b. o pedido de modelos (PR 2a): vence o pedido herdado que ficou "aguardando" (desde 30/10 todo pedido nasce confirmado; sem efeito novo) e apaga o hash do telefone e as redes no prazo
      2c. (PR 3b-2) a limpeza e a reconciliação do armazém do material (reserva vencida, objeto sem linha, importado há 7 dias)
-     2d. (PR 3b-3) os alarmes de prazo da entrega (prazo vencido, 30 dias sem material, 3 dias do restante) e a retenção da lista de ajustes: 1 subpedido.
+     2d. (PR 3b-3) os alarmes de prazo da entrega (prazo vencido, 30 dias sem material, site pago e fora do ar) e a retenção da lista de ajustes: 1 subpedido.
          D5: nada aqui muda o passo de uma entrega; o pedido parado esperando o material nunca é encerrado
      3. a SAÚDE: app.rotinas_conferir grava a execução e os alertas do dia
         (pagamento que pede uma pessoa, teto de IA, IA falhando, freio por IP,
@@ -108,7 +108,7 @@ export async function executar(request, env, deps = {}) {
   if (avisosLigados(env)) {
     try { avisos = await enviarAvisos({ banco, env, enviador: criarEnviador({ chave: env.RESEND_API_KEY, fetch: deps.fetch }).contado(gasto.contar), restantes: gasto.restantes }); }
     catch (e) { falhou('avisos', e); }
-    /* o e-mail saiu, mas o registro do dono foi recusado: o aviso segue na fila do painel (o dono NÃO deve mandar de novo) e, no "no ar", a contagem do restante não abriu */
+    /* o e-mail saiu, mas o registro do dono foi recusado: o aviso segue na fila do painel (o dono NÃO deve mandar de novo) */
     /* aviso que não saiu não pode morrer calado: só contagens (sem e-mail, sem código) */
     const naoSairam = avisos ? [[avisos.recusados, 'recusado(s)'], [avisos.incertos, 'incerto(s)'], [avisos.transitorios, 'no limite do provedor']].filter(([n]) => n > 0).map(([n, t]) => n + ' ' + t) : [];
     if (naoSairam.length) falhas.push('avisos por e-mail que não saíram: ' + naoSairam.join(', ') + ' (veja a fila de avisos do painel e o log)');
