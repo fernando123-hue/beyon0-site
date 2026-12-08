@@ -60,8 +60,8 @@ test('CSP do /orcamento: sem origem que a página não usa (Google), com Mercado
 test('CSP do /orcamento (PR 3b-2): o envio direto só para o caminho de envio assinado do Supabase, e blob: só nas imagens; nenhuma outra página muda', () => {
   const d = diretivas(cspDoHeader('/orcamento'));
   const supabase = d['connect-src'].split(' ').filter(x => /supabase/.test(x));
-  assert.deepEqual(supabase, ['https://*.supabase.co/storage/v1/object/upload/sign/'],
-    'connect-src: SÓ o caminho de envio assinado (troque o curinga pelo endereço do projeto quando o dono disser)');
+  assert.deepEqual(supabase, ['https://prqazutpncgjgurkuotz.supabase.co/storage/v1/object/upload/sign/'],
+    'connect-src: SÓ o caminho de envio assinado, no endereço exato do projeto de produção');
   assert.ok(d['img-src'].split(' ').includes('blob:'), 'img-src: blob: para as miniaturas feitas no aparelho');
   for (const dir of ['script-src', 'style-src', 'default-src', 'frame-src', 'font-src']) assert.ok(!/blob:|supabase/.test(d[dir]), dir + ' não ganha blob: nem Supabase');
   assert.ok(!/'unsafe-inline'|'unsafe-eval'/.test(cspDoHeader('/orcamento')), 'nada de inline nem eval');
