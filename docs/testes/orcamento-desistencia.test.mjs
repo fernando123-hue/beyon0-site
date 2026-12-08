@@ -47,14 +47,14 @@ test('a API do navegador: UMA chamada, POST "desistir", com a conversa e o confi
 });
 
 /* ---------- o componente, com um DOM de mentira ---------- */
-function montar({ desistir = async () => ({ ok: true, encerrado: true }), recarregar = async () => {} } = {}) {
+function montar({ desistir = async () => ({ ok: true, encerrado: true }), recarregar = async () => {}, material = null } = {}) {
   const doc = criarDoc();
   const raiz = doc.createElement('div'); raiz.id = 'o-desiste'; raiz.hidden = true;
   const titulo = doc.createElement('h2'); titulo.id = 'o-fim-encerrado-titulo'; titulo.textContent = 'Este pedido foi encerrado';
   const lead = doc.createElement('p'); lead.id = 'o-fim-desistiu'; lead.hidden = true;
   const chamadas = [];
   const API = { desistir: () => { chamadas.push('desistir'); return desistir(); } };
-  const win = {};
+  const win = material ? { BZMaterial: material } : {};
   new Function('window', 'document', FONTE)(win, doc);
   const tela = win.BZDesistencia.criar({ API, aoCancelar: recarregar });
   return { doc, raiz, titulo, lead, chamadas, tela, B: win.BZDesistencia, API };
@@ -281,4 +281,25 @@ test('pedido já encerrado e "estamos confirmando": a frase fica até a entrada 
   m.tela.atualizar(ENCERRADO({ pode_desistir: false, desistiu: true }));
   assert.equal(m.raiz.hidden, true);
   assert.equal(m.titulo.textContent, 'Pedido cancelado');
+});
+
+/* ---------- telas depois do pagamento (08/12): sem material, a tela não fala em apagar material ---------- */
+const VAZIO = { status: 'rascunho', dados: {}, negocio: {}, autorizacao: {}, enviado_em: null, arquivos: [] };
+const painelCom = (estadoE, opcoes) => { const m = montar(opcoes); m.tela.atualizar(estadoE); botoes(m.raiz)[0].clicar(); return m.raiz.querySelector('.orc-desiste__painel').textContent; };
+test('quem não mandou nada: o painel diz que a entrada volta e o pedido é cancelado, sem falar em apagar material', () => {
+  for (const material of [VAZIO, { ...VAZIO, dados: { servicos: [] } }]) {
+    const t = painelCom(E({ material }));
+    assert.match(t, /entrada volta pelo mesmo Pix e o pedido é cancelado\. O site não vai ao ar\./); assert.doesNotMatch(t, /material|apagado/i); assert.match(t, /depende do seu banco/);
+  }
+});
+test('quem mandou ou salvou algo continua avisado de que é apagado (envio, arquivo no armazém, campo salvo, ou o que está na tela agora)', () => {
+  for (const material of [{ ...VAZIO, status: 'enviado', enviado_em: '2026-12-01T12:00:00Z' }, { ...VAZIO, arquivos: [{ id: 'a' }] }, { ...VAZIO, dados: { whatsapp: '+5521999990001' } }, { ...VAZIO, negocio: { uf: 'RJ' } }]) {
+    assert.match(painelCom(E({ material })), /O material que você enviou é apagado em até um dia e o site não vai ao ar\./, JSON.stringify(material));
+  }
+  assert.match(painelCom(E({ material: VAZIO }), { material: { mexeu: () => true } }), /apagado em até um dia/, 'a foto que acabou de subir ainda não está na última leitura');
+});
+test('o fim do pedido desistido: a frase do material só para quem mandou algo', () => {
+  const fim = material => { const m = montar(); m.tela.atualizar({ conversa: { etapa: 'encerrada' }, entrega_ligada: true, entrega: { passo: 'encerrada', desistiu: true, material } }); return m.lead.textContent; };
+  assert.equal(fim(VAZIO), 'A entrada volta pelo Pix; o prazo depende do seu banco.');
+  assert.equal(fim({ ...VAZIO, arquivos: [{ id: 'a' }] }), 'A entrada volta pelo Pix; o prazo depende do seu banco. O material que você enviou é apagado em até um dia.');
 });

@@ -139,7 +139,7 @@
     <!-- ABRIR O PEDIDO PELO LINK DO AVISO (PR 2b-2, js/orcamento-retomada.js) -->
     <section class="orc-bloco" id="o-retomada" aria-labelledby="o-ret-titulo" hidden>
       <h2 id="o-ret-titulo">Abrir o seu pedido</h2>
-      <p class="orc-bloco__lead">O link do aviso abre o seu pedido neste aparelho. Ele vale uma vez: depois, o pedido fica salvo aqui.</p>
+      <p class="orc-bloco__lead">O link do aviso abre o seu pedido neste aparelho.<span id="o-ret-uma-vez"> Ele vale uma vez: depois, o pedido fica salvo aqui.</span></p>
       <div class="orc-aviso__acoes">
         <button class="btn btn--primary" type="button" id="o-ret-abrir">Abrir o meu pedido</button>
         <button class="btn btn--sm btn--ghost" type="button" id="o-ret-salvo" hidden>Ver o pedido salvo neste aparelho</button>
@@ -681,6 +681,7 @@ Trazer cores ou uma seção de outro modelo conta como um ajuste.</p>
       <p class="orc-noar__endereco" id="o-noar-endereco"></p>
       <div class="orc-previa__acoes"><a class="btn btn--primary" id="o-noar-abrir" target="_blank" rel="noopener noreferrer" href="#" hidden>Abrir o site<span class="sr-only"> (abre em nova aba)</span></a></div>
       <p class="orc-bloco__lead" id="o-noar-aviso" hidden></p>
+      <div class="orc-previa__acoes" id="o-noar-previa-acoes" hidden><a class="btn btn--ghost" id="o-noar-previa" target="_blank" rel="noopener noreferrer" href="#">Ver a prévia<span class="sr-only"> (abre em nova aba)</span></a></div>
       <p class="orc-nota" id="o-noar-nota">Com o restante pago, o site vai ao ar e passa para uma conta no seu nome.</p>
     </section>
     <!-- O FIM (PR 3b-3): pedido concluído (as duas partes pagas) ou encerrado -->

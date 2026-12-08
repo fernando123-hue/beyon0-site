@@ -37,6 +37,8 @@
     if (papel === 'logo') return tamanho > L.logo_bytes ? FRASES.logo : null;
     return tamanho > L.foto_bytes ? FRASES.foto : null;
   }
+  /* o defeito está no próprio arquivo (tipo ou tamanho, visto aqui ou no servidor, que recusa com as mesmas frases): repetir daria a mesma recusa */
+  function podeTentarDeNovo(it) { return !!it.arquivo && it.erro !== FRASES.tipo && it.erro !== FRASES.foto && it.erro !== FRASES.logo; }
   function precisaReduzir(d) { return d.size > L.reduzir_acima_bytes || Math.max(d.largura, d.altura) > L.lado_max_px; }
   function escalaFinal(w, h) { return Math.min(1, L.lado_max_px / Math.max(w, h)); }
 
@@ -148,7 +150,7 @@
     }
     function tentarDeNovo(id) {
       var it = achar(id);
-      if (!it || it.estado !== 'erro' || !it.arquivo) return;
+      if (!it || it.estado !== 'erro' || !podeTentarDeNovo(it)) return;
       var velha = it.arquivoId && (it.refazer || agora() - it.reservadoEm > LINK_VALE_MS);
       if (velha) {   /* a reserva antiga não serve mais: desfaz e reserva outra (a foto reduzida continua guardada) */
         API.materialRemover(it.arquivoId).catch(function () { /* a reconciliação diária apaga o que sobrar */ });
@@ -180,5 +182,5 @@
     return { adicionar: adicionar, remover: remover, tentarDeNovo: tentarDeNovo, hidratar: hidratar, itens: function () { return itens.slice(); }, resumo: resumo };
   }
 
-  window.BZEnvio = { criar: criar, problemaDaEscolha: problemaDaEscolha, problemaDoTamanho: problemaDoTamanho, precisaReduzir: precisaReduzir, escalaFinal: escalaFinal, jaGravado: jaGravado, mb: mb, FRASES: FRASES };
+  window.BZEnvio = { criar: criar, podeTentarDeNovo: podeTentarDeNovo, problemaDaEscolha: problemaDaEscolha, problemaDoTamanho: problemaDoTamanho, precisaReduzir: precisaReduzir, escalaFinal: escalaFinal, jaGravado: jaGravado, mb: mb, FRASES: FRASES };
 })();
