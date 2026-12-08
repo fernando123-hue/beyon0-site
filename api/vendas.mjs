@@ -114,14 +114,14 @@ export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
 
   /* segredoFreio: o HMAC do IP no freio diário (api/_vendas/ip.mjs); um segredo próprio, ou o do servidor do Supabase */
   const d = deps || { banco: criarTransporte(env), visitantes: criarVisitantes(env, { ip }), ia: await criarIA(env), segredoFreio: env.FREIO_SEGREDO || env.SUPABASE_CHAVE_SECRETA, armazem: criarArmazem(env) };
+  const segundoPlano = (deps && deps.segundoPlano) || (ctx && typeof ctx.waitUntil === 'function' ? p => ctx.waitUntil(p) : undefined);
   if (!deps && d.banco) {
     const cfg = configPagamentos(env);
-    if (cfg.ativo) d.pagamentos = criarServicoPagamentos({ banco: d.banco, cfg, confirmacao: confirmacaoDoAmbiente(env), avisar: alerta => avisarDonoPagamento(env, alerta) });
+    if (cfg.ativo) d.pagamentos = criarServicoPagamentos({ banco: d.banco, cfg, confirmacao: confirmacaoDoAmbiente(env), segundoPlano, avisar: alerta => avisarDonoPagamento(env, alerta) });
     else if (cfg.motivo) log('erro', { request_id: requestId, evento: 'pagamentos desligados', motivo: cfg.motivo });
   }
   /* (F3 do JEV) o modo sombra, só no turno do Zero e só com JEV_SOMBRA=1 e a chave: senão null, zero chamadas */
   if (!deps && acao === 'mensagem' && d.banco) d.sombra = sombraDoAmbiente(env, { banco: d.banco });
-  const segundoPlano = (deps && deps.segundoPlano) || (ctx && typeof ctx.waitUntil === 'function' ? p => ctx.waitUntil(p) : undefined);
   if (!d.banco || !d.visitantes) { log('erro', { request_id: requestId, evento: 'banco ou autenticação não configurados' }); return responder({ erro: 'Serviço indisponível.' }, 503); }
   if (PRECISA_IA.has(acao) && !d.ia) { log('erro', { request_id: requestId, evento: 'IA não configurada (ANTHROPIC_API_KEY)' }); return responder({ erro: 'O consultor está indisponível agora. Deixe um recado.', recado: true }, 503); }
 

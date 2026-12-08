@@ -94,10 +94,12 @@ function traduzirLimite(e) {
    Cloudflare, api/_orcamento.mjs); o serviço normal usa um núcleo com o banco e o provedor sem contagem.
    `confirmacao` (api/_pagamentos/confirmacao.mjs): com ela, a entrada aprovada AGORA (aplicado = 'aprovada', o banco diz isso
    uma vez só) recebe o e-mail logo depois de gravada; o núcleo contado da reconciliação vai sem ela e confirma pela varredura.
-   `avisar` (19/11; api/_aviso.mjs, avisarDonoPagamento): o banco devolve `alerta` ({ codigo, evento, parcela }) quando um estorno, estorno parcial ou
-   contestação bloqueou a entrega, ou quando o restante caiu; o dono é avisado NA HORA, pelo aviso do provedor ou pela reconciliação. O aviso nunca
-   derruba o pagamento (ele já está gravado): falhou ou lançou, só vai para o log; a rotina diária continua contando (pagamentos_atencao) */
-function criarNucleo({ banco, mp, cfg, agora, confirmacao = null, avisar = null }) {
+   `avisar` (19/11; api/_aviso.mjs, avisarDonoPagamento): o banco devolve `alerta` ({ codigo, evento, parcela }) quando a entrada foi paga (08/12), um
+   estorno, estorno parcial ou contestação bloqueou a entrega, ou o restante caiu; o dono é avisado NA HORA, por qualquer porta que confirme (aviso do
+   provedor, consulta, reconciliação). O banco devolve o alerta uma vez só. O aviso nunca derruba o pagamento (ele já está gravado): falhou ou lançou,
+   só vai para o log, e não há segunda tentativa.
+   `segundoPlano` (o ctx.waitUntil do Worker): com ele, ninguém espera o e-mail sair, nem o Mercado Pago nem o cliente. Sem ele (cron, local) espera. */
+function criarNucleo({ banco, mp, cfg, agora, confirmacao = null, avisar = null, segundoPlano = null }) {
   const PROV = mp.nome;
   const idade = iso => (agora() - new Date(iso).getTime()) / 1000;
   const ocorrencia = (evento, tentativa_id, provedor_ref, detalhe, origem) =>
@@ -142,11 +144,17 @@ function criarNucleo({ banco, mp, cfg, agora, confirmacao = null, avisar = null 
     }
   }
 
-  /* o aviso ao dono (estorno, contestação, restante pago): sem dado pessoal no log, só o evento */
-  async function avisarDono(alerta) {
-    if (typeof avisar !== 'function') return;
+  /* o aviso ao dono (entrada paga, estorno, contestação, restante pago): sem dado pessoal no log, só o evento */
+  async function enviarAviso(alerta) {
     try { if (!(await avisar(alerta))) console.error('[pagamentos] o aviso ao dono não saiu:', alerta.evento); }
     catch (e) { console.error('[pagamentos] o aviso ao dono falhou:', alerta.evento, (e && e.codigo) || 'erro'); }
+  }
+  async function avisarDono(alerta) {
+    if (typeof avisar !== 'function') return;
+    const envio = enviarAviso(alerta);   /* (nunca rejeita) */
+    if (typeof segundoPlano !== 'function') return envio;
+    try { segundoPlano(envio); }
+    catch (e) { console.error('[pagamentos] o aviso ao dono não foi para o segundo plano:', (e && e.name) || 'erro'); await envio; }
   }
 
   /* traz uma tentativa ativa para o estado real do provedor. Erro do provedor: não muda nada */
@@ -178,10 +186,10 @@ function criarNucleo({ banco, mp, cfg, agora, confirmacao = null, avisar = null 
   return { PROV, idade, ocorrencia, erroDoProvedor, aplicar, atualizar, avisarDono, cancelarPixDoRestante };
 }
 
-export function criarServicoPagamentos({ banco, cfg, provedor, agora = () => Date.now(), confirmacao = null, avisar = null }) {
+export function criarServicoPagamentos({ banco, cfg, provedor, agora = () => Date.now(), confirmacao = null, avisar = null, segundoPlano = null }) {
   if (!cfg || !cfg.ativo) throw new Error('pagamentos desligados');
   const mp = provedor || criarMercadoPago({ token: cfg.token, base: cfg.base, fetch: cfg.fetch || globalThis.fetch });
-  const nucleo = criarNucleo({ banco, mp, cfg, agora, confirmacao, avisar });
+  const nucleo = criarNucleo({ banco, mp, cfg, agora, confirmacao, avisar, segundoPlano });
   const { PROV, idade, ocorrencia, erroDoProvedor, aplicar, atualizar } = nucleo;
   const desistir = criarDesistencia({ banco, mp, cfg, nucleo });
 

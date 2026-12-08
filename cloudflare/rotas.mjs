@@ -22,12 +22,13 @@ import { VOZ_MAX_BYTES } from '../api/_vendas/voz.mjs';
 const BYTES_POR_UNIDADE = 3;
 const LIMITE_ROTINAS = 4096;
 export const ROTAS = Object.freeze({
-  /* ctx: true = a rota recebe o ctx do Worker como 3º argumento (só a de vendas: a sombra do JEV roda em waitUntil). As outras
-     não recebem: pagamentos e rotinas leem o 3º argumento como dependências de teste */
+  /* ctx: true = a rota recebe o ctx do Worker como 3º argumento, para o waitUntil: vendas (a sombra do JEV, o aquecimento do
+     banco e o e-mail ao dono) e pagamentos (o e-mail ao dono sai depois da resposta ao Mercado Pago). As outras não recebem:
+     rotinas e as demais leem o 3º argumento como dependências de teste, e pagamentos também (por isso o ctx dele vai no 4º) */
   /* corpo: o áudio do microfone (acao=transcrever) é binário e passa de 48 KB; ele ganha o teto próprio, MAS só com um token de
      visitante de forma válida: sem isso, 401 antes de ler um byte (um anônimo não faz o Worker guardar 2 MB por requisição) */
-  vendas:     { limite: BYTES_POR_UNIDADE * vendas.LIMITE_BYTES, corpo: (url, request) => (url.searchParams.get('acao') === 'transcrever' ? (tokenDe(request) ? { limite: VOZ_MAX_BYTES } : { resposta: json({ erro: 'Sessão inválida ou expirada.' }, 401) }) : null), ctx: true, GET: (r, e) => vendas.atender(r, e, 'GET'), POST: (r, e, c) => vendas.atender(r, e, 'POST', undefined, c) },
-  pagamentos: { limite: BYTES_POR_UNIDADE * pagamentos.LIMITE_BYTES, GET: pagamentos.receber, POST: pagamentos.receber },
+  vendas:     { limite: BYTES_POR_UNIDADE * vendas.LIMITE_BYTES, corpo: (url, request) => (url.searchParams.get('acao') === 'transcrever' ? (tokenDe(request) ? { limite: VOZ_MAX_BYTES } : { resposta: json({ erro: 'Sessão inválida ou expirada.' }, 401) }) : null), ctx: true, GET: (r, e, c) => vendas.atender(r, e, 'GET', undefined, c), POST: (r, e, c) => vendas.atender(r, e, 'POST', undefined, c) },
+  pagamentos: { limite: BYTES_POR_UNIDADE * pagamentos.LIMITE_BYTES, ctx: true, GET: (r, e, c) => pagamentos.receber(r, e, {}, c), POST: (r, e, c) => pagamentos.receber(r, e, {}, c) },
   rotinas:    { limite: LIMITE_ROTINAS, GET: rotinas.executar, POST: rotinas.executar },
   evento:     { limite: BYTES_POR_UNIDADE * LIMITE_EVENTO, POST: evento.receber },
   leads:      { limite: BYTES_POR_UNIDADE * leads.LIMITE_BYTES, GET: leads.listar, POST: leads.criar },
