@@ -161,9 +161,8 @@ test('as notas dos passos 3 e 4 por passo da entrega (3b-3c): "Previsão", nunca
   assert.equal(nota('ajustes', { entrega_ate: null }), 'Lista recebida.');
   assert.equal(nota('aprovada'), 'Prévia aprovada.'); assert.equal(nota('aprovada', {}, 3), 'Site pronto. Com o restante pago, ele vai ao ar.');   /* (19/11: o restante na aprovação, o ar com ele pago) */
   assert.equal(nota('no_ar', {}, 3), 'Seu site está no ar. Falta o restante.');
-  assert.equal(nota('suspensa', {}, 3), 'O restante não foi pago em 3 dias: o site saiu do ar até o pagamento.', 'sem o limite do servidor, o padrão de 3 dias');
-  assert.equal(nota('suspensa', { site: { limite_dias: 5 } }, 3), 'O restante não foi pago em 5 dias: o site saiu do ar até o pagamento.', 'o número é o do servidor (site.limite_dias), como na seção do passo 4');
-  assert.equal(nota('suspensa', { site: { limite_dias: 0 } }, 3), 'O restante não foi pago em 3 dias: o site saiu do ar até o pagamento.', 'limite inválido volta ao padrão');
+  assert.equal(nota('suspensa', {}, 3), '', 'não existe saída do ar por prazo do restante: a nota não fala de dias');
+  assert.equal(nota('suspensa', { site: { limite_dias: 3 } }, 3), '');
   assert.equal(nota('concluida', {}, 3), 'Pago. Pedido concluído.');
   for (const importada of [true, false]) for (const passo of ['producao', 'previa', 'ajustes', 'aprovada', 'no_ar', 'suspensa', 'concluida']) {
     const todas = B.passos({ passo, importada, entrega_ate: '2026-11-05', material: m }, null).map(p => p.nota).join(' | ');

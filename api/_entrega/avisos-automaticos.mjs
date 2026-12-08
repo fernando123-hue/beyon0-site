@@ -4,7 +4,7 @@
    Para cada aviso DEVIDO (a fila do painel: a regra de quando vale mora lá; a rotina lê só o que tem e-mail e ainda não saiu) de um pedido
    que tem o e-mail dos avisos: 1) RESERVA no banco (app.vendas_aviso_reservar: só quem reserva envia; o evento e a rotina podem chegar juntos); 2) cria o link de
    retomada (uso único, 7 dias; só o hash vai ao banco); 3) envia pelo Resend; 4) registra pelo MESMO caminho do dono
-   (app.vendas_aviso_resultado → o registro do dono: é o registro do "no ar" que abre a contagem dos 3 dias do restante).
+   (app.vendas_aviso_resultado → o registro do dono).
    • Interruptor: só com BZ_AVISOS=ligado (ou ligada), só em produção (a origem do link) e com a chave do Resend. Desligado, nada é lido nem reservado.
    • Recusa do Resend (HTTP): libera a reserva e conta a falha; 3 seguidas e o aviso fica só na fila do painel (o dono manda à mão).
      Tempo esgotado ou rede caída: o e-mail pode ter saído e repetir mandaria o mesmo aviso duas vezes; então a insistência PARA (resultado
@@ -12,7 +12,7 @@
    • Orçamento da rotina: cada aviso gasta 5 subpedidos (reservar, link, conferir, Resend, resultado); só começa um com folga para os cinco e para a
      retenção; o envio nunca fica sem o registro por falta de orçamento no meio.
    • Nunca lança, exceto SemOrcamento (o orçamento de subpedidos da rotina). Log sem e-mail, sem código e sem texto do cliente.
-   • Sem e-mail do cliente o aviso segue na fila do painel, como sempre foi. Suspender o site continua sendo decisão do dono.
+   • Sem e-mail do cliente o aviso segue na fila do painel, como sempre foi.
    ========================================================================== */
 import { REMETENTE, RESEND_URL, RESPONDER_PARA, ORIGEM_SITE, TEMPO_MAXIMO_MS, htmlDe, emailPermitido } from '../_pagamentos/confirmacao.mjs';
 import { ORG } from '../_vendas/org.mjs';

@@ -1,7 +1,7 @@
 /* ==========================================================================
    O PASSO 4 (PR 3b-3; spec §3, §4, §5; D4): o site pronto, o Pix do restante, o pedido concluído e o encerrado.
    • A ORDEM NOVA (dono, 19/11): o restante é cobrado quando o site está 100% pronto (a prévia final APROVADA) e o site só vai ao ar com ele pago; pago, a tela diz
-     que a Beyon Zero põe no ar, e o pedido conclui quando o site entra no ar. As entregas antigas, que já estão no ar (no_ar/suspensa), seguem como antes.
+     que a Beyon Zero põe no ar, e o pedido conclui quando o site entra no ar. O site não sai do ar por prazo do restante.
    • O endereço do site só vira link se passar na MESMA regra do servidor (problemaDoSite em api/_entrega/enderecos.mjs: a regra de link do esquema + https puro, sem caminho);
      o que se abre é a origem. Sem o esquema carregado, nada abre. Só a.href e textContent.
    • O restante é o registro que o banco criou, quando ele já existe; senão total − entrada PAGA, em centavos exatos (o banco faz a mesma conta e é quem cobra). Sem a proposta,
@@ -9,14 +9,10 @@
    • O Pix é o MESMO componente da entrada (js/orcamento-pagamento.js): a seção #o-pagamento muda de lugar, não se copia. Só Pix: o componente RECEBE `metodos: ['pix']`
      (B6), qualquer que seja MP_METODOS; o seletor de cartão nunca aparece (nada de mostrar e esconder depois, que pisca). O que só vale antes da entrada some pela classe
      `is-restante` do #o-pagamento (css/orcamento-previa.css).
-   • Os 3 dias do restante contam do aviso "seu site está no ar" REGISTRADO pelo dono (22/10): a tela mostra o prazo a partir do 2º dia (os lembretes do 2º e do 3º dia o dono manda
-     por fora, com a mensagem pronta do painel; a tela só acompanha). D4: a frase dos 3 dias está sempre.
    Tudo que vem do servidor entra por textContent. Global: BZRestante.
    ========================================================================== */
 (function () {
   'use strict';
-  var LEMBRETES = [2, 3];   /* = LIMITES.lembretes_restante (2º e 3º dia, decisão do dono de 22/10): só a entrega antiga, no ar antes de 19/11; a captação não tem mais esta chave */
-  var LIMITE_PADRAO = 3;    /* os dias do restante; o servidor manda o seu em site.limite_dias */
   var $ = function (id) { return document.getElementById(id); };
   var nada = function () { /* a espera do Pix é do componente: se a chamada falhar, ele mostra o seu aviso */ };
 
@@ -47,15 +43,6 @@
     if (temEntrada && !paga) return null;
     var resto = centavos(total) - (paga ? centavos(paga.valor) : centavos(Pix.valorDaEntrada(pr)));
     return resto > 0 ? resto / 100 : null;
-  }
-
-  /* o aviso da tela, a partir do aviso "no ar" REGISTRADO pelo dono (dias = dias corridos desde ele, o dia do aviso é 0; nulo = ainda não registrou): sem contagem antes do 2º dia */
-  function avisoDoRestante(dias, limite, passo) {
-    if (passo === 'suspensa') return 'Seu site saiu do ar porque o restante não foi pago em ' + limite + ' dias. Quando o pagamento cair, a Beyon Zero coloca o site no ar de novo.';
-    if (dias == null || dias < LEMBRETES[0]) return '';
-    if (dias > limite) return 'O prazo do restante terminou. O Pix está logo abaixo.';
-    if (dias === limite) return 'Hoje é o último dia do prazo do restante. Depois dele, sem o pagamento, o site sai do ar.';
-    return 'Faltam ' + (limite - dias + 1) + ' dias para o prazo do restante, contando hoje.';   /* (a partir do 2º dia e antes do último, são sempre 2 ou mais) */
   }
 
   /* o recibo final: só com a entrada E o restante pagos, os valores do banco */
@@ -138,7 +125,7 @@
       var t = pronto ? textoDoPronto(situacao === 'aberto' ? false : situacao) : null;
       $('o-noar-titulo').textContent = t ? t.titulo : e.passo === 'suspensa' ? 'Seu site saiu do ar' : 'Seu site está no ar';
       endereco(pronto ? '' : s.url, 'o-noar-endereco', 'o-noar-abrir', e.passo !== 'suspensa');   /* (pronto: o site ainda não tem endereço no ar; a prévia está logo acima) */
-      var aviso = t ? t.aviso : avisoDoRestante(s.dias_do_aviso, Number(s.limite_dias) || LIMITE_PADRAO, e.passo);
+      var aviso = t ? t.aviso : '';
       $('o-noar-aviso').textContent = aviso; $('o-noar-aviso').hidden = !aviso;
       $('o-noar-nota').hidden = !pronto || pago;   /* (a frase da ordem nova só vale para o site pronto ainda por pagar; a entrega antiga já está no ar ou saiu dele) */
       if (pago) {   /* pago: nada a cobrar; a espera do Pix para e o bloco some (o fim aparece quando o site entrar no ar) */
@@ -183,5 +170,5 @@
     return { atualizar: atualizar };
   }
 
-  window.BZRestante = { criar: criar, hrefDoSite: hrefDoSite, valorDoRestante: valorDoRestante, avisoDoRestante: avisoDoRestante, dadosDoFim: dadosDoFim, restanteAberto: restanteAberto, restantePago: restantePago, estadoDoRestante: estadoDoRestante, textoDoPronto: textoDoPronto, alvoDaRetomada: alvoDaRetomada, LEMBRETES: LEMBRETES };
+  window.BZRestante = { criar: criar, hrefDoSite: hrefDoSite, valorDoRestante: valorDoRestante, dadosDoFim: dadosDoFim, restanteAberto: restanteAberto, restantePago: restantePago, estadoDoRestante: estadoDoRestante, textoDoPronto: textoDoPronto, alvoDaRetomada: alvoDaRetomada };
 })();

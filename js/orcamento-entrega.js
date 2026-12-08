@@ -15,7 +15,6 @@
   var FUSO = 'America/Campo_Grande';
   var INDICE = { material: 2, producao: 3, previa: 3, ajustes: 3, aprovada: 4, no_ar: 4, suspensa: 4, concluida: 5, encerrada: 0 };
   var NOMES = ['Entrada paga', 'Seu material', 'Prévia do site', 'O restante e o ar'];
-  var LIMITE_PADRAO = 3;   /* os dias do restante; o servidor manda o seu em site.limite_dias (como em js/orcamento-restante.js) */
   var LEAD_DEPOIS_DO_MATERIAL = 'Entrada recebida.';
   var $ = function (id) { return document.getElementById(id); };
 
@@ -71,10 +70,8 @@
       previa: 'Esperando a sua resposta.',   /* (a seção da prévia, logo abaixo, já diz o resto) */
       ajustes: 'Lista recebida.' + (previsao ? ' Previsão: ' + previsao + '.' : '')
     };
-    var limite = Number(e.site && e.site.limite_dias) || LIMITE_PADRAO;
     /* (19/11) a ordem nova: o restante na aprovação, o ar só com ele pago */
-    var notaDoNoAr = { aprovada: 'Site pronto. Com o restante pago, ele vai ao ar.', no_ar: 'Seu site está no ar. Falta o restante.',
-      suspensa: 'O restante não foi pago em ' + limite + ' dias: o site saiu do ar até o pagamento.', concluida: 'Pago. Pedido concluído.' };
+    var notaDoNoAr = { aprovada: 'Site pronto. Com o restante pago, ele vai ao ar.', no_ar: 'Seu site está no ar. Falta o restante.', concluida: 'Pago. Pedido concluído.' };
     var notas = ['',
       atual === 2 ? 'O prazo começa quando você enviar.' : 'Enviado' + (enviado ? ' em ' + enviado : '') + '.',
       atual === 3 ? (notaDaPrevia[e.passo] || '') : atual > 3 ? 'Prévia aprovada.' : '',
