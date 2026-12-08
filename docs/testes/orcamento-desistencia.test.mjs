@@ -289,7 +289,7 @@ const painelCom = (estadoE, opcoes) => { const m = montar(opcoes); m.tela.atuali
 test('quem não mandou nada: o painel diz que a entrada volta e o pedido é cancelado, sem falar em apagar material', () => {
   for (const material of [VAZIO, { ...VAZIO, dados: { servicos: [] } }]) {
     const t = painelCom(E({ material }));
-    assert.match(t, /entrada volta pelo mesmo Pix e o pedido é cancelado\./); assert.doesNotMatch(t, /material|apagado/i); assert.match(t, /depende do seu banco/);
+    assert.match(t, /entrada volta pelo mesmo Pix e o pedido é cancelado\. O site não vai ao ar\./); assert.doesNotMatch(t, /material|apagado/i); assert.match(t, /depende do seu banco/);
   }
 });
 test('quem mandou ou salvou algo continua avisado de que é apagado (envio, arquivo no armazém, campo salvo, ou o que está na tela agora)', () => {

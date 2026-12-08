@@ -15,6 +15,7 @@
   var TITULO = 'Desistir da compra';
   var EXPLICA = 'Se você desistir agora, a sua entrada volta pelo mesmo Pix e o pedido é cancelado.';
   var EXPLICA_APAGA = ' O material que você enviou é apagado em até um dia e o site não vai ao ar.';   /* só para quem mandou algo (nadaMandado) */
+  var EXPLICA_FORA_DO_AR = ' O site não vai ao ar.';
   var NOTA = 'O prazo para o dinheiro chegar depende do seu banco. Isto não pode ser desfeito.';
   var CONFIRMAR = 'Confirmar desistência e devolver a entrada';
   var VOLTAR = 'Voltar';
@@ -107,7 +108,7 @@
       erro = no('p', 'orc-erro', ''); erro.id = 'o-desiste-erro'; erro.setAttribute('role', 'alert');
       var acoes = no('div', 'orc-desiste__acoes');
       acoes.appendChild(confirmar); acoes.appendChild(voltar);
-      [titulo, no('p', 'orc-desiste__texto', EXPLICA + (nadaMandado(ultimo) ? '' : EXPLICA_APAGA)), no('p', 'orc-desiste__nota', NOTA), acoes, erro].forEach(function (x) { painel.appendChild(x); });
+      [titulo, no('p', 'orc-desiste__texto', EXPLICA + (nadaMandado(ultimo) ? EXPLICA_FORA_DO_AR : EXPLICA_APAGA)), no('p', 'orc-desiste__nota', NOTA), acoes, erro].forEach(function (x) { painel.appendChild(x); });
       confirmar.addEventListener('click', confirmarDesistencia);
       voltar.addEventListener('click', function () { if (!ocupado) fechar(true); });
       $('o-desiste').appendChild(painel);

@@ -204,7 +204,7 @@ function montarMaterial() {
   const escolher = arquivos => { const inp = corpo.todos().find(n => n.tagName === 'input' && n.type === 'file' && n.multiple); inp.files = arquivos; inp.dispatchEvent({ type: 'change' }); };
   const linhas = () => doc.getElementById('o-arq-fotos').children;
   const rotulos = li => li.todos().filter(n => n.tagName === 'button').map(n => n.textContent);
-  return { win, estado, escolher, linhas, rotulos, M: win.BZMaterial };
+  return { win, corpo, estado, escolher, linhas, rotulos, M: win.BZMaterial };
 }
 
 test('arquivo recusado (SVG, HEIC): a linha não oferece "Tentar de novo" (nunca ia funcionar); só o ×', () => {
@@ -236,4 +236,31 @@ test('mexeu(): diz se a pessoa já mandou ou escreveu algo no rascunho (a desist
   const foto = montarMaterial();
   foto.M.atualizar(foto.estado({ arquivos: [{ id: 'a1', papel: 'foto', tamanho: 10, status: 'conferido' }] }));
   assert.equal(foto.M.mexeu(), true, 'arquivo no armazém');
+});
+
+test('mexeu(): vale também para o que ainda está sendo gravado (primeiro campo e logo "Preciso desistir")', async () => {
+  const acha = (m, id) => m.corpo.todos().find(n => n.id === id);
+  const marcar = m => { const c = acha(m, 'o-mat-whatsapp-pedido'); c.checked = true; c.dispatchEvent({ type: 'change' }); };
+  const pronto = ajustar => { const m = montarMaterial(); ajustar(m.win); m.M.atualizar(m.estado()); return m; };
+  const semResposta = () => new Promise(() => {});
+
+  const digitado = pronto(w => { w.BZOrcamento.materialSalvar = semResposta; });
+  const campo = acha(digitado, 'o-mat-whatsapp');
+  campo.value = '21 99999-0001'; campo.dispatchEvent({ type: 'change' });
+  for (let i = 0; i < 3; i++) await tique();
+  assert.equal(digitado.M.mexeu(), true, 'campo digitado, a resposta ainda não voltou');
+
+  const marcado = pronto(w => { w.BZOrcamento.materialSalvar = semResposta; });
+  marcar(marcado);
+  assert.equal(marcado.M.mexeu(), true, '"Usar o mesmo número do pedido" grava sem passar pela fila');
+
+  const gravado = pronto(w => { w.BZMaterialRecarregar = semResposta; });
+  marcar(gravado);
+  for (let i = 0; i < 5; i++) await tique();
+  assert.equal(gravado.M.mexeu(), true, 'o servidor já tem o número e a tela ainda não releu');
+
+  const falhou = pronto(w => { w.BZOrcamento.materialSalvar = async () => { throw new Error('rede'); }; });
+  marcar(falhou);
+  for (let i = 0; i < 5; i++) await tique();
+  assert.equal(falhou.M.mexeu(), false, 'a gravação falhou: nada ficou');
 });
