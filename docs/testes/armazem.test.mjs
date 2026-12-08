@@ -172,6 +172,62 @@ test('conferir-armazem: recusa por acesso (401) não prova a regra do balde', as
   for (const n of ['3', '4', '5', '5b']) assert.match(linhaDe(linhas, n), /^FALHA /, linhas.join('\n'));
 });
 
+/* o Storage real responde HTTP 400 em quase toda recusa e põe o código de verdade no corpo (`statusCode`) */
+const comoOReal = (buscar, trocar = s => s) => async (u, o = {}) => {
+  const r = await buscar(u, o);
+  if (o.method !== 'PUT' || r.status < 300) return r;
+  return { status: 400, json: async () => ({ statusCode: String(trocar(r.status)) }) };
+};
+
+test('conferir-armazem: lê o código no corpo da resposta (HTTP 400 do Storage real)', async () => {
+  const { buscar, local } = cenario();
+  const linhas = await rodarConferencias({ armazem: local, buscar: comoOReal(buscar) });
+  for (const n of ['3', '4', '5', '5b']) assert.match(linhaDe(linhas, n), /^OK /, linhas.join('\n'));
+});
+
+test('conferir-armazem: HTTP 400 por outro motivo (acesso negado, "403" no corpo) não prova a regra', async () => {
+  const { buscar, local } = cenario();
+  let envios = 0;
+  const linhas = await rodarConferencias({ armazem: local, buscar: comoOReal(buscar, s => (++envios ? 403 : s)) });
+  for (const n of ['3', '4', '5', '5b']) assert.match(linhaDe(linhas, n), /^FALHA /, linhas.join('\n'));
+});
+
+test('conferir-armazem: balde privado só é OK com recusa de verdade e com o arquivo enviado', async () => {
+  for (const status of [401, 429, 503]) {
+    const { buscar, local } = cenario();
+    const linhas = await rodarConferencias({ armazem: local, urlBase: URL_FALSA, buscar: async (u, o = {}) => (String(u).includes('/object/public/') ? { status } : buscar(u, o)) });
+    assert.match(linhaDe(linhas, '7'), /^FALHA /, 'status ' + status);
+  }
+  const semEnvio = cenario();
+  const l2 = await rodarConferencias({ armazem: semEnvio.local, urlBase: URL_FALSA, buscar: async (u, o = {}) => (o.method === 'PUT' ? { status: 400 } : semEnvio.buscar(u, o)) });
+  assert.match(linhaDe(l2, '7'), /^FALHA /, l2.join('\n'));
+  const bom = cenario();
+  assert.match(linhaDe(await rodarConferencias({ armazem: bom.local, urlBase: URL_FALSA, buscar: bom.buscar }), '7'), /^OK /);
+});
+
+test('conferir-armazem: logout que derruba a sessão é OK; 429 no visitante é falha passageira', async () => {
+  const { buscar, local } = cenario();
+  let saiu = false;
+  const auth = async (u, o = {}) => {
+    if (String(u).endsWith('/signup')) return { status: 200, json: async () => ({ access_token: 'ficha-de-teste' }) };
+    if (String(u).includes('/logout')) { saiu = true; return { status: 204 }; }
+    if (String(u).endsWith('/user')) return { status: saiu ? 403 : 200 };
+    return buscar(u, o);
+  };
+  const dados = { armazem: local, publica: 'chave-publica-de-teste', urlBase: URL_FALSA };
+  assert.match(linhaDe(await rodarConferencias({ ...dados, buscar: auth }), '8'), /^OK /);
+  const cheio = async (u, o = {}) => (String(u).endsWith('/signup') ? { status: 429, json: async () => ({}) } : buscar(u, o));
+  assert.match(linhaDe(await rodarConferencias({ ...dados, buscar: cheio }), '8'), /^FALHA .*passageira/);
+});
+
+test('conferir-armazem: se o envio grande cai, os testes seguintes continuam', async () => {
+  const { buscar, local } = cenario();
+  const cai = async (u, o = {}) => { if (o.method === 'PUT' && o.body.length > 10 * 1024 * 1024) throw new TypeError('conexão cortada'); return buscar(u, o); };
+  const linhas = await rodarConferencias({ armazem: local, buscar: cai });
+  assert.match(linhaDe(linhas, '4'), /^FALHA /, linhas.join('\n'));
+  assert.match(linhaDe(linhas, '5b'), /^OK /, linhas.join('\n'));
+});
+
 test('conferir-armazem: não pede link novo para arquivo que já existe (o Storage real recusa)', async () => {
   const { buscar, local } = cenario();
   const armazem = { ...local, linkDeEnvio: async c => { if (local.objetos.has(c)) throw new ErroArmazem('link de envio: HTTP 400'); return local.linkDeEnvio(c); } };
