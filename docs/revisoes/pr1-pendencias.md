@@ -68,7 +68,7 @@ com credenciais reais**, salvo onde diz outra coisa.
       (c) **as fotos perdem a localização:** a página já diz só a verdade de hoje (o aparelho reduz as fotos grandes e nisso perdem a localização; foto pequena e logo vão como estão); para prometer "todas", `js/orcamento-envio.js` tem de redesenhar sempre (e recusar a foto se o redesenho falhar), em PR próprio;
       (d) **"a lista de ajustes fica até 30 dias depois da última atividade" e "os registros do pedido, depois do prazo legal, ficam só como números, sem nome":** conferir no 3b-3 que `entrega_ajustes` segue os 30 dias e que existe rotina que anonimiza pedidos e pagamentos depois do prazo de guarda;
     - **CSP do `/orcamento` com o endereço exato do projeto Supabase** (`vercel.json`, a `<meta>` de `orcamento.html` e o `_headers` da Cloudflare, que leva as mesmas duas trocas
-      do Task 13): hoje vale o curinga `https://*.supabase.co/storage/v1/object/upload/sign/`; **obrigatório trocar antes de ligar**, não opcional;
+      do Task 13): **feito em 07/12:** endereço exato do projeto de produção nos três lugares, e a montagem fora da `producao` troca pelo de ensaio;
     - o interruptor `BZ_ENTREGA=ligada` (variável do Worker): só depois do PR da privacidade e do 3b-3;
     - a captação: contar o prazo a partir do `enviado_em` do `formulario.json`, em dias úteis (só feriados nacionais mais Sexta-feira Santa, decisão do dono de 21/10), recusar `prazo.dias` fora de 5 a 10,
       valores em reais inteiros e cliente de saúde (o site manda "produção manual"); e a rotina de importação dela, ou o passo manual `scripts/entregas.mjs` aceito;
@@ -82,9 +82,9 @@ com credenciais reais**, salvo onde diz outra coisa.
       `20261022120000_pr3b1_entrada.sql`; as quatro do 3b-2 (`20261023120000_pr3b2_entrega.sql`, `…120100_pr3b2_material.sql`, `…120200_pr3b2_link_pedido.sql`, `…120300_pr3b2_dono.sql`);
       e as cinco do 3b-3 (`20261024120000_pr3b3_esquema.sql`, `…120100_pr3b3_previa.sql`, `…120200_pr3b3_restante.sql`, `…120300_pr3b3_rotina.sql`, `…120400_pr3b3_lista.sql`);
       e, por último, a correção de 28/10 do aviso "no ar" (`20261028120000_aviso_no_ar_so_no_ar.sql`);
-    - **dizer o endereço do projeto Supabase** (`https://<projeto>.supabase.co`, não é segredo) e trocar o curinga `https://*.supabase.co/…` pelo endereço exato na CSP de `/orcamento`, nos
-      três lugares (`vercel.json`, `<meta>` de `orcamento.html` e `_headers`); o `blob:` no `img-src` já está. Hoje o verificador mostra FALTA nos três: é o aviso virando teste. O endereço tem de estar no `connect-src`, igual nos três lugares. A mesma troca
-      exige atualizar o `deepEqual` do teste "CSP do /orcamento (PR 3b-2)" em `docs/testes/csp.test.mjs` (linhas 62-64), que hoje espera o curinga;
+    - **(feito em 07/12)** dizer o endereço do projeto Supabase (`https://<projeto>.supabase.co`, não é segredo) e trocar o curinga `https://*.supabase.co/…` pelo endereço exato na CSP de `/orcamento`, nos
+      três lugares (`vercel.json`, `<meta>` de `orcamento.html` e `_headers`); o `blob:` no `img-src` já está. O endereço tem de estar no `connect-src`, igual nos três lugares. O teste
+      "CSP do /orcamento (PR 3b-2)" em `docs/testes/csp.test.mjs` espera o endereço exato;
     - **a Cloudflare já está na main** (`_headers`, `wrangler.jsonc`, `HOST_SITE` na lista de `scripts/direcoes.mjs`): falta dizer o subdomínio `workers.dev` da sua conta (`SUB_CONTA` em
       `docs/acesso.mjs`, hoje `null`, o staging fica fechado) para o ensaio usar o staging com `BZ_BASE`; e, quando o projeto da Vercel for apagado, tirar `beyon0-site.vercel.app` de `HOSTS_VERCEL`
       (o teste fica vermelho no PR que apaga o `vercel.json`);

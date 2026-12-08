@@ -14,6 +14,27 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { transformSync } from 'esbuild';
 
+/* O SUPABASE DE CADA AMBIENTE na CSP do /orcamento (envio das fotos direto para o armazenamento): o repositório traz o
+   endereço EXATO da produção, que é o que vale sem variável. O Workers Builds preenche WORKERS_CI_BRANCH; fora da branch
+   producao (staging e prévias) a cópia publicada leva o projeto de ensaio. Sem curinga: uma página injetada não manda
+   arquivo para o projeto de um estranho. Endereço de projeto não é segredo (vai no cabeçalho de toda visita). */
+export const SUPABASE_PRODUCAO = 'prqazutpncgjgurkuotz';
+export const SUPABASE_ENSAIO = 'iydhpnmtegdzayaiboif';
+export const projetoDoAmbiente = env => (env && env.WORKERS_CI_BRANCH && env.WORKERS_CI_BRANCH !== 'producao' ? SUPABASE_ENSAIO : SUPABASE_PRODUCAO);
+const endereco = projeto => 'https://' + projeto + '.supabase.co/';
+function trocarProjeto(destino, arquivos, projeto) {
+  if (projeto !== SUPABASE_PRODUCAO && projeto !== SUPABASE_ENSAIO) throw new Error('montar-publico: projeto do Supabase desconhecido: ' + projeto);
+  if (projeto === SUPABASE_PRODUCAO) return;
+  for (const a of arquivos.filter(x => x === '_headers' || x.endsWith('.html'))) {
+    const alvo = path.join(destino, a);
+    const texto = fs.readFileSync(alvo, 'utf8');
+    const temProducao = texto.includes(endereco(SUPABASE_PRODUCAO));
+    /* o formato do endereço mudou e a troca não pegaria nada: erro, nunca um ensaio calado com o banco de produção */
+    if (!temProducao && a === '_headers') throw new Error('montar-publico: _headers sem o endereço de produção, nada a trocar pelo de ensaio');
+    if (temProducao) fs.writeFileSync(alvo, texto.split(endereco(SUPABASE_PRODUCAO)).join(endereco(projeto)));
+  }
+}
+
 const COMPACTAVEL = /^(js\/.+\.js|css\/.+\.css|[a-z0-9-]+\.css)$/;
 export function compactar(arquivo, fonte) {
   const loader = arquivo.endsWith('.css') ? 'css' : 'js';
@@ -49,7 +70,7 @@ function versionarHtml(html, pagina, { destino, publicos, hashes }) {
   return saida;
 }
 
-export function montarPublico({ raiz, destino, arquivos }) {
+export function montarPublico({ raiz, destino, arquivos, projeto = SUPABASE_PRODUCAO }) {
   fs.rmSync(destino, { recursive: true, force: true });
   const copiados = arquivos.filter(ehPublico);
   for (const a of copiados) {
@@ -63,12 +84,14 @@ export function montarPublico({ raiz, destino, arquivos }) {
     const alvo = path.join(destino, pagina);
     fs.writeFileSync(alvo, versionarHtml(fs.readFileSync(alvo, 'utf8'), pagina, contexto));
   }
+  trocarProjeto(destino, copiados, projeto);
   return copiados;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {   /* (só quando rodado como comando) */
   const raiz = process.cwd();
   const arquivos = execFileSync('git', ['ls-files', '-z'], { cwd: raiz, encoding: 'utf8' }).split('\0').filter(Boolean);
-  const n = montarPublico({ raiz, destino: path.join(raiz, 'publico'), arquivos }).length;
-  console.log('[montar-publico] ' + n + ' arquivos em publico/');
+  const projeto = projetoDoAmbiente(process.env);
+  const n = montarPublico({ raiz, destino: path.join(raiz, 'publico'), arquivos, projeto }).length;
+  console.log('[montar-publico] ' + n + ' arquivos em publico/ (Supabase: ' + (projeto === SUPABASE_PRODUCAO ? 'produção' : 'ensaio') + ')');
 }
