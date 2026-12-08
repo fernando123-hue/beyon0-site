@@ -7,7 +7,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { novoBanco, erroDe } from './_banco.mjs';
-import { rpcDe, prepararOrg } from './_entrega.mjs';
+import { rpcDe, prepararOrg, conversaComEntradaPaga } from './_entrega.mjs';
 import { entregaEm, forcarEntrega, iniciarRestante, aprovarRestante, codigoDe, versaoDe, PREVIA, SITE } from './_previa.mjs';
 
 let db, rpc;
@@ -182,11 +182,71 @@ test('(e) estorno, estorno parcial, contestação e estado desconhecido devolvem
   }
 });
 
-test('(e) o restante pago devolve o alerta "restante_pago" (o dono põe no ar); a entrada paga não alerta', async () => {
+test('(e) o restante pago devolve o alerta "restante_pago" (o dono põe no ar), nunca o da entrada', async () => {
   const c = await entregaEm(db, 'aprovada');
-  assert.equal(c.aplicado.aplicado, 'aprovada'); assert.equal(c.aplicado.alerta, undefined, 'a entrada paga não alerta');
   const r = await aprovarRestante(db, await iniciarRestante(db, c));
   assert.deepEqual(r.alerta, { codigo: await codigoDe(db, c), evento: 'restante_pago', parcela: 'restante' });
+});
+
+/* ---------- a ENTRADA paga também avisa o dono (08/12) ---------- */
+/* a mesma confirmação (o retrato aprovado da order), por qualquer uma das portas do servidor */
+const confirmarDeNovo = ({ id, order, valor }, origem = 'webhook') => {
+  const v = Number(valor).toFixed(2);
+  return rpc('pagamentos_aplicar', { provedor: 'mercadopago', origem, conta_esperada: '777', retrato: {
+    order_id: order, external_reference: id, user_id: '777', total_amount: v, country_code: 'BRA',
+    pagamento: { id: 'PAY' + order.slice(-6), amount: v, paid_amount: v, status: 'processed', status_detail: 'accredited', metodo_id: 'pix', metodo_tipo: 'bank_transfer', parcelas: null },
+    estado: 'aprovada' } });
+};
+/* a tentativa da entrada ainda sem pagamento */
+const tentativaAberta = c => um(`select t.id, t.provedor_order_id as order, t.valor from app.tentativas_pagamento t
+  join app.pagamentos pg on pg.id = t.pagamento_id where pg.proposta_id = $1 and pg.parcela = 'sinal' order by t.created_at limit 1`, [c.proposta]);
+
+test('entrada paga: o banco devolve o alerta "entrada_paga" com o código, UMA vez (a mesma confirmação pelo aviso, pela consulta e pela reconciliação não repete)', async () => {
+  const c = await entregaEm(db, 'producao');
+  assert.equal(c.aplicado.aplicado, 'aprovada');
+  assert.deepEqual(c.aplicado.alerta, { codigo: await codigoDe(db, c), evento: 'entrada_paga', parcela: 'entrada' });
+  const t = await tentativaDe(c);
+  for (const origem of ['webhook', 'consulta', 'reconciliacao', 'operacao']) {
+    assert.equal((await confirmarDeNovo(t, origem)).alerta, undefined, origem + ': repetida, não avisa de novo');
+  }
+});
+
+test('entrada paga duas vezes (uma order antiga que cai depois): a duplicada não vira um segundo "entrada paga"', async () => {
+  const c = await conversaComEntradaPaga(db, { semPagar: true });
+  const velha = await tentativaAberta(c);
+  /* o Pix antigo é dado por cancelado, outro é aberto e pago, e o antigo cai depois */
+  await db.query("update app.tentativas_pagamento set status = 'cancelada' where id = $1", [velha.id]);
+  const nova = await iniciarRestante(db, c);   /* (a mesma abertura de cobrança: sem a entrada paga, ela é a da entrada) */
+  const paga = await confirmarDeNovo({ id: nova.t.tentativa_id, order: nova.order, valor: nova.t.valor });
+  assert.equal(paga.alerta.evento, 'entrada_paga');
+  const depois = await confirmarDeNovo(velha);
+  assert.equal(depois.duplicada, true);
+  assert.equal(depois.alerta, undefined);
+});
+
+test('entrada paga sem pedido (sem código): o alerta sai sem o código', async () => {
+  const c = await conversaComEntradaPaga(db, { semPagar: true });
+  const t = await tentativaAberta(c);
+  await db.query('delete from app.pedidos where conversa_id = $1', [c.conversa_id]);
+  assert.deepEqual((await confirmarDeNovo(t)).alerta, { evento: 'entrada_paga', parcela: 'entrada' });
+});
+
+test('entrada paga: se a montagem do alerta falhar (aqui: a coluna do código some por um instante), o pagamento NÃO cai', async () => {
+  const c = await conversaComEntradaPaga(db, { semPagar: true });
+  const t = await tentativaAberta(c);
+  await db.exec('alter table app.pedidos rename column codigo to codigo_fora');
+  let r;
+  try { r = await confirmarDeNovo(t); } finally { await db.exec('alter table app.pedidos rename column codigo_fora to codigo'); }
+  assert.equal(r.aplicado, 'aprovada');
+  assert.equal(r.alerta, undefined);
+  assert.equal((await um("select status from app.pagamentos where proposta_id = $1 and parcela = 'sinal'", [c.proposta])).status, 'pago');
+});
+
+test('entrada paga: a porta do "pago" continua só do servidor, e a versão anterior fica fechada a todos', async () => {
+  const pode = async (papel, fn) => (await um('select has_function_privilege($1, $2, $3) as p', [papel, fn, 'execute'])).p;
+  for (const papel of ['anon', 'authenticated', 'service_role']) assert.equal(await pode(papel, 'app.pagamentos_aplicar_1207(jsonb)'), false, papel);
+  for (const papel of ['anon', 'authenticated']) assert.equal(await pode(papel, 'app.pagamentos_aplicar(jsonb)'), false, papel);
+  assert.equal(await pode('service_role', 'app.pagamentos_aplicar(jsonb)'), true);
 });
 
 /* ---------- acréscimos da revisão técnica ---------- */
