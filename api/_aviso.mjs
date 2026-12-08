@@ -122,7 +122,7 @@ export function textoDoAvisoDePagamento(alerta) {
   if (evento === 'desistencia') return (codigo ? 'Pedido ' + codigo : 'Um pedido') + ': o cliente desistiu dentro dos 7 dias e a entrada foi devolvida pelo Mercado Pago. O pedido é encerrado em seguida e o material sai no dia seguinte.';
   if (evento === 'desistencia_apos_restante') return (codigo ? 'Pedido ' + codigo : 'Um pedido') + ': o cliente desistiu dentro dos 7 dias e a entrada foi devolvida pelo Mercado Pago. O pedido já estava encerrado por restante. Apague também a cópia de trabalho guardada (o site e o material).';
   if (evento === 'desistencia_falhou') return 'URGENTE: ' + pedido + ': o cliente pediu para desistir dentro dos 7 dias, mas a entrada NÃO foi devolvida (o Mercado Pago não respondeu ou o restante já foi pago). Ele foi orientado a deixar um recado. Veja o Mercado Pago e o painel.';
-  if (evento === 'desistencia_nao_encerrada') return 'URGENTE: ' + pedido + ': a entrada foi devolvida na desistência do cliente, mas o pedido não encerrou sozinho. Encerre pelo painel, com o motivo desistência.';
+  if (evento === 'desistencia_nao_encerrada') return 'URGENTE: ' + pedido + ': a entrada foi devolvida na desistência do cliente, mas o pedido não encerrou sozinho. Encerre pelo terminal, com o motivo desistência (encerrar BZ-… desistencia).';
   /* (07/12) o Pix do restante caiu num pedido que o dono já tinha encerrado: o banco não dá o pedido como pago, o dinheiro volta à mão */
   if (evento === 'restante_apos_encerrar') return 'URGENTE: ' + pedido + ': Pix do restante num pedido encerrado. Devolva esse Pix no Mercado Pago: o pedido continua encerrado e o site não vai ao ar.';
   if (!Object.hasOwn(ACONTECEU, String(evento))) return null;
