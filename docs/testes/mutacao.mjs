@@ -313,13 +313,15 @@ export const SABOTAGENS = [
   /* (na 20261119120000 a mesma linha aparece no "no ar" e na conclusão: o "de" leva o evento do encerrar) */
   { nome: 'encerrar não limita o link do pedido', arquivo: '20261207120000_encerrar_por_restante.sql', testes: ['docs/testes/previa-dono-banco.test.mjs'],
     de: "perform privado.encerrar_links_do_pedido(e.conversa_id, 30);\n  perform privado.evento(e.org_id, e.conversa_id, 'entrega_encerrada'", para: "null;\n  perform privado.evento(e.org_id, e.conversa_id, 'entrega_encerrada'" },
-  /* ---- 07/12: encerrar por restante não pago (24 h depois da cobrança, material 6 meses, desistência, Pix tardio) ---- */
+  /* ---- 07/12: encerrar por restante não pago (24 h depois da cobrança, material 30 dias, desistência, Pix tardio) ---- */
   { nome: '(R1) encerra por restante sem esperar as 24 horas da cobrança', arquivo: '20261207120000_encerrar_por_restante.sql', testes: ['docs/testes/previa-dono-banco.test.mjs'],
     de: "if now() < e.cobrado_em + interval '24 hours' then", para: "if false then" },
   { nome: '(R1) encerra por restante fora da prévia aprovada', arquivo: '20261207120000_encerrar_por_restante.sql', testes: ['docs/testes/previa-dono-banco.test.mjs'],
     de: "if v_motivo = 'restante' and e.passo <> 'aprovada' then", para: "if false then" },
   { nome: '(R2) o material do encerrado por restante sai no dia seguinte', arquivo: '20261207120000_encerrar_por_restante.sql', testes: ['docs/testes/material-bloqueada.test.mjs'],
     de: "when privado.encerrada_por_restante(e)\n         and not exists", para: "when false\n         and not exists" },
+  { nome: '(R2) o material do encerrado por restante passa dos 30 dias publicados', arquivo: '20261207120000_encerrar_por_restante.sql', testes: ['docs/testes/material-bloqueada.test.mjs'],
+    de: "then e.encerrada_em < now() - interval '30 days'", para: "then e.encerrada_em < now() - interval '6 months'" },
   { nome: '(R3) o encerrado por restante perde a desistência de 7 dias', arquivo: '20261207120000_encerrar_por_restante.sql', testes: ['docs/testes/desistencia-banco.test.mjs'],
     de: "if not v_restante and not e.passo = any", para: "if not e.passo = any" },
   { nome: '(R4) o Pix do restante depois do encerramento não avisa o dono', arquivo: '20261207120000_encerrar_por_restante.sql', testes: ['docs/testes/previa-dono-banco.test.mjs'],

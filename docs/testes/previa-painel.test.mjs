@@ -62,7 +62,7 @@ test('restante não pago pelo painel: a fila, registrar a cobrança, a frase das
   assert.equal((await naFila()).pode_encerrar, true);
   const ok = await cen.painelPost({ encerrar: codigo, motivo: 'restante' });
   assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
-  assert.match(ok.corpo.lembrete, /6 meses/);
+  assert.match(ok.corpo.lembrete, /cópia de trabalho.*6 meses/);
   assert.equal(await passo(c), 'encerrada');
   assert.equal(await naFila(), undefined);
 });

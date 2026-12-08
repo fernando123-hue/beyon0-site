@@ -187,7 +187,7 @@ test('S1/backfill: a migration preenche status_em com o updated_at ANTES de cria
   for (const t of ['app.tentativas_pagamento', 'app.pagamentos', 'app.projetos']) assert.match(bloco, new RegExp('update ' + t.replace('.', '\\.') + ' set status_em = updated_at where status_em is null'), t);
 });
 
-/* ---------- encerrado por RESTANTE não pago: o material fica 6 meses (nem o "1 dia depois de encerrar" nem os "60 dias bloqueado") ---------- */
+/* ---------- encerrado por RESTANTE não pago: o material fica 30 dias (nem o "1 dia depois de encerrar" nem os "60 dias bloqueado") ---------- */
 async function encerradaPorRestante() {
   const c = await entrega();
   await forcarEntrega(db, c, { passo: 'aprovada' });
@@ -201,13 +201,13 @@ async function encerradaPorRestante() {
   return { ...c, datarTudo };
 }
 
-test('encerrado por restante: o material fica com 2 dias, com 61 dias e até 6 meses; depois entra na limpeza', async () => {
+test('encerrado por restante: o material fica com 2 e com 29 dias; passados os 30 dias do fim do pedido, entra na limpeza', async () => {
   const c = await encerradaPorRestante();
-  for (const quando of ['2 days', '61 days', '5 months 27 days']) {
+  for (const quando of ['2 days', '29 days']) {
     await c.datarTudo(quando);
     assert.deepEqual(await pendencias(), [], quando + ': guardado');
   }
-  await c.datarTudo('6 months 2 days');
+  await c.datarTudo('30 days 1 hour');
   assert.deepEqual(await pendencias(), [c.caminho]);
 });
 

@@ -51,7 +51,7 @@
     }
     if (podeEncerrar(a)) {
       acoes.appendChild(botaoDe('Encerrar por restante', 'Encerrar ' + a.codigo + ' porque o restante não foi pago', function (b) {
-        if (!window.confirm('Encerrar ' + a.codigo + ' porque o restante não foi pago? O painel não reabre o pedido. Guarde o site e o material por 6 meses.')) return;
+        if (!window.confirm('Encerrar ' + a.codigo + ' porque o restante não foi pago? O painel não reabre o pedido. Guarde a sua cópia de trabalho (site e material) por 6 meses.')) return;
         enviar({ encerrar: a.codigo, motivo: 'restante' }, b, a.codigo + ' encerrado.');
       }));
     }

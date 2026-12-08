@@ -332,16 +332,16 @@ test('restante no painel: registrar e encerrar pedem confirmação; sem o "sim" 
   botaoDe(nao.ids.restante.children[1], 'Encerrar por restante').clicar();
   await esperar();
   assert.equal(nao.perguntas.length, 2);
-  assert.match(nao.perguntas[0], /BZ-00001.*24 horas/); assert.match(nao.perguntas[1], /BZ-00003.*restante não foi pago/);
+  assert.match(nao.perguntas[0], /BZ-00001.*24 horas/); assert.match(nao.perguntas[1], /BZ-00003.*restante não foi pago.*cópia de trabalho.*6 meses/);
   assert.equal(nao.chamadas.filter(c => c.metodo === 'POST').length, 0);
 
-  const sim = montarRestante({ itens, aoPostar: ok({ ok: true, lembrete: 'Guarde o site e o material por 6 meses.' }) });
+  const sim = montarRestante({ itens, aoPostar: ok({ ok: true, lembrete: 'Guarde a cópia por 6 meses.' }) });
   sim.ouvintes['bz-painel:entrou'](); await esperar();
   botaoDe(sim.ids.restante.children[0], 'Registrar cobrança').clicar(); await esperar();
   assert.match(sim.ids['restante-estado'].textContent, /^Cobrança de BZ-00001 registrada\./);
   botaoDe(sim.ids.restante.children[1], 'Encerrar por restante').clicar(); await esperar();
   assert.deepEqual(sim.chamadas.filter(c => c.metodo === 'POST').map(c => c.corpo), [{ restante_cobrado: 'BZ-00001' }, { encerrar: 'BZ-00003', motivo: 'restante' }]);
-  assert.match(sim.ids['restante-estado'].textContent, /^BZ-00003 encerrado\. Guarde o site e o material por 6 meses\./);
+  assert.match(sim.ids['restante-estado'].textContent, /^BZ-00003 encerrado\. Guarde a cópia por 6 meses\./);
   assert.equal(sim.ids['t-restante'].focado, true);
 });
 

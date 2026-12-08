@@ -5,7 +5,8 @@
 --   1. app.entregas.cobrado_em e app.vendas_restante_cobrado: o instante em que o dono registrou a cobrança (uma vez; o segundo toque não empurra o prazo).
 --   2. motivo "restante" em app.vendas_encerrar: só na prévia aprovada, com a cobrança de 24 h ou mais, sem Pix aberto, sem restante pago e sem bloqueio,
 --      desistência em curso ou pagamento em verificação.
---   3. o material de um pedido encerrado assim fica 6 meses (a não ser que a entrada tenha sido devolvida: aí valem as regras curtas de sempre).
+--   3. o material de um pedido encerrado assim sai do Supabase 30 dias depois do fim do pedido, como /privacidade diz (a não ser que a entrada tenha sido
+--      devolvida: aí valem as regras curtas de sempre). Os 6 meses de /privacidade e /condicoes são da cópia de trabalho do dono, FORA do Supabase.
 --   4. a desistência de 7 dias continua aberta ao cliente encerrado por restante.
 --   5. o Pix do restante que cai DEPOIS do encerramento já virava "duplicada" na trilha; agora também avisa o dono para devolver.
 --   6. app.vendas_restante_lista: a fila do painel (quem aprovou e ainda não pagou).
@@ -87,14 +88,14 @@ end $$;
 revoke all on function app.vendas_encerrar(jsonb) from public, anon, authenticated;
 grant execute on function app.vendas_encerrar(jsonb) to service_role;
 
--- ---------- o material: a de 20261119120000 com a guarda de 6 meses do encerrado por restante ----------
+-- ---------- o material: a de 20261119120000 com a guarda de 30 dias do encerrado por restante (o prazo publicado em /privacidade) ----------
 -- (sem a guarda ele cairia no "1 dia depois de encerrar" e nos "60 dias bloqueado", porque o projeto fica cancelado. Com a entrada devolvida, a guarda acaba)
 create or replace function privado.material_vencido_pelo_fim(e app.entregas) returns boolean
 language sql stable security definer set search_path = '' as $$
   select coalesce(case
     when privado.encerrada_por_restante(e)
          and not exists (select 1 from app.pagamentos where proposta_id = e.proposta_id and parcela = 'sinal' and status = 'estornado')
-      then ((e.encerrada_em at time zone 'America/Campo_Grande')::date + interval '6 months')::date < (now() at time zone 'America/Campo_Grande')::date
+      then e.encerrada_em < now() - interval '30 days'
     else (e.passo = 'concluida' and e.updated_at < now() - interval '30 days')
          or (e.passo = 'encerrada' and e.updated_at < now() - interval '1 day')
          or privado.material_bloqueado_vencido(e)

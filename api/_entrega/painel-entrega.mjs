@@ -74,7 +74,7 @@ const FRASES_RESTANTE = Object.freeze({
   ja: 'A cobrança deste pedido já foi registrada.'
 });
 const LEMBRETE_DEVOLUCAO = 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações.';
-const LEMBRETE_RESTANTE = 'Guarde o site e o material por 6 meses: o cliente pode voltar pagando só o restante.';
+const LEMBRETE_RESTANTE = 'Guarde a sua cópia de trabalho (o site e o material), fora do Supabase, por 6 meses: o cliente pode voltar pagando só o restante.';
 /* "ainda cedo" por momento: o aviso de material parado é do limite de LIMITES.material_dias depois da entrada; os lembretes, do 2º e do 3º dia depois do aviso "no ar" */
 const fraseDoDia30 = dias => 'Ainda não: só depois de ' + LIMITES.material_dias + ' dias da entrada (hoje são ' + dias + ').';
 const fraseCedo = (momento, dias) => momento === 'restante_lembrete_1' ? 'Ainda não: o lembrete do 2º dia só vale a partir do 2º dia depois do aviso do site no ar (hoje são ' + dias + ').'
