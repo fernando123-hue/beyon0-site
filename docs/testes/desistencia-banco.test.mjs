@@ -402,7 +402,7 @@ test('encerrado por restante, dentro dos 7 dias: a tela oferece a desistência e
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.order_id, t.order);
   assert.equal(Number(r.valor), 1200);
-  assert.equal((await estornar(c)).alerta.evento, 'desistencia');
+  assert.equal((await estornar(c)).alerta.evento, 'desistencia_apos_restante');
 });
 
 test('encerrado por restante, fora dos 7 dias: sem desistência', async () => {

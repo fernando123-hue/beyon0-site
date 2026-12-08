@@ -67,6 +67,22 @@ test('restante não pago pelo painel: a fila, registrar a cobrança, a frase das
   assert.equal(await naFila(), undefined);
 });
 
+test('desistência parada em "pedida": o painel manda conferir e devolver a entrada e encerrar com o motivo desistência, e esse caminho fecha o pedido', async () => {
+  const { n, c, codigo } = await emProducao();
+  assert.equal((await publicar(codigo)).status, 200);
+  assert.equal((await n.chamar('POST', 'previa-aprovar', { conversa_id: c, rodada_base: 0 })).status, 200);
+  const { visitante_id } = (await local.db.query('select visitante_id from app.conversas where id = $1', [c])).rows[0];
+  assert.equal((await local.rpc('desistencia_preparar', { conversa_id: c, visitante_id })).ok, true);
+  for (const corpo of [{ restante_cobrado: codigo }, { encerrar: codigo, motivo: 'restante' }]) {
+    const r = await cen.painelPost(corpo);
+    assert.equal(r.status, 409); assert.match(r.corpo.erro, /Mercado Pago.*se não voltou, devolva.*encerrar BZ-… desistencia/); assert.doesNotMatch(r.corpo.erro, /espere/i);
+  }
+  await local.db.query("update app.pagamentos set status = 'estornado' where parcela = 'sinal' and proposta_id = (select proposta_id from app.entregas where conversa_id = $1)", [c]);
+  const fim = await cen.painelPost({ encerrar: codigo, motivo: 'desistencia' });
+  assert.equal(fim.status, 200, JSON.stringify(fim.corpo));
+  assert.equal(await passo(c), 'encerrada');
+});
+
 test('restante não pago: fora da prévia aprovada o painel recusa com a frase certa', async () => {
   const { c, codigo } = await emProducao();
   const r = await cen.painelPost({ encerrar: codigo, motivo: 'restante' });

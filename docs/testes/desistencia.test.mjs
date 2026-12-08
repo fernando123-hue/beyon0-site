@@ -382,7 +382,9 @@ test('encerrado por restante não pago, dentro dos 7 dias: o cliente ainda desis
   assert.equal(r.corpo.encerrado, true);
   assert.equal(refundsDe(e.ord).length, 1);
   assert.equal((await linha(c)).status, 'concluida');
-  assert.deepEqual(avisos.map(a => a.evento), ['desistencia']);
+  assert.deepEqual(avisos.map(a => a.evento), ['desistencia_apos_restante']);
+  const texto = textoDoAvisoDePagamento(avisos[0]);
+  assert.match(texto, /devolvida/); assert.match(texto, /[Aa]pague também a cópia de trabalho/); assert.doesNotMatch(texto, /URGENTE|encerrado em seguida/);
   assert.equal(await doBanco(c, 'encerrada_motivo'), 'restante', 'o pedido já estava encerrado: o registro não é reescrito');
   const lido = (await cen.estado(n, c)).entrega;
   assert.equal(lido.desistiu, true); assert.equal(lido.pode_desistir, false);

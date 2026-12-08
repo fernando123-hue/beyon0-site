@@ -217,3 +217,17 @@ test('encerrado por restante e depois a entrada estornada (desistência): volta 
   await BLOQUEIOS['o sinal estornado'](c, 61);
   assert.deepEqual(await pendencias(), [c.caminho]);
 });
+
+for (const nome of ['o sinal contestado', 'o estorno PARCIAL (o pagamento segue "pago")']) {
+  test('encerrado por restante e ' + nome + ': vale a guarda de 60 dias que a privacidade promete, não a de 30', async () => {
+    const c = await encerradaPorRestante();
+    for (const dias of [2, 31, 59]) {
+      await c.datarTudo(dias + ' days');
+      await BLOQUEIOS[nome](c, dias);
+      assert.deepEqual(await pendencias(), [], dias + ' dias: guardado');
+    }
+    await c.datarTudo('61 days');
+    await BLOQUEIOS[nome](c, 61);
+    assert.deepEqual(await pendencias(), [c.caminho]);
+  });
+}

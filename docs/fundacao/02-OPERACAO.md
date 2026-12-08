@@ -293,7 +293,7 @@ Um backup que nunca foi restaurado não está provado.
 
 - **Onde:** painel, em "Precisam de você", bloco "Restante em aberto" (quem aprovou a prévia e não pagou). O dono cobra o cliente, toca "Registrar cobrança" (grava `app.entregas.cobrado_em`, uma vez) e, 24 horas depois, "Encerrar por restante". **Nada encerra sozinho.** Pelo terminal só o encerrar (`encerrar BZ-… restante`); a cobrança se registra no painel.
 - **O banco recusa** (`app.vendas_encerrar`): fora da prévia aprovada, sem cobrança registrada, antes das 24 horas, com Pix do restante aberto, com o restante pago, com a entrega bloqueada, com desistência em andamento ou com pagamento em verificação.
-- **Depois de encerrado:** o pedido não reabre pelo painel. O material que ainda estiver no Supabase (nunca importado) sai 30 dias depois do fim do pedido, como `/privacidade` diz; o que a produção já importou segue a regra de sempre (sai 7 dias depois). A cópia de trabalho e o site, fora do Supabase, são guardados à mão pelos 6 meses de `/condicoes` e `/privacidade`.
+- **Depois de encerrado:** o pedido não reabre pelo painel. O material que ainda estiver no Supabase (nunca importado) sai 30 dias depois do fim do pedido, como `/privacidade` diz (com a entrada contestada ou estornada em parte, 60 dias); o que a produção já importou segue a regra de sempre (sai 7 dias depois). A cópia de trabalho e o site, fora do Supabase, são guardados à mão pelos 6 meses de `/condicoes` e `/privacidade`.
 - **Pix do restante que cai depois:** não vira pagamento do pedido; o dono recebe `restante_apos_encerrar` na hora e **devolve esse Pix no Mercado Pago**.
 - **Desistência de 7 dias:** continua aberta ao cliente enquanto o prazo corre (§5.3). Com a entrada devolvida, o material volta à regra curta.
 

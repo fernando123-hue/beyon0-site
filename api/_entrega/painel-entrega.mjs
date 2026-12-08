@@ -67,7 +67,7 @@ const FRASES_RESTANTE = Object.freeze({
   nao_aprovada: 'Encerrar por restante só vale com a prévia aprovada e o restante em aberto.',
   sem_cobranca: 'Antes registre a cobrança do restante: as 24 horas contam a partir dela.',
   cedo: 'Ainda não: só 24 horas depois da cobrança registrada.',
-  desistencia: 'O cliente pediu para desistir: espere a devolução da entrada terminar.',
+  desistencia: 'O cliente pediu para desistir e o pedido não fechou. Confira no Mercado Pago se a entrada voltou (se não voltou, devolva) e depois encerre pelo terminal, com o motivo desistência (encerrar BZ-… desistencia).',
   em_verificacao: 'Há um pagamento do restante em verificação: confira no Mercado Pago antes de encerrar.',
   restante_pago: 'O restante deste pedido já foi pago.',
   bloqueada: BLOQUEADA,

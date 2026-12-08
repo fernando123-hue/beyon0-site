@@ -7,6 +7,7 @@
 --      desistência em curso ou pagamento em verificação.
 --   3. o material de um pedido encerrado assim sai do Supabase 30 dias depois do fim do pedido, como /privacidade diz (a não ser que a entrada tenha sido
 --      devolvida: aí valem as regras curtas de sempre). Os 6 meses de /privacidade e /condicoes são da cópia de trabalho do dono, FORA do Supabase.
+--      Com a entrada contestada ou estornada em parte, vale a guarda de 60 dias do pedido bloqueado, que /privacidade promete para esse caso.
 --   4. a desistência de 7 dias continua aberta ao cliente encerrado por restante.
 --   5. o Pix do restante que cai DEPOIS do encerramento já virava "duplicada" na trilha; agora também avisa o dono para devolver.
 --   6. app.vendas_restante_lista: a fila do painel (quem aprovou e ainda não pagou).
@@ -95,7 +96,14 @@ language sql stable security definer set search_path = '' as $$
   select coalesce(case
     when privado.encerrada_por_restante(e)
          and not exists (select 1 from app.pagamentos where proposta_id = e.proposta_id and parcela = 'sinal' and status = 'estornado')
-      then e.encerrada_em < now() - interval '30 days'
+      then case
+        when exists (select 1 from app.pagamentos pg where pg.proposta_id = e.proposta_id and pg.parcela = 'sinal'
+                       and (pg.status = 'contestado'
+                            or exists (select 1 from app.tentativas_pagamento t where t.pagamento_id = pg.id and t.provedor_order_id = pg.gateway_ref
+                                          and t.status in ('estornada_parcial', 'contestada'))))
+          then privado.material_bloqueado_vencido(e)
+        else e.encerrada_em < now() - interval '30 days'
+      end
     else (e.passo = 'concluida' and e.updated_at < now() - interval '30 days')
          or (e.passo = 'encerrada' and e.updated_at < now() - interval '1 day')
          or privado.material_bloqueado_vencido(e)
@@ -202,6 +210,12 @@ language plpgsql security definer set search_path = '' as $$
 declare r jsonb; v_codigo text;
 begin
   r := app.pagamentos_aplicar_1120(p);
+  -- a desistência de quem já estava encerrado por restante: o aviso é outro (o dono guarda uma cópia de trabalho que agora deve sair)
+  if r #>> '{alerta,evento}' = 'desistencia'
+     and exists (select 1 from app.pagamentos pg join app.entregas e on e.proposta_id = pg.proposta_id
+                  where pg.parcela = 'sinal' and pg.gateway_ref = p -> 'retrato' ->> 'order_id' and privado.encerrada_por_restante(e)) then
+    r := jsonb_set(r, '{alerta,evento}', '"desistencia_apos_restante"');
+  end if;
   if r ->> 'duplicada' = 'true' then
     begin   -- (o aviso nunca derruba o registro do pagamento)
       select pd.codigo into v_codigo
