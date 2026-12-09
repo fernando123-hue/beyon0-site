@@ -27,6 +27,26 @@
     }
     return melhor;
   }
+  /* UM MINI SÓ NA TELA, mesmo com dois palcos à vista: um é o dono dele e os outros cedem. Dono: o palco que a pessoa
+     acabou de tocar; senão, na tela larga o do meio (focoLargo) e na estreita o de botão mais perto de onde se lê.
+     Devolve -1 quando ninguém precisa ceder */
+  var preferido = null, comEle = null;
+  M.preferir = function (el) { preferido = el; };
+  var FOLGA = 60;      /* px de vantagem de quem já está com ele: sem vai e vem na fronteira */
+  function donoDoMini(foco) {
+    var vistos = [], k;
+    for (k = 0; k < cenas.length; k++) if (cenas[k].visivel && cenas[k].distancia) vistos.push(k);
+    if (vistos.length < 2) return foco;
+    for (k = 0; k < vistos.length; k++) { var p = cenas[vistos[k]]; if (p.el === preferido && p.escolhido()) return vistos[k]; }
+    if (foco >= 0) return foco;
+    var melhor = -1, nota = 1e9;
+    for (k = 0; k < vistos.length; k++) {
+      var c = cenas[vistos[k]], n = c.distancia() - (c === comEle ? FOLGA : 0);
+      if (n < nota) { nota = n; melhor = vistos[k]; }
+    }
+    comEle = cenas[melhor] || null;
+    return melhor;
+  }
   function marcarPassos(c) {
     var k = c.passo();
     if (k === c.passoAtual) return;
@@ -39,11 +59,12 @@
     var mexe = false, i, c;
     quadros++;
     var calmo = quadros % (E.leve ? 3 : 2) === 0;   /* só respirando: metade (ou um terço) dos desenhos */
-    var foco = focoLargo();
+    var dono = donoDoMini(focoLargo()), largo = window.innerWidth >= LARGO;
     for (i = 0; i < cenas.length; i++) {
       c = cenas[i];
       marcarPassos(c);
-      var espera = foco >= 0 && foco !== i;
+      var cede = dono >= 0 && dono !== i, espera = cede && largo;
+      if (c.ceder) c.ceder(cede);
       if (!!c.emEspera !== espera) { c.emEspera = espera; c.el.classList.toggle('is-espera', espera); }
       if (!c.visivel) continue;
       if (espera) { if (forcar || c.mexia) c.desenha(); c.mexia = false; continue; }
@@ -80,20 +101,31 @@
       try { c.desmontar(); } catch (e) { /* já quebrado */ }
     });
     cenas = [];
+    avisarTela();
     if (window.console && console.warn) console.warn('[beyon] as cenas do mini foram desligadas:', motivo);
   }
 
   function medirTudo() { cenas.forEach(function (c) { c.medir(); c.desenha(); }); }
   function modo(reduzido) {
     E.reduzido = !!reduzido;
-    cenas.forEach(function (c) { c.emEspera = false; c.el.classList.remove('is-espera'); c.reiniciar(); });
+    cenas.forEach(function (c) { c.emEspera = false; c.el.classList.remove('is-espera'); if (c.ceder) c.ceder(false); c.reiniciar(); });
     acordar();
   }
 
+  /* o mini da página (js/mini.js) se recolhe enquanto houver uma cena à vista: um aviso a cada mudança */
+  var naTela = false;
+  function avisarTela() {
+    var sim = algumVisivel();
+    if (sim === naTela) return;
+    naTela = sim;
+    if (B.emit) B.emit('mini-cenas:na-tela', sim);
+  }
+
   function observar(cena) {
-    if (!('IntersectionObserver' in window)) { cena.visivel = true; return; }
+    if (!('IntersectionObserver' in window)) { cena.visivel = true; avisarTela(); return; }
     new IntersectionObserver(function (es) {
       es.forEach(function (e) { cena.visivel = e.isIntersecting; });
+      avisarTela();
       acordar();
     }, { threshold: [0, 0.5] }).observe(cena.el);
   }

@@ -70,6 +70,7 @@
   }
   function irPara(P, i) {
     if (i < 0 || E.reduzido) return;
+    if (M.preferir) M.preferir(P.el);   /* com dois palcos à vista, o mini vem para o que a pessoa escolheu */
     if (i !== 0) P.passeio = 2;   /* a pessoa escolheu: ele não passa mais sozinho de um cartão ao outro */
     P.cards.forEach(function (c) { c.ocioso = 0; });
     P.fixo = i; P.fixoY = window.pageYOffset; P.chegou = true; P.calmo = 1;
@@ -193,7 +194,7 @@
     var y = window.pageYOffset, v = (y - P.yAntes) / Math.max(dt, 0.001); P.yAntes = y;
     P.velRol += (v - P.velRol) * Math.min(1, dt * 8);
     P.calmo = Math.abs(P.velRol) < 350 ? P.calmo + dt : 0;
-    if (!P.vis.length) return -1;
+    if (!P.vis.length || P.cede) return -1;   /* cedendo: o mini está no outro palco e aqui os desenhos se recolhem */
     var pr = P.el.getBoundingClientRect(), H = window.innerHeight, atual = P.alvo < P.vis.length ? P.alvo : -1, i;
     var quanto = P.vis.map(function (c) { return c.cabe ? naTela(c, pr, H) : 0; });
     /* a escolha feita com o dedo vale até a pessoa rolar para longe (levando a tela até lá, só depois de chegar) */
@@ -446,6 +447,18 @@
     if (E.reduzido) P.cards.forEach(function (c) { fixar(c.g, 1); fixar(c.alt, 1); cenaPronta(c); c.solto = soltarArcos(P.mini, PI / 2); c.toque.hidden = false; });
   }
 
+  /* um mini só na tela (js/mini-cenas-laco.js decide): quem cede esconde o seu */
+  function ceder(P, sim) {
+    if (!!P.cede === !!sim) return;
+    P.cede = !!sim;
+    P.miniCanvas.style.visibility = sim ? 'hidden' : '';
+  }
+  /* px do botão mais perto até a altura de quem lê */
+  function distancia(P) {
+    var pr = P.el.getBoundingClientRect(), y = window.innerHeight * 0.62;
+    return P.vis.reduce(function (menor, c) { return Math.min(menor, Math.abs(pr.top + c.dock.y - y)); }, 1e9);
+  }
+
   function acordar() { M.acordar(); }
   /* o que o laço (js/mini-cenas-laco.js) pede de um palco */
   M.tipos.palco = function (el) {
@@ -458,6 +471,9 @@
       medir: function () { medirPalco(P); },
       reiniciar: function () { zerarPalco(P); medirPalco(P); desenharPalco(P); },
       esperando: function () { return P.espera; },
+      ceder: function (sim) { ceder(P, sim); },
+      distancia: function () { return distancia(P); },
+      escolhido: function () { return P.fixo >= 0; },
       /* os passos ao lado do orçamento seguem o tempo do desenho (-1 apagado, 3 tudo feito) */
       passo: function () {
         var c = P.cards[0];

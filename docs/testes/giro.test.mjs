@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import './acabamento-celular.test.mjs';
 import './textos-aprovados.test.mjs';
 import './mini-cenas.test.mjs';
+import './inicial-cartoes.test.mjs';
 
 const RAIZ = new URL('../../', import.meta.url);
 const ler = (arquivo) => readFileSync(new URL(arquivo, RAIZ), 'utf8');

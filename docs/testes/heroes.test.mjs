@@ -2,6 +2,7 @@
    no hero de /sites no lugar da seção de formatos.  node --test */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { semCartaoDoAtendente } from './cartao-atendente.mjs';
 import fs from 'node:fs';
 
 const ler = f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
@@ -32,8 +33,8 @@ test('o atendente é vendido como chat no site (Decisões 28/10): sem teste grá
 
 test('a copy diz o que o cliente ganha antes de falar da ferramenta, sem esconder que é IA (dono, 02/12)', () => {
   const home = semComentarios(ler('index.html'));
-  assert.match(home, /<span class="servico__para">Fácil de ler no celular do&nbsp;seu&nbsp;cliente\.<\/span>/);
-  assert.doesNotMatch(home, /servico-2-t/, 'o atendente saiu da oferta (dono, 03/12)');
+  assert.match(home, /<p class="vivo-cartao__para">Fácil de ler no celular do&nbsp;seu&nbsp;cliente\.<\/p>/);
+  assert.doesNotMatch(semCartaoDoAtendente(home), /servico-2-t/, 'o atendente só aparece como o cartão em teste, sem compra (dono, 03/12 e 08/12)');
 });
 
 /* o ouro entre páginas: o testar do package.json é lista fechada, então ele roda daqui (docs/testes/ouro-entre-paginas.test.mjs) */

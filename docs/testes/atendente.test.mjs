@@ -120,8 +120,8 @@ test('limpeza do #65 (MEDIUM): sem sessionStorage "bz-formato" sem leitor, sem -
   assert.doesNotMatch(sites, /bz-formato/);
   assert.doesNotMatch(ler('css/cartoes.css'), /--luz-x|--luz-w/);
   const inicio = semComentarios(ler('index.html'));
-  assert.match(inicio, /<ul class="servico__formatos"[\s\S]*?<\/ul>/);
-  assert.equal((inicio.match(/<ul class="servico__formatos"[\s\S]*?<\/ul>/)[0].match(/<li>/g) || []).length, 2, 'os 2 formatos de /sites');
+  assert.match(inicio, /<ul class="vivo-cartao__formatos"[\s\S]*?<\/ul>/);
+  assert.equal((inicio.match(/<ul class="vivo-cartao__formatos"[\s\S]*?<\/ul>/)[0].match(/<li>/g) || []).length, 2, 'os 2 formatos de /sites');
 });
 
 test('a página do atendente não promete valor nem abre pedido dele: o recado fica só no rodapé, como nas outras páginas', () => {
