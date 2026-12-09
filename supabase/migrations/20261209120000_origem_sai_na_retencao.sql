@@ -112,7 +112,9 @@ declare
 begin
   if v_codigo is null or v_codigo !~ ''^[ACDEFGHJKMNPQRTUVWXY34679]{5}$'' then raise exception ''código inválido'' using errcode = ''22023''; end if;
   select o.id into v_org from app.organizacoes o where o.slug = p ->> ''org_slug'';
-  update app.leads l set codigo_visita = null, termo = null, campanha = null
+  update app.leads l set codigo_visita = null, termo = null, campanha = null,
+    -- (quem só tinha o código ficaria sem nada que o identifique, e a tabela não aceita)
+    nome = case when num_nonnulls(l.nome, l.email, l.telefone) = 0 then ''[apagado]'' else l.nome end
   where l.org_id = v_org and (l.codigo_visita = v_codigo
     or exists (select 1 from app.conversas c where c.org_id = v_org and c.lead_id = l.id and c.codigo_visita = v_codigo));
   get diagnostics v_leads = row_count;
@@ -124,3 +126,23 @@ end';
 
 revoke all on function app.vendas_esquecer_visita(jsonb) from public, anon, authenticated;
 grant execute on function app.vendas_esquecer_visita(jsonb) to service_role;
+
+-- ---------- tirar só a origem não é atividade do contato ----------
+-- (sem isto o carimbo de updated_at reiniciaria o prazo de 12 meses de quem pediu para ser excluído;
+--  o nome do gatilho vem depois de "carimbar" de propósito: os gatilhos rodam em ordem alfabética)
+create function privado.manter_carimbo() returns trigger
+language plpgsql set search_path = '' as '
+begin
+  new.updated_at := old.updated_at;
+  new.updated_by := old.updated_by;
+  return new;
+end';
+revoke all on function privado.manter_carimbo() from public, anon, authenticated;
+
+create trigger manter_carimbo before update on app.leads
+  for each row when (
+    new.codigo_visita is null and new.termo is null and new.campanha is null
+    and (old.codigo_visita is not null or old.termo is not null or old.campanha is not null)
+    and to_jsonb(new) - array['codigo_visita', 'termo', 'campanha', 'updated_at', 'updated_by']
+      = to_jsonb(old) - array['codigo_visita', 'termo', 'campanha', 'updated_at', 'updated_by'])
+  execute function privado.manter_carimbo();

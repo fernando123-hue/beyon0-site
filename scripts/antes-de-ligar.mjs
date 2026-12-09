@@ -23,7 +23,8 @@ export const MIGRATIONS = [
   '20261130120000_whatsapp_aceite.sql',
   '20261204120000_avisos_automaticos.sql',
   '20261207120000_encerrar_por_restante.sql',
-  '20261208120000_aviso_entrada_paga.sql'
+  '20261208120000_aviso_entrada_paga.sql',
+  '20261209120000_origem_sai_na_retencao.sql'
 ];
 /* o endereço do envio assinado, token inteiro; o grupo 1 é o projeto */
 const SUPABASE_EXATO = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/storage\/v1\/object\/upload\/sign\/$/;

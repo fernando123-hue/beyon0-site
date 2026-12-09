@@ -65,3 +65,19 @@ test('excluir a pedido: o código da visita, o termo e a campanha saem da conver
   assert.equal((await origemDe('conversas', outra.id)).codigo_visita, 'PPPPP');
   await assert.rejects(rpc('vendas_esquecer_visita', { org_slug: 'beyon-zero', codigo: "' or 1=1" }), /código inválido/);
 });
+
+test('excluir a pedido não reinicia o prazo de 12 meses do contato', async () => {
+  const velha = await conversa('QQQQQ', { diasParada: 400, comLead: true });
+  const antes = (await um('select updated_at::text as t from app.leads where id = $1', [velha.lead])).t;
+  await rpc('vendas_esquecer_visita', { org_slug: 'beyon-zero', codigo: 'QQQQQ' });
+  assert.equal((await um('select updated_at::text as t from app.leads where id = $1', [velha.lead])).t, antes);
+  await rpc('vendas_reter', {});
+  assert.equal((await um('select nome from app.leads where id = $1', [velha.lead])).nome, '[apagado]');
+});
+
+test('excluir a pedido: contato que só tinha o código da visita não derruba a exclusão', async () => {
+  const { id } = await um(`insert into app.leads (org_id, interesse, codigo_visita)
+    select id, 'site', 'RRRRR' from app.organizacoes where slug = 'beyon-zero' returning id`);
+  assert.deepEqual(await rpc('vendas_esquecer_visita', { org_slug: 'beyon-zero', codigo: 'RRRRR' }), { registros: 1 });
+  assert.deepEqual(await um('select nome, codigo_visita from app.leads where id = $1', [id]), { nome: '[apagado]', codigo_visita: null });
+});
