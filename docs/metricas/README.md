@@ -27,7 +27,7 @@ O site mede a si mesmo, sem Google e sem cookies, e liga **cada conversa no What
 
 | Arquivo | O que faz |
 |---|---|
-| `js/metricas.js` | a coleta no navegador; `ativo: false` até o banco existir |
+| `js/metricas.js` | a coleta no navegador; ligada desde 2026-12-08 (`ativo`) |
 | `api/evento.mjs` | recebe os retratos de página; só do próprio site, só campos da lista fechada |
 | `api/painel.mjs` | o resumo, a marcação de conversa/cliente e o CSV; exige a chave |
 | `api/_valida.mjs` | a lista fechada de campos, tipos e tamanhos |

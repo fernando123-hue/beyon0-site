@@ -238,3 +238,10 @@ test('excluir no banco real pede as duas tabelas pelo código', async () => {
     assert.deepEqual(vistos.sort(), ['DELETE contatos?codigo=eq.HHHHH', 'DELETE paginas?codigo=eq.HHHHH']);
   } finally { globalThis.fetch = salvo; }
 });
+
+/* os jeitos comuns de escrever telefone no Brasil; o código do negócio e a campanha de anúncio continuam passando */
+const { rotuloLivre } = await import('../../api/_valida.mjs');
+test('origem: telefone escrito de qualquer jeito não passa, código e nome de campanha passam', () => {
+  for (const t of ['(11) 98765-4321', '11 9 8765 4321', '98765-4321', '+55 (21) 3333-4444', '3333-4444', '11987654321', 'maria@exemplo.com']) assert.equal(rotuloLivre(t, 80), '', t);
+  for (const t of ['a1b2c3d4', 'sites-rj-2026', 'black friday 2026', 'criação de site', 'promo 10-12']) assert.equal(rotuloLivre(t, 80), t, t);
+});
