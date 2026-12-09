@@ -1,11 +1,11 @@
 # CI da Beyon Zero (auditoria do Harness, 2026-10-07): o portão que faltava entre o código e a produção.
-# Grátis: GitHub Actions em repositório privado (cota mensal do plano gratuito). Padrão endurecido do SBP:
+# Grátis: GitHub Actions em repositório público. Padrão endurecido do SBP:
 # permissões mínimas, actions fixadas por SHA, nada de credencial persistida, texto externo só por env.
 # A produção NÃO sai daqui: a Vercel não publica a main sozinha (vercel.json → git.deploymentEnabled) e o dono
 # promove no painel depois de ler estes checks (docs/PROCESSO.md).
 name: CI
 
-# Repositório PRIVADO desde 14/11/2026 (dono): ~2.000 min/mês no plano gratuito. Para caber (Decisões 14/11):
+# O repositório é público hoje (conferido em 08/12/2026). Estes cortes são do período privado (14/11) e continuam:
 # - o push só roda na main e nos ramos de promoção parcial (producao-*); ramo de trabalho roda pelo PR, uma vez
 #   só (antes o mesmo commit rodava duas vezes: pelo push e pelo PR);
 # - a mutação roda só na main e à mão, em fatias paralelas; o PR roda a suíte inteira sem ela.
@@ -44,7 +44,7 @@ jobs:
       - run: npm run testar
 
   # a mutação: as sabotagens repartidas em N=8 fatias por revezamento de índice (MUTACAO_FATIA=i/N, docs/testes/mutacao.mjs).
-  # Só na main e à mão (cota do repositório privado). Para mudar N: troque a lista abaixo E MUTACAO_FATIAS no agregado
+  # Só na main e à mão (para o PR não esperar por ela). Para mudar N: troque a lista abaixo E MUTACAO_FATIAS no agregado
   # (docs/testes/ci-paralela.test.mjs confere que as duas batem e que a lista é 1/N..N/N).
   mutacao:
     name: Mutação (fatia ${{ matrix.fatia }})

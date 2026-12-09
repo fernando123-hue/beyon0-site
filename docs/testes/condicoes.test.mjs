@@ -169,7 +169,7 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
     'o Registro.br exige o seu CPF ou CNPJ', 'pedimos esses dados pela nossa conversa por WhatsApp ou e-mail (não pela tela do orçamento), depois do restante pago, e usamos só para fazer o registro', 'a data de nascimento, se for CPF, e o e-mail do titular', 'a hospedagem do site dos clientes: na conta da Beyon Zero até o restante ser pago, depois numa conta no nome do próprio cliente',
     'obrigação legal (artigo 7º, inciso II', 'a ponderação do artigo 10', 'dados mínimos', 'uma mensagem por vez', 'limite de envios por dia', 'oposição imediata',
     'ficam registradas por escrito pela Beyon Zero (este texto e as decisões internas) e são enviadas a pedido',
-    'De todo contato apagado, fica por 12 meses um código embaralhado do contato usado no envio', 'a data da publicação mais recente',
+    'De todo contato apagado, fica por 12 meses um código embaralhado de cada contato usado no envio (o número, o e-mail ou os dois)', 'a data da publicação mais recente',
     'se o celular do negócio aparece nela', 'o endereço da logo', 'uma nota de 0 a 100', 'o CNPJ e a natureza jurídica',
     'todos os telefones do cadastro (fixos também)', 'atividade da empresa', 'enquanto a Beyon Zero fizer esse tipo de contato', 'execução de contrato (artigo 7º, inciso V']) assert.ok(priv.includes(trecho), 'privacidade sem: ' + trecho);
   assert.match(priv, /Anthropic \([^)]*faz uma busca na web[^)]*\)/, 'a Anthropic e a busca na web em "Com quem os dados são tratados"');
@@ -212,7 +212,8 @@ test('privacidade: não afirma o que o código não faz nem o que o dono ainda n
     [/não copia dados de redes sociais/, 'a busca guarda a página pública do negócio (Instagram, Facebook)'],
     [/mesmo WhatsApp de onde saem as mensagens/, 'o dono ainda vai confirmar o número'],
     [/hospedada na Cloudflare, fora do Google/, 'a parte 4 (prévias) ainda não tem código'],
-    [/dois códigos embaralhados|um do número e outro do e-mail/, 'o código guarda um só resumo, do contato usado no envio'],
+    [/dois códigos embaralhados|um do número e outro do e-mail/, 'o programa guarda um resumo por contato usado, e nem sempre são dois'],
+    [/um código embaralhado do contato usado no envio/, 'com o WhatsApp depois do e-mail são dois contatos, e fica um resumo de cada um'],
     [/trein/i, 'a opção de treino da Anthropic o dono ainda vai confirmar'],
     [/[0-9]+ anos/, 'o prazo legal de guarda de comprovantes não leva número de anos']]) assert.ok(!re.test(priv), 'privacidade ainda diz algo falso: ' + porque);
 });

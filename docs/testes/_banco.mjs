@@ -44,10 +44,11 @@ export function arquivosDeMigration() {
   return fs.readdirSync(MIGRATIONS).filter(f => /^\d{14}_[a-z0-9_]+\.sql$/.test(f)).sort();
 }
 
-export async function novoBanco() {
+/* `ate`: para quem precisa do banco como estava antes das últimas migrations (os 14 dígitos do nome) */
+export async function novoBanco({ ate = '99999999999999' } = {}) {
   const db = new PGlite();
   await db.exec(SUPABASE_FALSO);
-  for (const f of arquivosDeMigration()) {
+  for (const f of arquivosDeMigration().filter(n => n.slice(0, 14) <= ate)) {
     try { await db.exec(fs.readFileSync(path.join(MIGRATIONS, f), 'utf8')); }
     catch (e) { throw new Error('migration ' + f + ' falhou: ' + e.message); }
   }
