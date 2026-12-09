@@ -34,6 +34,17 @@ test('contexto: ramo do catálogo e lugar novo que combina com ele; o resto é n
   assert.equal(contextoDePecas(herdado), null, 'campo herdado não vale');
 });
 
+test('contexto: ramo sem nenhum lugar novo e sem lugar da tela não pede peça (esquema com enum vazio seria inválido e derrubaria a reação)', () => {
+  for (const ramo of ['beleza', 'educacao', 'associacao']) {
+    assert.equal(contextoDePecas({ ramo }), null, ramo);
+    assert.equal(contextoDePecas({ ramo, lugar: null }), null, ramo + ' lugar null');
+  }
+  for (const ramo of P.RAMOS) {
+    const c = contextoDePecas({ ramo });
+    if (c) assert.ok(P.LUGARES_NOVOS.some(l => P.LUGAR_INFO[l].ramos.includes(ramo)), ramo);
+  }
+});
+
 /* ---------- o pedido ao modelo ---------- */
 test('pedido: sem contexto é o de hoje, byte a byte; com contexto, o sistema e o esquema ganham as peças do lugar e a lacuna fechada', () => {
   const hoje = montarPedidoReacao(TEXTO);

@@ -26,7 +26,7 @@ export function contextoDePecas(c) {
     const ramo = c.ramo;
     if (typeof ramo !== 'string' || !P.RAMOS.includes(ramo)) return null;
     const lugar = tem(c, 'lugar') ? c.lugar : null;
-    if (lugar === null || lugar === undefined) return Object.freeze({ ramo, lugar: null });
+    if (lugar === null || lugar === undefined) return lugaresDoRamo(ramo).length ? Object.freeze({ ramo, lugar: null }) : null;   /* sem lugar da tela e sem lugar do catálogo neste ramo: enum vazio, nada de peça é pedido */
     if (typeof lugar !== 'string' || !lugaresDoRamo(ramo).includes(lugar)) return null;
     return Object.freeze({ ramo, lugar });
   } catch (e) { return null; }
