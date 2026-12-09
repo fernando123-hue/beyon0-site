@@ -228,12 +228,12 @@ test('injeção: o que o texto malicioso conseguir pôr no modelo (código fora 
   for (const f of formas) assert.doesNotThrow(() => conferirPecas(f, VET));
 });
 
-/* ---------- nada ligado na tela nesta fase ---------- */
-test('nada na tela: nenhuma página, nem a cena da tela, nem o mini carregam os arquivos de peças nesta fase (a Fase 3 liga)', () => {
+/* ---------- o que a Fase 3 ligou na tela, e o que continua de fora ---------- */
+test('nenhuma página carrega os arquivos de peças no HTML (só a tela da cena os baixa, sob demanda); o carregador do mini e o desenho SVG não os conhecem', () => {
   const paginas = fs.readdirSync(new URL('../../', import.meta.url)).filter(f => f.endsWith('.html'));
   assert.ok(paginas.length > 0);
   for (const f of paginas) assert.ok(!/cena-pecas/.test(lerFonte(f)), f);
-  for (const f of ['js/orcamento-cena-tela.js', 'js/orcamento-api.js', 'js/orcamento-anotacao.js', 'js/mini-cenas.js', 'js/mini-cenas-zero.js', 'js/cena-tracos.js', 'js/cena-desenho.js']) {
-    assert.ok(!/cena-pecas|BZCenaPecas/.test(lerFonte(f)), f);
-  }
+  for (const f of ['js/mini-cenas.js', 'js/cena-desenho.js']) assert.ok(!/cena-pecas|BZCenaPecas/.test(lerFonte(f)), f);
+  /* a Fase 3 ligou: a tela da cena, a anotação (reação) e o Zero (só lê o global, não baixa) */
+  for (const f of ['js/orcamento-cena-tela.js', 'js/orcamento-anotacao.js', 'js/mini-cenas-zero.js']) assert.ok(/cena-pecas|BZCenaPecas|pedirPecas/.test(lerFonte(f)), f);
 });
