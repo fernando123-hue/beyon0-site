@@ -14,10 +14,12 @@ const HEX_64 = /^[0-9a-f]{64}$/i;
 const PREFIXO = 'sha256=';
 /* ids da Meta: wamid.<base64>, números; nada de espaço nem caractere de controle */
 const ID = /^[A-Za-z0-9._:=+\/-]{1,200}$/;
-const NUMERO = /^[0-9]{6,20}$/;
-/* o phone_number_id da Meta é só dígitos (revisão de segurança 09/12: com "." um id ".." mudava o caminho do envio) */
-const ID_NUMERO = /^[0-9]{5,25}$/;
-export const SEGREDO_MIN = 32;       /* segredo do app e senha de verificação: 32+ caracteres (spec, linha 44) */
+/* um só lugar para os formatos: a entrada e o envio (meta-envio.mjs importa daqui) não se separam */
+export const NUMERO_DESTINO = /^[0-9]{6,20}$/;
+/* o phone_number_id da Meta é só dígitos (com "." um id ".." mudaria o caminho do envio) */
+export const ID_NUMERO = /^[0-9]{5,25}$/;
+export const ID_MENSAGEM = ID;
+export const SEGREDO_MIN = 32;       /* segredo do app e senha de verificação: 32+ caracteres (spec 2026-12-02, "Quem mandou") */
 const TIPO = /^[a-z_]{1,30}$/;
 const SEGUNDOS = /^[0-9]{9,11}$/;
 export const TEXTO_MAX = 4096;
@@ -72,7 +74,7 @@ export function lerMensagem(m, numeroId, agora = Date.now()) {
   if (!id) return { ok: false, motivo: 'message.id fora do formato' };
   const tipo = texto(proprio(m, 'type'), TIPO);
   if (!tipo) return { ok: false, motivo: 'message.type fora do formato' };
-  const de = texto(proprio(m, 'from'), NUMERO);
+  const de = texto(proprio(m, 'from'), NUMERO_DESTINO);
   const horario = horarioEmMs(proprio(m, 'timestamp'));
   if (horario === null) return { ok: false, motivo: 'message.timestamp ausente ou fora do formato' };
   if (agora - horario > IDADE_MAX_MS) return { ok: false, motivo: 'mensagem velha' };
@@ -80,7 +82,7 @@ export function lerMensagem(m, numeroId, agora = Date.now()) {
   let corpoTexto = null;
   if (tipo === 'text') {
     const t = proprio(proprio(m, 'text'), 'body');
-    if (typeof t !== 'string' || !t.length) return { ok: false, motivo: 'text.body fora do formato' };
+    if (typeof t !== 'string' || !t.trim()) return { ok: false, motivo: 'text.body fora do formato' };
     if (t.length > TEXTO_MAX) return { ok: false, motivo: 'text.body grande demais' };
     corpoTexto = t;
   }
@@ -89,9 +91,10 @@ export function lerMensagem(m, numeroId, agora = Date.now()) {
 }
 
 /* o corpo inteiro do pedido: devolve { mensagens, ignoradas: [motivo...] }. Só value.messages entra; statuses e outros campos
-   são ignorados sem erro (a Meta reenvia o que não recebe 200). Limites de entradas e de mensagens contra pedido gigante. */
-/* numeroIdEsperado (texto ou lista): o phone_number_id configurado. A assinatura só prova que o corpo veio do APP; mensagem de outro
-   número do mesmo app (teste, outra conta) é ignorada, para o Zero não responder por ele nem misturar o teto por número */
+   são ignorados sem erro (a Meta reenvia o que não recebe 200). Limites de entradas e de mensagens contra pedido gigante.
+   numeroIdEsperado (texto ou lista): o phone_number_id configurado. A assinatura só prova que o corpo veio do APP; mensagem de outro
+   número do mesmo app (teste, outra conta) é ignorada, para o Zero não responder por ele nem misturar o teto por número.
+   Lista vazia ou texto vazio = nada passa (falha fechado). */
 export function lerCorpo(corpo, agora = Date.now(), { numeroIdEsperado } = {}) {
   const permitidos = numeroIdEsperado === undefined ? null : [].concat(numeroIdEsperado).map(String);
   const mensagens = [], ignoradas = [];

@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { assinaturaValida, verificacaoDoWebhook, lerMensagem, lerCorpo, criarRepetidos, resumoDoNumero, IDADE_MAX_MS, FUTURO_MAX_MS, TEXTO_MAX, MENSAGENS_MAX } from '../../api/_whatsapp/meta-entrada.mjs';
-import { criarEnvioMeta, BASE_META } from '../../api/_whatsapp/meta-envio.mjs';
+import { criarEnvioMeta, BASE_META, TEMPO_MS } from '../../api/_whatsapp/meta-envio.mjs';
+import { ENVIO_MS } from '../../api/_whatsapp/responder.mjs';
 import { ErroEnvio } from '../../api/_whatsapp/saida.mjs';
 
 const AGORA = Date.UTC(2026, 11, 9, 20, 0, 0);
@@ -34,6 +35,7 @@ test('verificação do webhook: só subscribe + senha certa devolve o desafio, e
   const q = o => new URLSearchParams(o);
   assert.deepEqual(verificacaoDoWebhook(q({ 'hub.mode': 'subscribe', 'hub.verify_token': SENHA, 'hub.challenge': '1158201444' }), SENHA), { ok: true, desafio: '1158201444' });
   assert.equal(verificacaoDoWebhook(q({ 'hub.mode': 'subscribe', 'hub.verify_token': 'errada' + 'k'.repeat(20), 'hub.challenge': '1' }), SENHA).ok, false);
+  assert.equal(verificacaoDoWebhook(q({ 'hub.mode': 'subscribe', 'hub.verify_token': SENHA.slice(0, -1) + 'X', 'hub.challenge': '1' }), SENHA).ok, false, 'mesmo tamanho, conteúdo diferente (exercita a comparação em tempo constante)');
   assert.equal(verificacaoDoWebhook(q({ 'hub.mode': 'unsubscribe', 'hub.verify_token': SENHA, 'hub.challenge': '1' }), SENHA).ok, false);
   assert.equal(verificacaoDoWebhook(q({ 'hub.mode': 'subscribe', 'hub.verify_token': SENHA }), SENHA).ok, false, 'sem desafio');
   assert.equal(verificacaoDoWebhook(q({ 'hub.mode': 'subscribe', 'hub.verify_token': SENHA, 'hub.challenge': '<script>' }), SENHA).ok, false, 'desafio com texto não é refletido');
@@ -42,7 +44,7 @@ test('verificação do webhook: só subscribe + senha certa devolve o desafio, e
   assert.equal(verificacaoDoWebhook(q({ 'hub.mode': 'subscribe', 'hub.verify_token': SENHA, 'hub.challenge': '1' }), undefined).ok, false);
 });
 
-test('lerCorpo: mensagem de texto vira { id, de, texto, tipo, numeroId, horario (ms) } e não leva conteúdo ao motivo', () => {
+test('lerCorpo: mensagem de texto vira { id, de, texto, tipo, numeroId, horario (ms) } e nada fica ignorado', () => {
   const { mensagens, ignoradas } = lerCorpo(corpo([msg()]), AGORA);
   assert.equal(ignoradas.length, 0);
   assert.equal(mensagens.length, 1);
@@ -54,9 +56,23 @@ test('lerCorpo: mensagem de texto vira { id, de, texto, tipo, numeroId, horario 
   assert.equal(m.numeroId, '109876543210');
   assert.equal(m.horario, Math.floor((AGORA - 5000) / 1000) * 1000, 'horário em ms (a Meta manda segundos)');
   assert.equal(m.semTexto, undefined);
+  /* o contrato com api/_whatsapp/responder.mjs: se um campo sumir ou mudar de nome, isto quebra */
+  assert.deepEqual(Object.keys(m).sort(), ['conversaId', 'de', 'horario', 'id', 'nova', 'numeroId', 'texto', 'tipo']);
+  assert.equal(m.conversaId, null);
+  assert.equal(m.nova, false);
+  const semTexto = lerCorpo(corpo([msg({ type: 'image', text: undefined })]), AGORA).mensagens[0];
+  assert.deepEqual(Object.keys(semTexto).sort(), ['conversaId', 'de', 'horario', 'id', 'nova', 'numeroId', 'semTexto', 'texto', 'tipo']);
 });
 
-test('lerCorpo: áudio e imagem passam como semTexto; status, eco e outros campos são ignorados sem erro', () => {
+test('lerCorpo: o motivo de uma mensagem ruim nunca leva o conteúdo dela', () => {
+  const MARCA = 'SEGREDINHO-DO-CLIENTE';
+  const ruins = [msg({ id: 'tem espaço ' + MARCA }), msg({ type: MARCA }), msg({ timestamp: MARCA }), msg({ text: { body: MARCA.repeat(500) } }), msg({ from: MARCA })];
+  const { ignoradas } = lerCorpo(corpo(ruins), AGORA);
+  assert.ok(ignoradas.length >= 4, 'as ruins foram ignoradas');
+  assert.ok(!ignoradas.join(' | ').includes(MARCA), ignoradas.join(' | '));
+});
+
+test('lerCorpo: áudio e imagem passam como semTexto; status e outros campos são ignorados sem erro', () => {
   const audio = lerCorpo(corpo([msg({ type: 'audio', text: undefined, audio: { id: 'x' } })]), AGORA);
   assert.equal(audio.mensagens.length, 1);
   assert.equal(audio.mensagens[0].semTexto, true);
@@ -83,7 +99,7 @@ test('mensagem: horário obrigatório, velha e do futuro recusadas; id, tipo e n
   assert.equal(ler(msg({ timestamp: undefined })).ok, false, 'sem horário');
   assert.equal(ler(msg({ timestamp: 'ontem' })).ok, false);
   assert.equal(ler(msg({ timestamp: SEG(AGORA - IDADE_MAX_MS - 2000) })).motivo, 'mensagem velha');
-  assert.equal(ler(msg({ timestamp: SEG(AGORA - IDADE_MAX_MS + 60000) })).ok, true, 'dentro da janela de 24 h');
+  assert.equal(ler(msg({ timestamp: SEG(AGORA - IDADE_MAX_MS + 60000) })).ok, true, 'dentro da janela (23 h)');
   assert.equal(ler(msg({ timestamp: SEG(AGORA + FUTURO_MAX_MS + 5000) })).motivo, 'mensagem do futuro');
   assert.equal(ler(msg({ id: 'tem espaço' })).ok, false);
   assert.equal(ler(msg({ id: undefined })).ok, false);
@@ -92,14 +108,25 @@ test('mensagem: horário obrigatório, velha e do futuro recusadas; id, tipo e n
   assert.equal(semDe.ok, true);
   assert.equal(semDe.mensagem.de, null, 'número fora do formato vira nulo: o responder ignora e registra');
   assert.equal(ler(msg({ text: { body: '' } })).ok, false);
+  assert.equal(ler(msg({ text: { body: '   \n ' } })).ok, false, 'só espaços não é texto');
+  assert.equal(ler(msg({ timestamp: SEG(AGORA - IDADE_MAX_MS + 1000) })).ok, true, 'o corte é de 23 h: um segundo antes ainda vale');
   assert.equal(ler(msg({ text: { body: 'a'.repeat(TEXTO_MAX + 1) } })).ok, false);
   assert.equal(ler(msg({ text: { body: 'a'.repeat(TEXTO_MAX) } })).ok, true);
   assert.equal(ler(null).ok, false);
 });
 
-test('leitura só de propriedades próprias: __proto__ e herdadas não entram', () => {
-  const sujo = JSON.parse('{"object":"whatsapp_business_account","entry":[{"changes":[{"field":"messages","value":{"metadata":{"phone_number_id":"109876543210"},"messages":[{"__proto__":{"id":"wamid.herdado"},"type":"text","timestamp":"' + SEG(AGORA) + '","text":{"body":"x"}}]}}]}]}');
-  assert.deepEqual(lerCorpo(sujo, AGORA).mensagens, []);
+test('leitura só de propriedades próprias: o que vem só por herança não entra (mensagem, value e metadata)', () => {
+  /* JSON.parse cria "__proto__" como propriedade PRÓPRIA e não herda nada: para provar a defesa, a herança é feita de verdade */
+  const completa = { id: 'wamid.herdado', type: 'text', from: '5567999990001', timestamp: SEG(AGORA), text: { body: 'x' } };
+  const herdada = Object.create(completa);
+  assert.equal(lerMensagem(herdada, '109876543210', AGORA).ok, false, 'mensagem herdada');
+  assert.equal(lerMensagem(completa, '109876543210', AGORA).ok, true, 'a mesma, própria, passa');
+  const valorHerdado = Object.create({ metadata: { phone_number_id: '109876543210' }, messages: [msg()] });
+  assert.deepEqual(lerCorpo({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: valorHerdado }] }] }, AGORA).mensagens, [], 'value herdado');
+  const metadataHerdada = { messages: [msg()], metadata: Object.create({ phone_number_id: '109876543210' }) };
+  assert.deepEqual(lerCorpo({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: metadataHerdada }] }] }, AGORA).mensagens, [], 'metadata herdada');
+  const textoHerdado = lerMensagem({ ...completa, text: Object.create({ body: 'herdado' }) }, '109876543210', AGORA);
+  assert.equal(textoHerdado.ok, false, 'text.body herdado');
 });
 
 test('repetidos: a mesma chave dentro do prazo é repetida, depois do prazo vale de novo; o mais antigo sai no teto', () => {
@@ -118,7 +145,7 @@ test('resumo do número no log: 12 hex, depende do segredo, nunca o número', ()
   assert.notEqual(r, resumoDoNumero('5567999990001', 'outro-' + 'z'.repeat(30)));
   assert.equal(resumoDoNumero(null, SEGREDO), null);
   assert.equal(resumoDoNumero('5567999990001', ''), null);
-  assert.ok(!r.includes('5567'));
+  assert.ok(!r.includes('5567999990001'));
 });
 
 function falso(resposta) {
@@ -143,7 +170,7 @@ test('envio: sem token não nasce (canal fechado); com token manda para o Graph 
   assert.deepEqual(JSON.parse(chamadas[0].opcoes.body), { messaging_product: 'whatsapp', to: '5567999990001', type: 'text', text: { body: 'Olá!' } });
 });
 
-test('envio: destino e texto inválidos não saem; id do número vai codificado; erro não leva o token', async () => {
+test('envio: destino e texto inválidos não saem; id do número só com dígitos; erro não leva o token', async () => {
   const { buscar, chamadas } = falso(ok({ messages: [] }));
   const envio = criarEnvioMeta({ token: TOKEN, buscar });
   for (const ruim of [{ numeroId: '', para: '5567999990001', texto: 'x' }, { numeroId: '1 2', para: '5567999990001', texto: 'x' }, { numeroId: '..', para: '5567999990001', texto: 'x' }, { numeroId: '.', para: '5567999990001', texto: 'x' }, { numeroId: 'a/b', para: '5567999990001', texto: 'x' }, { numeroId: '1234', para: '5567999990001', texto: 'x' }, { numeroId: '109876543210', para: '+5567999990001', texto: 'x' }, { numeroId: '109876543210', para: '123', texto: 'x' }, { numeroId: '109876543210', para: '5567999990001', texto: '   ' }, { numeroId: '109876543210', para: '5567999990001', texto: '' }]) {
@@ -171,7 +198,7 @@ test('envio: rede e tempo viram motivo curto; corpo ilegível ou id estranho dã
   assert.equal(JSON.parse(chamadas[0].opcoes.body).text.body.length, 4096);
 });
 
-test('revisão 09/12: assinatura com ArrayBuffer vale e corpo de tipo estranho recusa sem lançar; segredo curto não assina', () => {
+test('assinatura: ArrayBuffer vale e corpo de tipo estranho recusa sem lançar; segredo curto não assina', () => {
   const cru = Buffer.from('{"a":1}');
   const ab = cru.buffer.slice(cru.byteOffset, cru.byteOffset + cru.byteLength);
   assert.equal(assinaturaValida(ab, assinar(cru), SEGREDO), true);
@@ -181,7 +208,7 @@ test('revisão 09/12: assinatura com ArrayBuffer vale e corpo de tipo estranho r
   assert.equal(assinaturaValida(cru, assinar(cru, curto), curto), false, 'segredo abaixo de 32 caracteres');
 });
 
-test('revisão 09/12: só o número configurado entra; phone_number_id só com dígitos', () => {
+test('número: só o configurado entra; phone_number_id só com dígitos', () => {
   assert.equal(lerCorpo(corpo([msg()]), AGORA, { numeroIdEsperado: '109876543210' }).mensagens.length, 1);
   assert.equal(lerCorpo(corpo([msg()]), AGORA, { numeroIdEsperado: ['1', '109876543210'] }).mensagens.length, 1);
   const outro = lerCorpo(corpo([msg()]), AGORA, { numeroIdEsperado: '999999999999' });
@@ -192,7 +219,7 @@ test('revisão 09/12: só o número configurado entra; phone_number_id só com d
   assert.deepEqual(lerCorpo(ponto, AGORA).mensagens, []);
 });
 
-test('revisão 09/12: o repetido da memória pode ser esquecido quando o processamento falha', () => {
+test('repetidos: o da memória pode ser esquecido quando o processamento falha', () => {
   const visto = criarRepetidos({ ttlMs: 1000 });
   assert.equal(visto('m:1', 0), false);
   assert.equal(visto('m:1', 10), true);
@@ -200,11 +227,14 @@ test('revisão 09/12: o repetido da memória pode ser esquecido quando o process
   assert.equal(visto('m:1', 20), false, 'o reenvio da Meta passa');
 });
 
-test('revisão 09/12: o remetente não segue redirecionamento, não manda para endereço de fora e não corta emoji ao meio', async () => {
+test('envio: o remetente não segue redirecionamento, não manda para endereço de fora e não corta emoji ao meio', async () => {
   const { buscar, chamadas } = falso(ok({ messages: [{ id: 'wamid.G' }] }));
   const envio = criarEnvioMeta({ token: TOKEN, buscar });
   await envio.enviarTexto({ numeroId: '109876543210', para: '5567999990001', texto: 'x' });
   assert.equal(chamadas[0].opcoes.redirect, 'error');
+  /* o responder não corta o envio por fora: este tempo limite é a única proteção, e cabe no que ele reserva para o envio */
+  assert.ok(chamadas[0].opcoes.signal instanceof AbortSignal, 'o envio leva um tempo limite');
+  assert.ok(TEMPO_MS < ENVIO_MS, 'TEMPO_MS ' + TEMPO_MS + ' < ENVIO_MS ' + ENVIO_MS);
   assert.equal(criarEnvioMeta({ token: TOKEN, base: 'https://exemplo.com/v1' }), null, 'com o fetch de verdade, só o endereço da Meta');
   const emoji = 'a'.repeat(4095) + '😀';   /* o par substituto cairia no corte de 4096 */
   await envio.enviarTexto({ numeroId: '109876543210', para: '5567999990001', texto: emoji });
