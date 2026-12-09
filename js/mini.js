@@ -129,6 +129,9 @@
   var insiste = 0, festa = 0, batida = 0, atencaoAntes = 0, toque = null, mergulho = false;
   /* o pulso do reator: só o pulinho (a festa e o encaixe mandam mais; parado de vez, nada) */
   B.on('pulso', function () { if (!B.reduced) batida = 1; });
+  /* um mini só na tela: com os cartões vivos à vista (js/mini-cenas-laco.js avisa), este sai de cena */
+  var nosCartoes = false;
+  B.on('mini-cenas:na-tela', function (sim) { nosCartoes = !!sim; });
   var relogioMini = 0, espera = -1;   /* espera: s desde o último pulso de espera (−1: nenhum) */
   var giro = 0, giroV = 0.35;         /* o ângulo dos arcos, integrado: mudar a velocidade não salta o ângulo */
   var ESPERA = { dura: 0.55, abre: 5, alfa: 0.3 };   /* o anel de espera: legível, curto (crítica rodada 2) */
@@ -520,6 +523,7 @@
       alvoVis *= 1 - 0.5 * perto;
     }
     if (ESTREITO) alvoVis = 0;
+    if (nosCartoes) alvoVis = 0;
     if (primeiro || B.reduced) {
       if (B.reduced) { feixe = null; pulso = 0; mini.carga = 0; foco = null; soltarSugestao(); soltarEstacao(passeio); quer.f = 0; passeio.estado = 'doca'; espera = -1; atencao = 0; olhar.x = olhar.y = 0; chegando = false; }
       mini.x = alvoX; mini.y = alvoY; mini.vx = mini.vy = 0; primeiro = false;

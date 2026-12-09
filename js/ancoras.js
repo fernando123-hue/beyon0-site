@@ -22,6 +22,8 @@
 
    5. O orçamento numa visita nova (`<script ... data-orcamento>`): as perguntas já na 1ª pintura (`html.orc-nova`).
 
+   6. Os cartões vivos da Início (`<script ... data-cenas>`): o lugar do desenho reservado na 1ª pintura (`html.com-cenas`).
+
    A CSP é `script-src 'self'`: por isso é um arquivo, não um script inline.
    ========================================================================== */
 (function () {
@@ -58,6 +60,13 @@
       var p = document.getElementById('o-perguntas');
       if (!p || p.hidden) html.classList.remove('orc-nova');
     });
+  }
+  /* (6) os cartões vivos da Início (`data-cenas`; js/mini-cenas.js): quem consegue desenhar já reserva o lugar do desenho na
+     1ª pintura (html.com-cenas, css/mini-cenas.css), para nada pular quando o motor chega. A mesma exigência do carregador;
+     se ele (ou o núcleo) não veio até o load, o lugar é devolvido */
+  if (eu && eu.hasAttribute('data-cenas') && window.requestAnimationFrame && window.IntersectionObserver && window.CanvasRenderingContext2D && Math.hypot && window.Element && window.Element.prototype.closest) {
+    html.classList.add('com-cenas');
+    window.addEventListener('load', function () { if (!window.BEYON || !window.BZMiniCenasCarga) html.classList.remove('com-cenas'); });
   }
   function temPedidoSalvo() {
     var s = null, esquecida = null;

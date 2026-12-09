@@ -175,7 +175,7 @@
      mesmo lugar, e a barra cobria o botão — crítica de celular) */
   /* (a área dos cartões inteira, como uma região só: observando cada bloco de ações, a barra sumia e voltava
      três vezes ao rolar pelos serviços — crítica de celular) */
-  var acoes = [].filter.call(document.querySelectorAll('.servicos'), function (s) { return s.querySelector('.servico--peca'); });
+  var acoes = [].filter.call(document.querySelectorAll('.servicos, .vivos'), function (s) { return s.querySelector('.servico--peca, .vivo-cartao'); });
   if (barra && acoes.length && 'IntersectionObserver' in window) {
     var acoesVistas = [];
     var ioAcoes = new IntersectionObserver(function (ents) {
