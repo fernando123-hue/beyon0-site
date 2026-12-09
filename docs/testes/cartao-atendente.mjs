@@ -17,8 +17,10 @@ export function semCartaoDoAtendente(html) {
   const texto = bloco.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
   const destinos = [...bloco.matchAll(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map(m => m[1] ?? m[2] ?? m[3]);
   const tags = [...bloco.matchAll(/<\/?([a-zA-Z][\w-]*)/g)].map(m => m[1].toLowerCase());
-  const atributos = [...bloco.matchAll(/<[a-zA-Z][^>]*>/g)].flatMap(m => [...m[0].matchAll(/\s([a-zA-Z][\w-]*)(?==|\s|>|\/)/g)].map(a => a[1].toLowerCase()));
-  const aprovado = texto === TEXTO && destinos.length === 1 && destinos[0] === '/automacao'
+  /* a barra também separa atributos no HTML (<h3/aria-label="x">), e o valor de data-seta só pode ser o aprovado */
+  const atributos = [...bloco.matchAll(/<[a-zA-Z][^>]*>/g)].flatMap(m => [...m[0].matchAll(/[\s/]([a-zA-Z][\w-]*)(?==|\s|>|\/)/g)].map(a => a[1].toLowerCase()));
+  const setaLimpa = [...bloco.matchAll(/data-seta\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)].every(m => (m[1] ?? m[2] ?? m[3]) === 'direita');
+  const aprovado = texto === TEXTO && destinos.length === 1 && destinos[0] === '/automacao' && setaLimpa
     && tags.every(t => TAGS_DO_APROVADO.has(t)) && atributos.every(a => ATRIBUTOS_DO_APROVADO.has(a));
   return aprovado ? html.replace(CARTAO, '') : html;
 }

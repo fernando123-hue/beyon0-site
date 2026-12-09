@@ -203,6 +203,8 @@ test('revisão 7: a exceção do cartão do atendente só vale para o texto e o 
     card.replace('<article ', '<article data-rotulo="Contrate o atendente por R$ 99" '),
     card.replace('<h3 ', '<h3 aria-label="Contrate" '),
     card.replace('<h3 ', '<h3 title="Compre" '),
+    card.replace('<h3 ', '<h3/aria-label="Contrate" '),   /* a barra também separa atributos no HTML */
+    card.replace('data-seta="direita"', 'data-seta="Contrate"'),
     card.replace('</article>', '<img alt="Compre agora" src="x.png"></article>'),
     card.replace('href="/automacao"', "href='/orcamento'"),
     card.replace('</article>', '<button type="button">Contratar</button></article>'),
