@@ -1492,6 +1492,7 @@ import './cena-pecas-tracos.test.mjs';
 import './cena-pecas-tela.test.mjs';
 import './cena-pecas-anotacao.test.mjs';
 import './reacao-max-tokens.test.mjs';
+import './mini-cenas-zero-caso.test.mjs';
 /* desenho sob medida, Fase 2: o campo pecas na reação do consultor, conferido por código */
 import './reacao-pecas.test.mjs';
 /* o guarda da suíte também daqui (também em geracao.test.mjs): só some se os dois imports saírem */
