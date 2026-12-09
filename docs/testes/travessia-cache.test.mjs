@@ -34,10 +34,17 @@ const SO_COM_O_PAI = ['/js/nucleo/cena.js', '/js/nucleo/gesto.js', '/js/nucleo/s
   '/js/nucleo/shaders.js', '/js/orcamento-planta-forma.js', '/js/planta-pecas.js', '/js/planta-layout.js', '/js/planta-desenho.js', '/css/orcamento-planta.css',
   '/js/planta-cresce.js', '/js/planta-relogio.js', '/js/planta-som.js', '/js/planta-esboco.js', '/css/planta-esboco.css',
   '/js/mapa-saber.js', '/js/orcamento-mapa-forma.js', '/js/mapa-layout.js', '/js/mapa-desenho.js', '/css/orcamento-mapa.css', '/js/mapa-vivo-ler.js'];
+/* os pedaços das cenas do mini (js/mini-cenas.js os pede sem ?v): um motor só, repartido; versões misturadas quebram */
+const CENAS_DO_MINI = ['tracos', 'desenhos', 'mini', 'comum', 'site', 'atendente', 'orcamento', 'palco', 'zero', 'laco'].map(n => '/js/mini-cenas-' + n + '.js');
 test('cache: os módulos do reator 3D e da planta (pedidos por JS sem ?v) revalidam sempre: nunca peça velha com página nova', () => {
   for (const c of SO_COM_O_PAI) assert.equal(cc(c), REVALIDA, c);
   for (const a of versionados().filter(a => /^js\/nucleo\/.+\.js$/.test(a) && !/\/(boot|lab)\.js$/.test(a)))
     assert.ok(SO_COM_O_PAI.includes('/' + a), 'módulo novo do núcleo sem regra de revalidar: /' + a);
+});
+test('cache: os pedaços das cenas do mini revalidam sempre; o carregador (versionado pelo HTML) segue com o cache curto', () => {
+  for (const c of CENAS_DO_MINI) assert.equal(cc(c), REVALIDA, c);
+  for (const a of versionados().filter(a => /^js\/mini-cenas-.+\.js$/.test(a))) assert.ok(CENAS_DO_MINI.includes('/' + a), 'pedaço novo fora da lista: /' + a);
+  assert.equal(cc('/js/mini-cenas.js'), CACHE_CURTO);
 });
 test('cache: nada em /js ou /css fica preso por muito tempo (sem immutable, max-age ≤ 300): há módulos pedidos sem ?v', () => {
   for (const c of ['/js/core.js', '/js/nucleo/cena.js', '/css/tokens.css', '/js/atendente-balao.js']) {
@@ -179,7 +186,8 @@ const SEM_V = [
   'js/cena-dicionario.js → ./oracao.js ./orcamento-cena-forma.js (só o require do Node nos testes e no servidor; na tela, os dois scripts vêm antes)',
   'js/mapa-ajuste.js → ./oracao.js ./orcamento-mapa-forma.js (só o require do Node nos testes; na tela, os dois scripts vêm antes)',
   'js/orcamento-cena-tela.js → css/orcamento-cena.css js/oracao.js js/orcamento-cena-forma.js js/cena-dicionario.js js/planta-pecas.js js/mapa-saber.js js/cena-tracos.js js/cena-desenho.js (a cena do mapa vivo, fase 2: sob demanda, só com reacao: true; módulos puros, o velho com a página nova só desenha a cena de antes)',
-  'js/cena-tracos.js → ./orcamento-cena-forma.js ./planta-pecas.js (só o require do Node nos testes)'
+  'js/cena-tracos.js → ./orcamento-cena-forma.js ./planta-pecas.js (só o require do Node nos testes)',
+  'js/mini-cenas.js → /js/mini-cenas-{tracos,desenhos,mini,comum,site,atendente,orcamento,palco,zero,laco}.js (as cenas do mini, sob demanda; revalidam sempre)'
 ];
 test('os JS/CSS pedidos por JS sem ?v são exatamente os conhecidos (SEM_V)', () => {
   const achados = [];
@@ -203,7 +211,8 @@ test('os JS/CSS pedidos por JS sem ?v são exatamente os conhecidos (SEM_V)', ()
     'js/cena-dicionario.js ./oracao.js', 'js/cena-dicionario.js ./orcamento-cena-forma.js', 'js/mapa-ajuste.js ./oracao.js', 'js/mapa-ajuste.js ./orcamento-mapa-forma.js',
     'js/orcamento-cena-tela.js css/orcamento-cena.css', 'js/orcamento-cena-tela.js js/oracao.js', 'js/orcamento-cena-tela.js js/orcamento-cena-forma.js', 'js/orcamento-cena-tela.js js/cena-dicionario.js',
     'js/orcamento-cena-tela.js js/planta-pecas.js', 'js/orcamento-cena-tela.js js/mapa-saber.js', 'js/orcamento-cena-tela.js js/cena-tracos.js', 'js/orcamento-cena-tela.js js/cena-desenho.js',
-    'js/cena-tracos.js ./orcamento-cena-forma.js', 'js/cena-tracos.js ./planta-pecas.js']);
+    'js/cena-tracos.js ./orcamento-cena-forma.js', 'js/cena-tracos.js ./planta-pecas.js',
+    ...CENAS_DO_MINI.map(c => 'js/mini-cenas.js ' + c)]);
   assert.deepEqual([...new Set(achados)].filter(x => !conhecidos.has(x)), [], 'carregamento novo sem ?v: avalie o risco e some em SEM_V:\n' + SEM_V.join('\n'));
 });
 test('nenhum JS procura <link>/<script> pelo FIM do endereço ([href$=] / [src$=]): com ?v o fim é o hash', () => {
