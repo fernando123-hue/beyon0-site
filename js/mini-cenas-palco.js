@@ -39,6 +39,7 @@
       card.c = novaCena(card);
       P.cards.push(card);
     });
+    if (P.cards.length > 2 && window.console && console.warn) console.warn('[beyon] o palco do mini conta com dois cartões; o terceiro e os seguintes não entram no caminho');   /* (revisão do PR 405) */
     var mc = document.createElement('canvas'); mc.className = 'mini-cenas__camada'; mc.setAttribute('aria-hidden', 'true'); mc.style.width = mc.style.height = '160px'; el.appendChild(mc);
     P.miniCanvas = mc; P.miniTela = null;
     P.cards.forEach(function (card) {

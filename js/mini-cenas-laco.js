@@ -156,7 +156,8 @@
   function montar(el, op) {
     var i;
     if (morto) throw new Error('as cenas do mini foram desligadas');
-    for (i = 0; i < cenas.length; i++) if (cenas[i].el === el) return cenas[i].controle;
+    /* a seção já montada: as opções passadas agora valem (revisão do PR 405), o controle é o mesmo */
+    for (i = 0; i < cenas.length; i++) if (cenas[i].el === el) { if (op && typeof cenas[i].controle.opcoes === 'function') cenas[i].controle.opcoes(op); return cenas[i].controle; }
     var tipo = el.getAttribute('data-mini-cenas') || 'palco';
     E.reduzido = !!B.reduced;
     var cena = M.tipos[tipo](el, op);

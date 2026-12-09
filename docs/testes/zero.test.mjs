@@ -1484,6 +1484,17 @@ import './cena-forma.test.mjs';
 import './cena-dicionario.test.mjs';
 import './cena-tracos.test.mjs';
 import './cena-tela.test.mjs';
+/* desenho sob medida, Fase 0 + 1 inicial: o catálogo fechado de peças e o dicionário de palavras (ainda sem ligação na tela) */
+import './cena-pecas.test.mjs';
+import './cena-pecas-dicionario.test.mjs';
+import './cena-pecas-layout.test.mjs';
+import './cena-pecas-tracos.test.mjs';
+import './cena-pecas-tela.test.mjs';
+import './cena-pecas-anotacao.test.mjs';
+import './reacao-max-tokens.test.mjs';
+import './mini-cenas-zero-caso.test.mjs';
+/* desenho sob medida, Fase 2: o campo pecas na reação do consultor, conferido por código */
+import './reacao-pecas.test.mjs';
 /* o guarda da suíte também daqui (também em geracao.test.mjs): só some se os dois imports saírem */
 import './suite-completa.test.mjs';
 import './planta-todos.test.mjs';

@@ -9,6 +9,7 @@
 import { semPrecoNoTexto, redigir, semInvisiveis, limparMensagem, pareceInjecao } from './seguranca.mjs';
 import { semNegarSerIA } from './travas-identidade.mjs';
 import AJUSTE from '../../js/mapa-ajuste.js';
+import { sistemaDePecas, esquemaComPecas } from './reacao-pecas.mjs';
 
 /* o interruptor: BZ_REACAO = 'ligada' (ligada na prévia junto com a planta e, desde 30/11, na produção: dono, "pode ativar", depois de ver o vídeo do mapa vivo inteiro) */
 export const reacaoLigada = env => !!env && env.BZ_REACAO === 'ligada';
@@ -91,10 +92,14 @@ export function conferirAjuste(json, texto = '', fora) {
 }
 
 /* "<" e ">" do visitante viram \u003c/\u003e: ele não fecha a marca para escrever fora dela (o mesmo cuidado do briefing na geração) */
-export const montarPedidoReacao = (texto, { mapa = false, fora } = {}) => ({
-  papel: 'reacao', sistema: mapa === true ? sistemaComMapa(listaFora(fora)) : SISTEMA_REACAO, esquema: mapa === true ? ESQUEMA_COM_MAPA : ESQUEMA_REACAO,
-  mensagens: [{ role: 'user', content: '<texto>' + String(texto).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '</texto>' }]
-});
+export const montarPedidoReacao = (texto, { mapa = false, fora, pecas = null } = {}) => {
+  const sistema = mapa === true ? sistemaComMapa(listaFora(fora)) : SISTEMA_REACAO, esquema = mapa === true ? ESQUEMA_COM_MAPA : ESQUEMA_REACAO;
+  /* (Desenho sob medida, Fase 2) com o ramo e o lugar da cena (contextoDePecas), a mesma chamada também escolhe peças do catálogo; sem eles, o pedido é o de hoje */
+  return {
+    papel: 'reacao', sistema: pecas ? sistema + '\n' + sistemaDePecas(pecas) : sistema, esquema: pecas ? esquemaComPecas(esquema, pecas) : esquema,
+    mensagens: [{ role: 'user', content: '<texto>' + String(texto).replace(/</g, '\\u003c').replace(/>/g, '\\u003e') + '</texto>' }]
+  };
+};
 
 /* ---------- a conferência da saída ---------- */
 const semAcento = s => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

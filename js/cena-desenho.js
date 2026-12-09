@@ -12,7 +12,7 @@
   'use strict';
 
   var NS = 'http://www.w3.org/2000/svg';
-  var CLASSE = { piso: 'cena__piso', sala: 'cena__sala', movel: 'cena__movel', gente: 'cena__gente', canal: 'cena__canal', oferta: 'cena__oferta', destaque: 'cena__destaque' };
+  var CLASSE = { piso: 'cena__piso', sala: 'cena__sala', movel: 'cena__movel', peca: 'cena__peca', gente: 'cena__gente', canal: 'cena__canal', oferta: 'cena__oferta', destaque: 'cena__destaque' };
   var CAMINHO = /^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/;
   var numero = function (v, padrao) { return typeof v === 'number' && isFinite(v) ? v : padrao; };
 

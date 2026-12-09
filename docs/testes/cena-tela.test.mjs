@@ -10,7 +10,8 @@ import vm from 'node:vm';
 import { criarDoc } from './_dom-falso.mjs';
 
 const ler = rel => fs.readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');
-const MODULOS = ['js/oracao.js', 'js/orcamento-cena-forma.js', 'js/cena-dicionario.js', 'js/planta-pecas.js', 'js/mapa-saber.js', 'js/cena-tracos.js', 'js/cena-desenho.js'];
+/* (Fase 3: o catálogo e o dicionário das peças entram depois do dicionário de hoje; são opcionais, ver docs/testes/cena-pecas-tela.test.mjs) */
+const MODULOS = ['js/oracao.js', 'js/orcamento-cena-forma.js', 'js/cena-dicionario.js', 'js/cena-pecas.js', 'js/cena-pecas-dicionario.js', 'js/planta-pecas.js', 'js/mapa-saber.js', 'js/cena-tracos.js', 'js/cena-desenho.js'];
 
 function montar({ ramo = 'beleza', objetivos = [] } = {}) {
   const doc = criarDoc();

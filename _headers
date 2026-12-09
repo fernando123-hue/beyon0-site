@@ -171,6 +171,21 @@
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
+# a cena do caso na miniatura (js/orcamento-cena-tela.js a baixa sob demanda, sem ?v): geometria, desenho, catálogo de peças, dicionário e o arquivo de cada
+# lugar (cena-pecas-<lugar>.js, baixado só quando o lugar é o da cena) são um conjunto só; peça velha com tela nova desenha errado. A regra pega
+# "cena-*" em /js (a tela, orcamento-cena-tela.js, tem ?v no HTML e fica fora dela).
+/js/cena-*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/js/orcamento-cena-forma.js
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/css/orcamento-cena.css
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
 # o leitor do mapa vivo, fase 1a (js/orcamento-reacao.js o baixa sob demanda, sem ?v): nunca leitor velho com página nova
 /js/mapa-vivo-ler.js
   ! Cache-Control

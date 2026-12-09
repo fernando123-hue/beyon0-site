@@ -22,7 +22,8 @@ export const PAPEIS = {
   atendente: { modelo: 'claude-haiku-5-5', esforco: 'low', max_tokens: 800, timeout_ms: 15000, tentativas: 0 },
   /* (mapa vivo, fase 1b) a anotação enquanto a pessoa digita: uma frase, rápida, sem nova tentativa (a tela não espera por ela). No registro
      (app.ia_chamadas, que só aceita os três papéis do banco) entra como 'extracao' (fluxo.mjs, PAPEL_NO_REGISTRO) */
-  reacao: { modelo: 'claude-haiku-5-5', esforco: 'low', max_tokens: 200, timeout_ms: 4000, tentativas: 0 },
+  /* max_tokens 260 (era 200; Desenho sob medida, Fase 3): a reação mais cheia com peças, lugar e lacuna tem ~285 caracteres (~145 tokens no pior caso estimado); docs/testes/reacao-max-tokens.test.mjs */
+  reacao: { modelo: 'claude-haiku-5-5', esforco: 'low', max_tokens: 260, timeout_ms: 4000, tentativas: 0 },
   /* (sem nova tentativa automática do SDK: 2 × 240 s não cabem nos 300 s da função; a tela oferece "gerar de novo". No nicho regulado o gerador faz 2ª chamada
      só se couber em 280 s, e a posse da direção dura 10 min (fluxo.mjs, POSSE_VIVA_S), mais que os ~6,5 min do pior caso) */
   geracao: { modelo: 'claude-opus-5-5', esforco: 'high', max_tokens: 24000, timeout_ms: 190000, tentativas: 0 }

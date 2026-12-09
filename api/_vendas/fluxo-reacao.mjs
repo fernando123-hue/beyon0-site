@@ -15,6 +15,7 @@ import { ErroIA } from '../_ia/provedor.mjs';
 import { TETOS } from '../_ia/config.mjs';
 import { foraDaOferta } from './oferta.mjs';
 import { reacaoLigada, LIMITES_REACAO, textoParaReacao, montarPedidoReacao, conferirReacao, conferirAjuste } from './reacao.mjs';
+import { contextoDePecas, conferirPecas } from './reacao-pecas.mjs';
 
 const exigir = (cond, status, msg) => { if (!cond) throw new Recusa(status, msg); };
 const DIA_MS = 24 * 60 * 60e3;
@@ -63,7 +64,9 @@ export function criarAcoesDaReacao({ ia, env, custoDoDia, visitante, donoDaConve
     /* (03/12) o ajuste segue a tabela ativa; sem ela (ou se a leitura falhar), o que saiu da oferta fica de fora */
     const ativa = mapa ? await Promise.resolve().then(() => regras()).catch(() => null) : null;
     const fora = ativa ? foraDaOferta(ativa.regras) : undefined;
-    try { r = await ia.mensagem(montarPedidoReacao(texto, { mapa, fora })); }
+    /* (Desenho sob medida, Fase 2) a tela manda o ramo e o lugar da cena (só códigos); sem eles, ou se não forem do catálogo, o pedido é o de hoje */
+    const ctxPecas = contextoDePecas(corpo.pecas);
+    try { r = await ia.mensagem(montarPedidoReacao(texto, { mapa, fora, pecas: ctxPecas })); }
     catch (e) {
       const custo = (e && e.custo_usd) || 0;
       gasto.somar(hoje(), Math.max(custo, LIMITES_REACAO.custo_minimo_usd));
@@ -77,11 +80,17 @@ export function criarAcoesDaReacao({ ia, env, custoDoDia, visitante, donoDaConve
     const c = conferirReacao(r.json, texto);
     const ajuste = mapa ? conferirAjuste(r.json, texto, fora) : null;
     /* (o ajuste no log é só a peça da tabela, nunca o texto: mede quantos pedidos o servidor resolveu quando o aparelho não soube) */
-    log({ nivel: 'info', evento: 'reação', motivo: c.anotacao || !ajuste ? c.motivo : 'ajuste', ms: Date.now() - t0, custo_usd: custo, seq, request_id: requestId,
-      ...(mapa ? { mapa: true, ajuste: ajuste ? ajuste.acao + ':' + ajuste.peca : null } : {}) });
-    if (!c.anotacao && !ajuste) return sem(seq, c.motivo);
-    /* (revisão técnica 4) só o ajuste passou: o motivo diz isso, e não o da anotação que caiu */
-    return { reacao: { ...(c.anotacao ? { anotacao: c.anotacao } : {}), ...(ajuste ? { ajuste } : {}) }, seq, motivo: c.anotacao ? c.motivo : 'ajuste' };
+    /* as peças: só códigos do catálogo e do lugar da cena; o log leva as contagens e a lacuna só como { ramo, tipo }, nunca a palavra dela */
+    const pc = ctxPecas ? conferirPecas(r.json, ctxPecas) : null;
+    const temPecas = !!pc && pc.pecas.length > 0;
+    const motivo = c.anotacao ? c.motivo : ajuste ? 'ajuste' : temPecas ? 'pecas' : c.motivo;
+    log({ nivel: 'info', evento: 'reação', motivo, ms: Date.now() - t0, custo_usd: custo, seq, request_id: requestId,
+      ...(mapa ? { mapa: true, ajuste: ajuste ? ajuste.acao + ':' + ajuste.peca : null } : {}),
+      ...(pc ? { pecas: pc.pecas.length, descartadas: pc.descartadas } : {}) });
+    if (pc && pc.lacuna) log({ nivel: 'info', evento: 'lacuna_peca', ramo: pc.lacuna.ramo, tipo: pc.lacuna.tipo, request_id: requestId });
+    if (!c.anotacao && !ajuste && !temPecas) return sem(seq, c.motivo);
+    /* (revisão técnica 4) só o ajuste (ou só as peças) passou: o motivo diz isso, e não o da anotação que caiu */
+    return { reacao: { ...(c.anotacao ? { anotacao: c.anotacao } : {}), ...(ajuste ? { ajuste } : {}), ...(temPecas ? { pecas: [...pc.pecas], lugar_pecas: pc.lugar } : {}) }, seq, motivo };
   }
   return { reagir };
 }
