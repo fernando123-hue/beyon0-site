@@ -149,39 +149,48 @@ const ENDERECO = Object.freeze({
   host: 'aws-1-sa-east-1.pooler.supabase.com', port: 5432, database: 'postgres', user: 'postgres.prqazutpncgjgurkuotz'
 });
 
-async function principal() {
-  const senha = (process.env.BANCO_SENHA || '').trim();
-  if (!senha) throw new Error('Falta a senha do banco no GitHub (ação do dono: ligar-banco-automatico).');
-  const aqui = path.dirname(fileURLToPath(import.meta.url));
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+
+async function conectarNaSupabase(senha) {
   const { default: pg } = await import('pg');   // (só aqui: os testes usam o PGlite)
   const cliente = new pg.Client({
     ...ENDERECO, password: senha, connectionTimeoutMillis: 15000,
-    ssl: { ca: fs.readFileSync(path.join(aqui, 'supabase-ca.crt'), 'utf8'), rejectUnauthorized: true, servername: ENDERECO.host }
+    ssl: { ca: fs.readFileSync(path.join(AQUI, 'supabase-ca.crt'), 'utf8'), rejectUnauthorized: true, servername: ENDERECO.host }
   });
   cliente.on('error', () => {});   // (queda no meio aparece no comando que falhar)
   try { await cliente.connect(); }
   catch (erro) { throw new Error(`Não conectou no banco (código ${erro.code || 'sem código'}).`); }
-  const modo = process.env.MODO || 'conferir';
+  return cliente;
+}
+
+/* o que o workflow roda; devolve o código de saída */
+export async function principal({ env = process.env, conectar = conectarNaSupabase, log = linha => console.log(linha) } = {}) {
+  const senha = (env.BANCO_SENHA || '').trim();
+  if (!senha) throw new Error('Falta a senha do banco no GitHub (ação do dono: ligar-banco-automatico).');
+  const modo = env.MODO || 'conferir';
+  const cliente = await conectar(senha);
   try {
     const resultado = await rodar({
       banco: {
         executar: async sql => { await cliente.query(sql); },
         consultar: async (sql, params) => (await cliente.query(sql, params)).rows
       },
-      arquivos: lerMigrations(path.join(aqui, '../../supabase/migrations')),
+      arquivos: lerMigrations(path.join(AQUI, '../../supabase/migrations')),
       modo,
-      commit: process.env.COMMIT || 'sem-commit',
-      log: linha => console.log(linha)
+      commit: env.COMMIT || 'sem-commit',
+      log
     });
-    process.exitCode = codigoDeSaida(modo, resultado);
+    return codigoDeSaida(modo, resultado);
   } finally { await cliente.end(); }
 }
 
+/* só as mensagens escritas aqui; um erro inesperado pode carregar dado do banco */
+export const mensagemPublica = erro => (erro.constructor === Error && !erro.code
+  ? erro.message.replace(/\n/g, '%0A')
+  : `Falha inesperada (código ${erro.code || 'sem código'}).`);
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  principal().catch(erro => {
-    /* só as mensagens escritas aqui; um erro inesperado pode carregar dado do banco */
-    const nossa = erro.constructor === Error && !erro.code;
-    console.error('::error::' + (nossa ? erro.message.replace(/\n/g, '%0A') : `Falha inesperada (código ${erro.code || 'sem código'}).`));
-    process.exitCode = 1;
-  });
+  principal().then(
+    codigo => { process.exitCode = codigo; },
+    erro => { console.error('::error::' + mensagemPublica(erro)); process.exitCode = 1; });
 }

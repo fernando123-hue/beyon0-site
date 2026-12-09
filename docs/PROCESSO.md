@@ -137,9 +137,11 @@ desta seção).
      (sequência, tipo ou função removidos por dentro de outra função não são vistos): isso é da revisão.
    - **Migration aplicada não se edita, não se apaga e não se renomeia**, e arquivo novo tem data mais nova que a última
      aplicada: o passo acusa e para. Correção é migration nova.
-   - **Se der erro:** nada da migration que falhou fica no banco, salvo quando o registro diz para conferir (queda na hora
-     de confirmar). O registro do GitHub é público e mostra só o arquivo, o código do erro e a linha. A correção é
-     migration nova, por PR, e o dono é avisado.
+   - **Se der erro ou recusa:** nada da migration fica no banco, salvo quando o registro diz para conferir (queda na hora
+     de confirmar). Ela continua pendente e roda antes das próximas, então **criar outra por cima não destrava**: como
+     nunca foi aplicada, o próprio arquivo é corrigido ou removido por PR. Falha passageira (ex.: código `55P03`, espera
+     por trava) se resolve com `gh run rerun`. "Migration nova" é só para corrigir a que já foi aplicada. O registro do
+     GitHub é público e mostra só o arquivo, o código do erro e a linha. O dono é avisado.
    - **A senha:** `BANCO_SENHA`, no ambiente `producao-banco` do GitHub, liberado **só para a `main`** (Settings →
      Environments). Quem guarda é o dono (ação `ligar-banco-automatico`); o agente nunca a vê. Trocou a senha na Supabase:
      guardar de novo.

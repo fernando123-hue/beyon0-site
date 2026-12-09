@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { novoBanco } from './_banco.mjs';
 import { riscosDoSql } from '../../scripts/banco/riscos.mjs';
-import { ATE_AQUI_A_MAO, codigoDeSaida, lerMigrations, planejar, rodar } from '../../scripts/banco/aplicar.mjs';
+import { ATE_AQUI_A_MAO, codigoDeSaida, lerMigrations, mensagemPublica, planejar, principal, rodar } from '../../scripts/banco/aplicar.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ler = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
@@ -258,6 +258,36 @@ test('arquivo fora de ordem, sumido ou com nome torto para tudo em vez de ser ig
 test('nenhuma migration nova entra com data anterior ao corte (seria ignorada para sempre)', () => {
   const antigas = lerMigrations(path.join(RAIZ, 'supabase/migrations')).filter(a => a.nome.slice(0, 14) <= ATE_AQUI_A_MAO);
   assert.equal(antigas.length, 61);
+});
+
+/* ======================= o programa que o GitHub roda ======================= */
+test('o programa usa o modo pedido, sai vermelho no conferir com pendência e fecha a conexão', async () => {
+  const db = await novoBanco({ ate: ATE_AQUI_A_MAO });
+  let fechadas = 0, senhaUsada = '';
+  /* o contrato do cliente `pg`: sem parâmetros aceita vários comandos */
+  const conectar = async senha => {
+    senhaUsada = senha;
+    return {
+      query: async (sql, params) => (params ? db.query(sql, params) : void (await db.exec(sql))),
+      end: async () => { fechadas += 1; }
+    };
+  };
+  const roda = MODO => principal({ env: { BANCO_SENHA: ' abc \n', MODO }, conectar, log: silencio });
+
+  assert.equal(await roda(undefined), 1, 'sem MODO só confere, e há uma pendente');
+  assert.equal((await db.query("select to_regclass('privado.migracoes_automaticas') is null n")).rows[0].n, true);
+  assert.equal(await roda('aplicar'), 0);
+  assert.equal(await roda('conferir'), 0);
+  assert.equal(senhaUsada, 'abc');
+  assert.equal(fechadas, 3);
+  await assert.rejects(principal({ env: {}, conectar, log: silencio }), /ligar-banco-automatico/);
+});
+
+test('o registro público nunca leva a mensagem do banco', () => {
+  const doBanco = Object.assign(new Error('Key (email)=(a@cliente.com) already exists'), { code: '23505' });
+  assert.equal(mensagemPublica(doBanco), 'Falha inesperada (código 23505).');
+  assert.equal(mensagemPublica(new TypeError('a@cliente.com')), 'Falha inesperada (código sem código).');
+  assert.equal(mensagemPublica(new Error('x.sql falhou.\n  motivo')), 'x.sql falhou.%0A  motivo');
 });
 
 /* ======================= quem consegue rodar ======================= */
