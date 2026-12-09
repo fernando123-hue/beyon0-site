@@ -36,11 +36,10 @@
     fig.appendChild(el('figcaption', '', P.TABELA[codigo].nome));
     return fig;
   }
-  /* a cena: a sala do lugar de hoje (sem o móvel) por baixo, o cenário e as peças do lugar novo por cima */
-  function cena(lugar, codigos) {
-    var c = P.compor(lugar, codigos), base = T.tracosDaCena({ lugar: c.base, gente: 0, canais: [], oferta: null, destaque: null });
-    var sala = base.grupos.filter(function (g) { return g.papel !== 'movel'; });
-    return { grupos: sala.concat(c.grupos.map(function (g) { return Object.freeze({ papel: g.papel, ordem: g.ordem + sala.length, x: g.x, y: g.y, escala: g.escala, tracos: g.tracos }); })) };
+  /* a cena, pelo mesmo caminho da tela (Fase 3): a sala do lugar de hoje por baixo e a composição das peças no lugar do móvel (js/cena-tracos.js) */
+  function cena(lugar, codigos, gente) {
+    var c = P.compor(lugar, codigos, { gente: gente || 0 });
+    return T.tracosDaCena({ lugar: c.base, gente: gente || 0, canais: [], oferta: null, destaque: null }, c);
   }
   function quadro(legenda, desenho) {
     var caso = el('section', 'caso'), vitrine = el('div', 'caso__vitrine'), nasce = el('div', 'caso__nasce'), alvo = el('div');

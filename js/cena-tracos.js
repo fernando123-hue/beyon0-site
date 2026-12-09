@@ -109,15 +109,37 @@
     return ys.slice(0, lista.length).map(function (y) { return t('M32 ' + y + 'C46 ' + y + ' 46 86 60 86'); });
   }
 
-  /* tracosDaCena(cena) -> { viewBox, grupos } congelado, ou null se a cena não for válida */
-  function tracosDaCena(c) {
+  /* (Desenho sob medida, Fase 3) a composição de peças de js/cena-pecas.js (compor) no lugar do móvel de hoje: só os papéis "movel" (a bancada) e "peca",
+     posição e escala em números, caminhos só de comandos e números, nenhum ouro (o ouro é da oferta). Qualquer coisa fora disso: null, e a cena é a de hoje */
+  var CAMINHO = /^[MLHVCSQTAZmlhvcsqtaz0-9 .,-]+$/;
+  var numero = function (v) { return typeof v === 'number' && isFinite(v); };
+  function gruposDaComposicao(comp) {
+    if (!comp || typeof comp !== 'object' || !Array.isArray(comp.grupos) || !comp.grupos.length || comp.grupos.length > 8) return null;
+    var saida = [], i, j, g, tr;
+    for (i = 0; i < comp.grupos.length; i++) {
+      g = comp.grupos[i];
+      if (!g || typeof g !== 'object' || (g.papel !== 'movel' && g.papel !== 'peca') || !numero(g.x) || !numero(g.y) || !numero(g.escala) || g.escala <= 0 || g.escala > 6) return null;
+      if (!Array.isArray(g.tracos) || !g.tracos.length || g.tracos.length > 24) return null;
+      tr = [];
+      for (j = 0; j < g.tracos.length; j++) {
+        if (!g.tracos[j] || typeof g.tracos[j].d !== 'string' || g.tracos[j].d.length > 700 || !CAMINHO.test(g.tracos[j].d) || (g.tracos[j].ac !== undefined && g.tracos[j].ac !== false)) return null;
+        tr.push(t(g.tracos[j].d, false));
+      }
+      saida.push({ papel: g.papel, tracos: tr, x: g.x, y: g.y, escala: g.escala });
+    }
+    return saida;
+  }
+
+  /* tracosDaCena(cena, composicao?) -> { viewBox, grupos } congelado, ou null se a cena não for válida */
+  function tracosDaCena(c, composicao) {
     try {
       var r = F.validar(c);
       if (!r.ok) return null;
-      var cena = r.cena, gs = [], ordem = 0, i;
+      var cena = r.cena, gs = [], ordem = 0, i, pecas = gruposDaComposicao(composicao);
       gs.push(grupo('piso', ordem++, PISO));
       gs.push(grupo('sala', ordem++, (cena.lugar === 'obra' ? SALA_DA_OBRA : SALA).concat(linhasDosCanais(cena.canais))));
-      gs.push(grupo('movel', ordem++, MOVEIS[cena.lugar]));
+      if (pecas) for (i = 0; i < pecas.length; i++) gs.push(grupo(pecas[i].papel, ordem++, pecas[i].tracos, pecas[i].x, pecas[i].y, pecas[i].escala));
+      else gs.push(grupo('movel', ordem++, MOVEIS[cena.lugar]));
       for (i = 0; i < cena.gente; i++) gs.push(grupo('gente', ordem++, pessoa(PESSOA_X[i])));
       gs = gs.concat(canais(cena.canais, ordem));
       ordem += cena.canais.length;

@@ -1,0 +1,7 @@
+/* Laboratório do Zero com peças (fora do deploy). Cada caso é um bloco de largura do celular: a fala da pessoa no alto e o canvas do motor por baixo. */
+html { background: var(--bg); color: #e8e8e8; }
+body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }
+.caso { position: relative; width: min(340px, calc(100vw - 32px)); height: 345px; margin: 0 0 24px; }
+.caso__nome { margin: 0 0 8px; font: 500 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #8a8a8a; }
+.caso__fala { position: relative; z-index: 1; margin: 0; width: 80%; padding: 10px 12px; border: 1px solid #3a3a3a; border-radius: 12px; font-size: 13px; line-height: 1.4; }
+.caso canvas { position: absolute; left: -8px; top: 12px; width: calc(100% + 16px); height: 315px; pointer-events: none; }

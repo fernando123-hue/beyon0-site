@@ -46,11 +46,9 @@
     t('M10 15H30'), t(R(9, 19, 22, 12, 1.5)), t('M12 27H28'), t('M9 35V38M31 35V38')
   ];
 
-  /* o cenário: a bancada de trabalho, de uma ponta à outra do forno (as peças pequenas pousam nela) */
-  var CENARIO = [t('M76 82H252'), t('M82 82V104M246 82V104')];
+  /* a bancada de trabalho não é desenhada aqui: js/cena-pecas.js a desenha sob as peças que pousam nela, na largura que a quantidade pede */
 
   P.registrar('confeitaria', {
-    cenario: CENARIO,
     pecas: { brownie: BROWNIE, forma_brownie: FORMA, caixa_presente: CAIXA, colher: COLHER, forno: FORNO }
   });
 });

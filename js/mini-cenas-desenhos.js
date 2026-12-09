@@ -153,7 +153,7 @@
   function peca(ctx, nome, x, y, s, cor, a, t, esp) {
     if (a <= 0.01 || s <= 1) return;
     pena(ctx, cor, a, esp || entre(s / 18, 1.1, 1.8));
-    DESENHOS[nome](ctx, x, y, s, t);
+    (typeof nome === 'function' ? nome : DESENHOS[nome])(ctx, x, y, s, t);   /* (função: a peça do catálogo do caso, js/mini-cenas-zero.js) */
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   }
   function sol(ctx, x, y, r, cor, a) { aro(ctx, x, y, r, cor, a, 1.4); for (var q = 0; q < 8; q++) { var an = q * TAU / 8; linha(ctx, x + Math.cos(an) * r * 1.6, y + Math.sin(an) * r * 1.6, x + Math.cos(an) * r * 2.2, y + Math.sin(an) * r * 2.2, cor, a, 1.2); } }
@@ -423,7 +423,7 @@
   function botaoDoSite(ctx, N, x, y, w, h, a, branco) {
     if (a <= 0.01 || w < 8 || h < 4) return;
     cheia(ctx, x, y, w, h, Math.min(4, h / 2), branco ? COR.t1 : COR.ac, a);
-    ACOES[N.acao](ctx, x, y, w, h, a, Math.min(h * 0.92, 21));
+    (typeof N.acao === 'function' ? N.acao : ACOES[N.acao])(ctx, x, y, w, h, a, Math.min(h * 0.92, 21));
   }
   /* os lugares das 4 partes (0 topo, 1 foto, 2 produtos, 3 botão) em fração do miolo: tela larga ou celular */
   var LUGAR = {

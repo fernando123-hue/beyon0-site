@@ -50,11 +50,9 @@
     t(E(8.5, 19, 2.8, 3.8, -25)), t(E(15, 11.5, 3, 4.2, -8)), t(E(25, 11.5, 3, 4.2, 8)), t(E(31.5, 19, 2.8, 3.8, 25))   /* os quatro dedos */
   ];
 
-  /* o cenário: um armário de parede acima da mesa de exame (o móvel de hoje, a cadeira de consultório, não cabe aqui) */
-  var CENARIO = [t(R(226, 30, 56, 18, 1)), t('M254 30V48'), t('M250 37V41M258 37V41')];
+  /* sem cenário próprio: o móvel de hoje (a cadeira de consultório) não cabe aqui e a parede é das peças penduradas; quem manda no espaço é a quantidade de peças (js/cena-pecas.js) */
 
   P.registrar('consultorio_vet', {
-    cenario: CENARIO,
     pecas: { cachorro: CACHORRO, gato: GATO, mesa_exame: MESA_EXAME, estetoscopio: ESTETOSCOPIO, pata: PATA }
   });
 });
