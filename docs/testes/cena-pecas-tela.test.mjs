@@ -17,7 +17,8 @@ function montar({ ramo = 'saude', objetivos = [] } = {}) {
   alvo.id = 'o-nasce-cena';
   alvo.hidden = true;
   const toques = { ramo, objetivos };
-  const win = { document: doc, BZToques: { respostas: () => JSON.parse(JSON.stringify(toques)) } };
+  const temporizadores = [];
+  const win = { document: doc, setTimeout: (f, ms) => { temporizadores.push({ f, ms }); return temporizadores.length; }, BZToques: { respostas: () => JSON.parse(JSON.stringify(toques)) } };
   win.window = win;
   const ctx = vm.createContext({ window: win, document: doc, JSON, Object, String, Array, Math, Number, RegExp, isFinite, setTimeout });
   vm.runInContext(ler('js/orcamento-cena-tela.js'), ctx);
@@ -33,7 +34,7 @@ function montar({ ramo = 'saude', objetivos = [] } = {}) {
     return true;
   };
   const baixarTudo = () => { for (let n = 0; n < 30 && passo(); n++); };
-  return { doc, alvo, win, T, toques, pedidos, passo, baixarTudo, ctx };
+  return { doc, alvo, win, T, toques, pedidos, passo, baixarTudo, ctx, temporizadores };
 }
 const ESTADO = (falas, extra = {}) => ({ reacao: true, conversa: { id: 'c1' }, mensagens: falas.map(c => ({ papel: 'visitante', conteudo: c })), ...extra });
 const contar = (alvo, classe) => alvo.querySelectorAll('.' + classe).length;
@@ -101,6 +102,28 @@ test('o arquivo do lugar falhou: a cena de hoje (o lugar do ramo) fica, sem nova
   p.T.atualizar(ESTADO(['Clínica veterinária, cães e gatos', 'Somos 2']));
   assert.equal(p.pedidos().length, antes, 'sem nova tentativa');
   assert.equal(contar(p.alvo.children[0], 'cena__peca'), 0);
+});
+
+test('conexão pendurada (o arquivo do lugar nem chega nem falha): passado o prazo a cena de hoje aparece, sem esperar para sempre', () => {
+  const p = montar();
+  p.T.atualizar(ESTADO(['Clínica veterinária, cães e gatos']));
+  for (let n = 0; n < 30; n++) {
+    const pend = p.doc.head.children.find(e => !e._baixado);
+    if (!pend || pend.src === VET) break;
+    p.passo();
+  }
+  assert.equal(p.alvo.children.length, 0, 'esperando o arquivo');
+  const prazo = p.temporizadores.find(t => t.ms >= 3000);
+  assert.ok(prazo, 'há um prazo para o arquivo do lugar');
+  prazo.f();
+  const svg = p.alvo.children[0];
+  assert.equal(svg && svg.tagName, 'svg', 'a cena de hoje apareceu');
+  assert.equal(contar(svg, 'cena__movel'), 1);
+  assert.equal(contar(svg, 'cena__peca'), 0);
+  const pend = p.doc.head.children.find(e => e.src === VET);
+  vm.runInContext(ler(VET.replace(/^\//, '')), p.ctx);
+  pend.onload();
+  assert.equal(contar(p.alvo.children[0], 'cena__peca'), 0, 'chegou tarde: o prazo já valeu, a cena de hoje fica');
 });
 
 test('sem peça que combine (barbearia, ramo sem lugar novo): nenhum arquivo de lugar é pedido e a cena é a de hoje', () => {

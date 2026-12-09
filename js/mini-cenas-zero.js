@@ -61,12 +61,14 @@
   }
   var CASO_NEUTRO = Object.freeze({ neutro: true, lugar: null, pecas: Object.freeze([]), neg: NEG_NEUTRO, contou: [lojaSimples, mapaComAlfinete, papelComCerto] });
   /* a peça do catálogo (grade de 40, traços de path) como função de desenho da peca(): centro (x, y), lado s; a espessura na tela não muda com a escala */
-  function desenhoDoCatalogo(tracos) {
-    var caminhos = [], i;
+  function desenhoDoCatalogo(tracos, caixa) {
+    var caminhos = [], i, cx = 20, cy = 20;
     for (i = 0; i < tracos.length; i++) caminhos.push(new window.Path2D(tracos[i].d));
+    /* o centro é o da CAIXA da peça (o brownie vai de y 14 a 38, o cachorro de x 3 a 40), não o da grade: assim ela não fica torta no cartão */
+    if (caixa && caixa.length === 4 && isFinite(caixa[0] + caixa[1] + caixa[2] + caixa[3])) { cx = (caixa[0] + caixa[2]) / 2; cy = (caixa[1] + caixa[3]) / 2; }
     return function (ctx, x, y, s) {
       var k = s / 40;
-      ctx.save(); ctx.translate(x - s / 2, y - s / 2); ctx.scale(k, k); ctx.lineWidth = ctx.lineWidth / k;
+      ctx.save(); ctx.translate(x - cx * k, y - cy * k); ctx.scale(k, k); ctx.lineWidth = ctx.lineWidth / k;
       for (var j = 0; j < caminhos.length; j++) ctx.stroke(caminhos[j]);
       ctx.restore();
     };
@@ -82,7 +84,7 @@
         k = c.pecas[i];
         if (typeof k !== 'string' || codigos.indexOf(k) >= 0 || !P.validar({ lugar: c.lugar, pecas: [k] }).ok) continue;
         t = P.desenho(k);
-        if (t && t.length) { codigos.push(k); fns.push(desenhoDoCatalogo(t)); }
+        if (t && t.length) { codigos.push(k); fns.push(desenhoDoCatalogo(t, P.TABELA && P.TABELA[k] && P.TABELA[k].lugares && P.TABELA[k].lugares[c.lugar] ? P.TABELA[k].lugares[c.lugar].caixa : null)); }
       }
       if (!codigos.length) return CASO_NEUTRO;
       var n = fns.length, itens = [], contou = [], q;
@@ -286,15 +288,15 @@
     return {
       el: el,
       controle: {
-        estado: function (nome) { tres.manual = true; tres.auto = false; tres.visto = true; estado(nome); M.acordar(); },
-        roteiro: roteiro,   /* a sequência da prévia, sozinha, com os tempos aprovados */
-        balao: function (fala) { tres.fala = fala; medir3(); if (tres.tela) desenha3(); },   /* (revisão do PR 405) medir apaga o canvas: com menos movimento ninguém redesenharia */
+        estado: function (nome) { if (!tres) return; tres.manual = true; tres.auto = false; tres.visto = true; estado(nome); M.acordar(); },
+        roteiro: function () { if (tres) roteiro(); },   /* a sequência da prévia, sozinha, com os tempos aprovados */
+        balao: function (fala) { if (!tres) return; tres.fala = fala; medir3(); if (tres.tela) desenha3(); },   /* (revisão do PR 405) medir apaga o canvas: com menos movimento ninguém redesenharia */
         /* o lugar e as peças do caso; o que o catálogo não confere (ou sem catálogo, arquivo do lugar ou Path2D) é o neutro */
-        cena: function (c) { tres.caso = lerCaso(c); if (tres.tela) desenha3(); M.acordar(); },
-        caso: function () { return { neutro: tres.caso.neutro, lugar: tres.caso.lugar, pecas: tres.caso.pecas.slice() }; },
+        cena: function (c) { if (!tres) return; tres.caso = lerCaso(c); if (tres.tela) desenha3(); M.acordar(); },
+        caso: function () { var c = tres ? tres.caso : CASO_NEUTRO; return { neutro: c.neutro, lugar: c.lugar, pecas: c.pecas.slice() }; },
         /* opções passadas depois da montagem (js/mini-cenas-laco.js: montar de novo a mesma seção) */
         opcoes: function (o) {
-          if (!o || typeof o !== 'object') return;
+          if (!tres || !o || typeof o !== 'object') return;
           if (o.aoMudar !== undefined) tres.aoMudar = o.aoMudar || null;
           if (o.aoPronto !== undefined) tres.aoPronto = o.aoPronto || null;
           if (o.balao) { tres.fala = o.balao; medir3(); }
@@ -312,7 +314,7 @@
       },
       esperando: function () { return tres.auto; },
       passo: function () { return -1; },
-      desmontar: function () { limpar(tres.tela); tres = null; }
+      desmontar: function () { var t = tres; tres = null; if (t && t.tela) limpar(t.tela); }   /* (solta o estado ANTES de limpar: se o canvas estiver quebrado, o controle não fica meio vivo) */
     };
   };
 })();

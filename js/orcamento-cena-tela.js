@@ -29,7 +29,7 @@
     ['js/cena-pecas.js', 'BZCenaPecas', true], ['js/cena-pecas-dicionario.js', 'BZCenaPecasDicionario', true],
     ['js/planta-pecas.js', 'BZPlantaPecas'], ['js/mapa-saber.js', 'BZMapaSaber'], ['js/cena-tracos.js', 'BZCenaTracos'], ['js/cena-desenho.js', 'BZCenaDesenho']
   ];   /* (o 3º item, true: opcional; se não chegar, a cena segue sem as peças) */
-  var TEXTO_MAX = 2000, TEXTO_PECAS_MAX = 400;
+  var TEXTO_MAX = 2000, TEXTO_PECAS_MAX = 400, PRAZO_LUGAR_MS = 6000;
   var st = { carga: 'nao', cssPedido: false, ligado: false, ultimoE: null, assinatura: null, ouvindo: false, faltam: {}, lugares: {}, servidor: null, conversa: null };
   var ehObjeto = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); };
 
@@ -124,11 +124,18 @@
     s.src = P.LUGAR_INFO[lugar].arquivo;
     s.async = true;
     s.onload = function () {
+      if (st.lugares[lugar] !== 'baixando') return;   /* (chegou depois do prazo: a cena de hoje já valeu, sem nova tentativa) */
       st.lugares[lugar] = P.pecasDoLugar(lugar).length && P.desenho(P.pecasDoLugar(lugar)[0]) ? 'pronto' : 'falhou';
       if (st.ligado && st.carga === 'pronta') desenhar(w, doc, alvo, st.ultimoE);
     };
     s.onerror = function () { st.lugares[lugar] = 'falhou'; if (st.ligado && st.carga === 'pronta') desenhar(w, doc, alvo, st.ultimoE); };
     doc.head.appendChild(s);
+    /* conexão pendurada (nem load nem error): passado o prazo a cena de hoje aparece, e o arquivo, se chegar depois, não é mais esperado */
+    if (typeof w.setTimeout === 'function') w.setTimeout(function () {
+      if (st.lugares[lugar] !== 'baixando') return;
+      st.lugares[lugar] = 'falhou';
+      if (st.ligado && st.carga === 'pronta') desenhar(w, doc, alvo, st.ultimoE);
+    }, PRAZO_LUGAR_MS);
     return 'baixando';
   }
   /* o que a tela manda à reação do servidor: só o ramo (um código), e só se o aparelho não soube e o ramo tem lugar novo; senão null */

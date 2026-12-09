@@ -14,6 +14,8 @@ const VET = ['cachorro', 'gato', 'mesa_exame', 'estetoscopio', 'pata'];
 const CONFEITARIA = ['brownie', 'forma_brownie', 'caixa_presente', 'colher', 'forno'];
 const LIMITE_GENTE = 194;   /* a pessoa mais à direita ocupa até x 189 (js/cena-tracos.js, PESSOA_X) */
 const SALA = { x0: 66, x1: 302, y0: 28, y1: 105 };
+/* a regra da sala (js/cena-tracos.js): nenhuma linha a menos de 8 da parede direita (x 304) nem do teto (y 28): linha dupla empilhada é proibida */
+const FOLGA_SALA = 8, MARGEM_X = 304 - FOLGA_SALA + 0.3, MARGEM_Y = 28 + FOLGA_SALA - 0.3;   /* (0,3: o arredondamento da escala a 2 casas) */
 
 const subconjuntos = lista => { const r = []; for (let m = 1; m < 1 << lista.length; m++) r.push(lista.filter((_, i) => m & (1 << i))); return r; };
 /* a caixa de um grupo na cena (cada traço, depois a escala e a posição do grupo) */
@@ -53,7 +55,7 @@ test('layout: de 1 a 5 peças, em qualquer combinação, tudo dentro da sala e d
         assert.equal(caixas.length, sub.length);
         const rotulo = `${lugar} gente ${gente} [${sub}]`;
         for (const b of caixas) {
-          assert.ok(b.x0 >= x0Zona - 0.5 && b.x1 <= 301 && b.y0 >= SALA.y0 + 1 && b.y1 <= SALA.y1, `${rotulo}: dentro da zona ${JSON.stringify(b)}`);
+          assert.ok(b.x0 >= x0Zona - 0.5 && b.x1 <= MARGEM_X && b.y0 >= MARGEM_Y && b.y1 <= SALA.y1, `${rotulo}: dentro da zona e a 8 da parede e do teto ${JSON.stringify(b)}`);
         }
         for (let i = 0; i < caixas.length; i++) for (let j = i + 1; j < caixas.length; j++) assert.ok(!cruza(caixas[i], caixas[j]), `${rotulo}: ${i} e ${j} se cruzam`);
         /* o cenário (a bancada) também fica na zona e não corta nenhuma peça que não esteja pousada nela */

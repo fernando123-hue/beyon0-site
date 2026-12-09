@@ -228,8 +228,8 @@
   }
   /* a zona onde as peças ficam, na cena de 320 x 120: sem gente, da direita da moldura da oferta (x 120 a 150) até a parede; com gente, da direita
      da pessoa mais à direita (ela ocupa até x 189, js/cena-tracos.js) */
-  var ZONA_SEM_GENTE = 158, ZONA_COM_GENTE = 196, ZONA_FIM = 300;
-  var TOPO_LIVRE = 30, TOPO_COM_PAREDE = 68, PAREDE_ALTA = 47, PAREDE_SOZINHA = 58, PAREDE_MAX_COM_CHAO = 34, PAREDE_MAX_SOZINHA = 56;
+  var ZONA_SEM_GENTE = 158, ZONA_COM_GENTE = 196, ZONA_FIM = 296;   /* (a regra da sala, js/cena-tracos.js: nenhuma linha a menos de 8 da parede, x 304, nem do teto, y 28) */
+  var TOPO_LIVRE = 32, TOPO_COM_PAREDE = 68, PAREDE_ALTA = 50, PAREDE_SOZINHA = 62, PAREDE_MAX_COM_CHAO = 28, PAREDE_MAX_SOZINHA = 52;
   var VAO = 7, VAO_GRUPO = 12, MARGEM_BANCADA = 5, PERNA_BANCADA = 4;
   var ESCALA_MAX = [0, 2.6, 2.1, 1.7, 1.5, 1.4];   /* por quantidade de peças: sozinha, é a maior */
   var comGente = function (o) { return ehObjeto(o) && typeof o.gente === 'number' && isFinite(o.gente) && o.gente > 0; };

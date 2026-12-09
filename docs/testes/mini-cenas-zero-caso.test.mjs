@@ -128,6 +128,20 @@ test('um Zero por página: o segundo, em outra seção, é recusado e o primeiro
   assert.deepEqual(m.avisos, []);
 });
 
+test('depois de desmontar (o laço se desligou) o controle não lança, e caso() devolve o neutro', () => {
+  const m = pagina();
+  const canvas = no('canvas', '', [0, 0, 340, 315]), el = no('div', '', [0, 0, 340, 211], [canvas]);
+  const original = canvas.getContext.bind(canvas);
+  let armado = false;
+  canvas.getContext = () => new Proxy(original(), { get: (t, k) => (k === 'clearRect' && armado ? () => { throw new Error('quebrou'); } : t[k]), set: (t, k, v) => { t[k] = v; return true; } });
+  const z = m.w.BZMiniCenas.zero(el, { cena: VET });
+  m.verTudo();
+  armado = true;
+  m.quadros(1);
+  assert.ok(m.avisos.some(a => /desligadas/.test(a)), 'o laço se desligou: ' + m.avisos.join('|'));
+  for (const f of [() => z.estado('pronto'), () => z.roteiro(), () => z.balao(null), () => z.cena(VET), () => z.opcoes({ cena: VET }), () => z.caso()]) assert.doesNotThrow(f);
+});
+
 test('regras do site na parte nova: sem desfoque, sem sombra, sem ouro de peça, sem texto no canvas', () => {
   const js = ler('js/mini-cenas-zero.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(js, /shadowBlur|shadowColor|filter|fillText|innerHTML/);
