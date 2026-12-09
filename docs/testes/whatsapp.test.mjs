@@ -84,8 +84,12 @@ test('nenhum envio é possível: o Worker não carrega a conversa do Zap, nenhum
   assert.deepEqual(noPacote.filter(f => f.includes('/api/_whatsapp/')), []);
   assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /(?:\bfrom\s*|\bimport\s*\(\s*)['"][^'"]*_whatsapp\/responder\.mjs['"]/.test(ler(f))), [], 'ninguém faz o responder nascer');
   assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /\.enviarTexto\s*\(/.test(ler(f))), ['api/_whatsapp/responder.mjs'], 'só o responder pede envio, e quem envia é injetado');
-  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /\benviarTexto\s*\([^)]*\)\s*\{/.test(ler(f))), [], 'nenhum remetente implementado');
-  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /graph\.facebook\.com|\/meta\/whatsapp\/|messaging_product/.test(ler(f))), [], 'nenhum endereço nem corpo de envio do WhatsApp');
+  /* (API oficial da Meta, 09/12) o remetente e a entrada novos existem guardados (api/_whatsapp/meta-envio.mjs e meta-entrada.mjs, testados em
+     whatsapp-meta.test.mjs), mas NADA os importa: o canal segue fechado até o PR que abre a rota. Só esses dois arquivos podem ter o endereço */
+  const GUARDADOS_META = ['api/_whatsapp/meta-envio.mjs', 'api/_whatsapp/meta-entrada.mjs'];
+  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /\benviarTexto\s*\([^)]*\)\s*\{/.test(ler(f))), ['api/_whatsapp/meta-envio.mjs'], 'o único remetente é o guardado da Meta');
+  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /graph\.facebook\.com|\/meta\/whatsapp\/|messaging_product/.test(ler(f))), ['api/_whatsapp/meta-envio.mjs'], 'o endereço de envio só no guardado da Meta');
+  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => !GUARDADOS_META.includes(f) && /meta-(?:envio|entrada)/.test(ler(f))), [], 'nenhum outro arquivo do servidor sequer cita a entrada nem o envio da Meta (import, require ou import dinâmico): sem rota, sem canal');
 });
 
 test('o responder falha fechado: sem remetente ele nem nasce (antes de tocar no banco, no Zero ou na sessão)', () => {
