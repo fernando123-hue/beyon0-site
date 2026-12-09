@@ -16,6 +16,7 @@ import { montarEscopo } from './escopo.mjs';
 import { limparMensagem, pareceInjecao, redigir, semInvisiveis } from './seguranca.mjs';
 import { pedeValor, jaDito, avisoFixo, avisoPendente, NICHO_GENERICO } from './zero.mjs';
 import { ehUuid } from '../_valida-app.mjs';
+import { rotuloLivre } from '../_valida.mjs';
 import { TETOS, reservaUsd } from '../_ia/config.mjs';
 import { ErroIA } from '../_ia/provedor.mjs';
 import { ErroBanco } from './transporte.mjs';
@@ -110,7 +111,6 @@ export function traduzirErro(e) {
 const exigir = (cond, status, msg) => { if (!cond) throw new Recusa(status, msg); };
 /* o registro (app.ia_chamadas) só aceita os três papéis do banco: a reação (fase 1b, Haiku) entra como extração */
 const PAPEL_NO_REGISTRO = { reacao: 'extracao' };
-const texto = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max) : '');
 
 /* as regras comerciais ATIVAS vêm de api/_vendas/regras-ativas.mjs. Com { cache: true } só no catálogo, no preço ao
    vivo e no "Quero" (PR37-T4); a conversa e o ajuste leem sempre do banco */
@@ -524,8 +524,8 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       const o = corpo && typeof corpo === 'object' ? corpo : {};
       const c = await banco('vendas_iniciar', {
         org_slug: ORG, visitante_id: s.visitante_id,
-        origem_meio: ORIGENS.includes(o.meio) ? o.meio : 'direto', origem_fonte: texto(o.fonte, 40).toLowerCase(),
-        campanha: texto(o.campanha, 80), termo: texto(o.termo, 80),
+        origem_meio: ORIGENS.includes(o.meio) ? o.meio : 'direto', origem_fonte: rotuloLivre(o.fonte, 40).toLowerCase(),
+        campanha: rotuloLivre(o.campanha, 80), termo: rotuloLivre(o.termo, 80),
         codigo_visita: /^[ACDEFGHJKMNPQRTUVWXY34679]{5}$/.test(o.codigo || '') ? o.codigo : null
       });
       return { token: s.token, refresh: s.refresh, expira_em: s.expira_em, conversa_id: c.conversa_id };
