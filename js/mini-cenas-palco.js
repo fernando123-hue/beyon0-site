@@ -31,7 +31,7 @@
       /* o quadro guardado: o desenho do cartão onde o mini não está, parado e apagado (pintado uma vez só) */
       var guarda = document.createElement('canvas');   /* fora da tela: depois é carimbado no canvas do próprio cartão */
       var canvas = document.createElement('canvas'); canvas.className = 'mini-cenas__camada'; canvas.setAttribute('aria-hidden', 'true'); el.appendChild(canvas);
-      var toqueBtn = document.createElement('button'); toqueBtn.type = 'button'; toqueBtn.className = 'mini-cenas__alvo'; toqueBtn.setAttribute('aria-label', 'Mexer no desenho'); toqueBtn.hidden = true;
+      var toqueBtn = document.createElement('button'); toqueBtn.type = 'button'; toqueBtn.className = 'mini-cenas__alvo'; toqueBtn.setAttribute('aria-label', 'Mexer no desenho'); var tit = $('h3', art); if (tit && tit.getAttribute('id')) toqueBtn.setAttribute('aria-describedby', tit.getAttribute('id')); toqueBtn.hidden = true;
       art.insertBefore(toqueBtn, $('[data-mini-acoes]', art).nextSibling);   /* depois dos botões: quem avança com Tab chega ao desenho que acabou de abrir */
       var card = { el: art, tipo: art.getAttribute('data-cena'), canvas: canvas, guarda: guarda, gy: 0, gh: 0, gk: 0, pintado: -1, tela: null, toque: toqueBtn, c: null, vez: 0, g: mola(0, 62, 0.9), alt: mola(0, 130, 0.58), fone: mola(0, 90, 0.74),
         blocos: [0, 1, 2, 3].map(function () { return mola(0, 110, 0.72); }), solto: null, ign: -1, sai: -1, marca: 0, fora: 99, sujo: false, btn: null, dock: { x: 0, y: 0 }, s: 0, alto: 128, folga: 5, cabe: true, topo: 0, vagaY: 0,

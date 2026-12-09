@@ -155,3 +155,76 @@ test('um mini só: o js/mini.js ouve o aviso e sai de cena', () => {
   assert.match(js, /B\.on\('mini-cenas:na-tela', function \(sim\) \{ nosCartoes = !!sim; \}\);/);
   assert.match(js, /if \(nosCartoes\) alvoVis = 0;/);
 });
+
+/* ---------- achados da revisão técnica independente ---------- */
+import { semCartaoDoAtendente } from './cartao-atendente.mjs';
+
+test('revisão 1: a barra fixa do celular sai de cima dos cartões vivos (a região inteira, como antes nos cartões antigos)', () => {
+  const js = semComentarios(ler('js/pagina.js'));
+  assert.match(js, /querySelectorAll\('\.servicos, \.vivos'\)/);
+  assert.match(js, /s\.querySelector\('\.servico--peca, \.vivo-cartao'\)/);
+  assert.ok(secao().includes('class="vivos reveal"'), 'a região que a barra observa');
+});
+
+test('revisão 2: se o motor desliga, um palco que monta depois não fica congelado nem esconde o mini da página', () => {
+  const m = carregado('palco');
+  const um = palcoDe('site', 0), dois = palcoDe('medida', 420);
+  m.w.BZMiniCenas.montar(um);
+  m.verTudo();
+  m.subs[0].f(null);   /* o quadro quebra */
+  assert.equal(m.subs.length, 0, 'o laço saiu');
+  assert.ok(um.classList.contains('sem-mini-cenas'));
+  assert.throws(() => m.w.BZMiniCenas.montar(dois), 'o carregador devolve o lugar do que monta depois');
+  assert.equal(dois.querySelectorAll('canvas').length, 0);
+});
+
+test('revisão 3: menos movimento no meio da cena não deixa os passos meio acesos', () => {
+  const m = carregado('palco');
+  const passos = marcado(no('ol', '', [0, 0, 0, 0], [no('li'), no('li'), no('li')]), 'data-mini-passos');
+  const el = marcado(no('div', 'vivo', [0, 0, 390, 520], [cartao('medida', 0, false), passos]), 'data-mini-cenas', 'palco');
+  m.w.BZMiniCenas.montar(el);
+  m.verTudo();
+  m.quadros(1.5);
+  assert.ok(passos.children.some((li) => li.classList.contains('is-aqui') || li.classList.contains('is-feito')), 'os passos andaram');
+  m.B.reduced = true;
+  m.emitir('reduzir', true);
+  /* o mesmo estado de quem abre a página já com menos movimento: nenhum passo aceso nem meio feito */
+  assert.ok(!passos.children.some((li) => li.classList.contains('is-aqui') || li.classList.contains('is-feito')));
+});
+
+test('revisão 4: um palco em espera na tela larga não segura o laço acordado', () => {
+  assert.match(semComentarios(ler('js/mini-cenas-laco.js')), /c\.visivel && !c\.emEspera && c\.esperando\(\)/);
+});
+
+test('revisão 7: a exceção do cartão do atendente só vale para o texto e o destino exatos, sem atributo que fale por fora', () => {
+  const card = inicio().match(/<article class="vivo-cartao" data-cena="conversa"[\s\S]*?<\/article>/)[0];
+  assert.equal(semCartaoDoAtendente('a' + card + 'b'), 'ab', 'o cartão aprovado sai da varredura');
+  const piores = [
+    card.replace('<article ', '<article data-rotulo="Contrate o atendente por R$ 99" '),
+    card.replace('<h3 ', '<h3 aria-label="Contrate" '),
+    card.replace('<h3 ', '<h3 title="Compre" '),
+    card.replace('</article>', '<img alt="Compre agora" src="x.png"></article>'),
+    card.replace('href="/automacao"', "href='/orcamento'"),
+    card.replace('</article>', '<button type="button">Contratar</button></article>'),
+    card.replace('Como funciona', 'Contratar'),
+    card.replace('</article>', '<a href="/orcamento">x</a></article>')
+  ];
+  for (const p of piores) assert.equal(semCartaoDoAtendente(p), p, 'a exceção não pode cobrir: ' + p.slice(0, 80));
+  assert.match(semComentarios(ler('docs/testes/oferta-caminhos.test.mjs')), /f === 'index\.html' \? semCartaoDoAtendente/);
+});
+
+test('revisão 8: os três passos vêm depois do cartão do orçamento (quem lê em voz alta não os ouve dentro do atendente)', () => {
+  const s = secao();
+  assert.ok(s.indexOf('class="vivo-passos"') > s.indexOf('data-cena="medida"'));
+});
+
+test('revisão 9: cada botão "Mexer no desenho" aponta para o título do seu cartão', () => {
+  const m = carregado('palco');
+  const el = palcoDe('site', 0);
+  const art = el.querySelector('article');
+  const t = no('h3', '', [0, 0, 100, 20]); t.setAttribute('id', 'titulo-x');
+  art.insertBefore(t, art.children[0]);
+  m.w.BZMiniCenas.montar(el);
+  const alvo = el.querySelector('.mini-cenas__alvo');
+  assert.equal(alvo.getAttribute('aria-describedby'), 'titulo-x');
+});

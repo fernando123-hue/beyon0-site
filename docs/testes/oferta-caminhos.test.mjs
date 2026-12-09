@@ -428,7 +428,7 @@ test('classe: nenhum texto de página, de tela ou do servidor oferece um dos ite
   const achados = [];
   for (const f of arquivos.filter(x => !NAO_E_VENDA.test(x))) {
     /* (sem comentários: o esbuild reescreve o JS sem eles) */
-    const t = /\.m?js$/.test(f) ? es.transformSync(ler(f), { charset: 'utf8', legalComments: 'none' }).code : semCartaoDoAtendente(semComentarios(ler(f)));
+    const t = /\.m?js$/.test(f) ? es.transformSync(ler(f), { charset: 'utf8', legalComments: 'none' }).code : (f === 'index.html' ? semCartaoDoAtendente : (x) => x)(semComentarios(ler(f)));
     for (const m of t.matchAll(OFERTA)) {
       if (PERMITIDO.some(([arq, frase]) => arq.test(f) && frase.test(m[0]))) continue;
       achados.push(f + ': ' + t.slice(Math.max(0, m.index - 60), m.index + m[0].length + 40).replace(/\s+/g, ' '));

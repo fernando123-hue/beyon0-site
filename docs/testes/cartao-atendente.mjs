@@ -1,16 +1,24 @@
 /* O cartão do atendente na Início (dono, 08/12: opção A, "com os textos dos cartões como na prévia r10"; sem botão de compra,
    03/12). Os testes da oferta escondida continuam valendo para o resto da página: esta função tira SÓ o cartão aprovado, e só
-   quando o texto e o destino são exatamente os aprovados. Mudou uma palavra ou um link, nada é tirado e eles reprovam. */
+   quando o texto, o destino e os atributos são exatamente os aprovados. Mudou uma palavra, um link ou um atributo que fale por
+   fora (rótulo, título, alt, botão, imagem), nada é tirado e eles reprovam. */
 const TEXTO = '02 Atendente de IA no seu site Seu site respondendo a qualquer hora. Em teste no nosso próprio site '
   + 'Seu cliente tira dúvidas sem esperar por você. O atendente usa as informações do seu negócio e chama você quando precisa de uma pessoa. '
   + 'Como funciona →';
 const CARTAO = /<article class="vivo-cartao" data-cena="conversa"[\s\S]*?<\/article>/;
+/* atributos que o cartão aprovado usa; qualquer outro (aria-label, title, alt, data-rotulo, data-recado...) o desqualifica */
+const ATRIBUTOS_DO_APROVADO = new Set(['class', 'data-cena', 'aria-labelledby', 'aria-hidden', 'id', 'href', 'data-mini-vaga', 'data-mini-acoes', 'data-mini-botao', 'data-seta']);
+const TAGS_DO_APROVADO = new Set(['article', 'span', 'i', 'h3', 'p', 'div', 'a']);
 
 export function semCartaoDoAtendente(html) {
   const achado = html.match(CARTAO);
   if (!achado) return html;
-  const texto = achado[0].replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-  const destinos = [...achado[0].matchAll(/href="([^"]*)"/g)].map(m => m[1]);
-  const aprovado = texto === TEXTO && destinos.length === 1 && destinos[0] === '/automacao';
+  const bloco = achado[0];
+  const texto = bloco.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  const destinos = [...bloco.matchAll(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map(m => m[1] ?? m[2] ?? m[3]);
+  const tags = [...bloco.matchAll(/<\/?([a-zA-Z][\w-]*)/g)].map(m => m[1].toLowerCase());
+  const atributos = [...bloco.matchAll(/<[a-zA-Z][^>]*>/g)].flatMap(m => [...m[0].matchAll(/\s([a-zA-Z][\w-]*)(?==|\s|>|\/)/g)].map(a => a[1].toLowerCase()));
+  const aprovado = texto === TEXTO && destinos.length === 1 && destinos[0] === '/automacao'
+    && tags.every(t => TAGS_DO_APROVADO.has(t)) && atributos.every(a => ATRIBUTOS_DO_APROVADO.has(a));
   return aprovado ? html.replace(CARTAO, '') : html;
 }

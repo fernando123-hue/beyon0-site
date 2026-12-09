@@ -9,7 +9,7 @@
   var NOME = 'mini-cenas';
   var SONO = 12;       /* s sem ninguém mexer e sem nada acontecendo: ele dorme */
   var LARGO = 760;     /* em tela larga, com mais de um palco, só o mais perto do meio se move */
-  var cenas = [], quadros = 0, ultimaAcao = agora(), dormindo = false, ligado = false;
+  var cenas = [], quadros = 0, ultimaAcao = agora(), dormindo = false, ligado = false, morto = false;
   var lentos = { n: 0, soma: 0 }, remedir = false;
 
   function agora() { return window.performance && performance.now ? performance.now() : Date.now(); }
@@ -87,13 +87,14 @@
         if (lentos.n >= 90) { if (lentos.soma / lentos.n > 0.028) { E.fraco = true; remedir = true; } lentos.n = lentos.soma = 0; }
       }
       if (remedir && !mexe) { remedir = false; decidirLeve(); medirTudo(); }
-      var falta = cenas.some(function (c) { return c.visivel && c.esperando(); });   /* ele ainda vai seguir sozinho */
+      var falta = cenas.some(function (c) { return c.visivel && !c.emEspera && c.esperando(); });   /* ele ainda vai seguir sozinho */
       if (!mexe && !falta && agora() - ultimaAcao > SONO * 1000) { passo(0, true); dormindo = true; }   /* o último quadro fica na tela */
     } catch (e) { desligar(e); }
   }
 
   /* se quebrar no meio, saem as camadas e os alvos invisíveis: a página volta a ser só a página */
   function desligar(motivo) {
+    morto = true;   /* quem monta depois também recebe o lugar de volta (o carregador pega o erro) */
     B.remove(NOME);
     cenas.forEach(function (c) {
       c.el.classList.add('sem-mini-cenas');
@@ -108,7 +109,7 @@
   function medirTudo() { cenas.forEach(function (c) { c.medir(); c.desenha(); }); }
   function modo(reduzido) {
     E.reduzido = !!reduzido;
-    cenas.forEach(function (c) { c.emEspera = false; c.el.classList.remove('is-espera'); if (c.ceder) c.ceder(false); c.reiniciar(); });
+    cenas.forEach(function (c) { c.emEspera = false; c.el.classList.remove('is-espera'); if (c.ceder) c.ceder(false); c.reiniciar(); marcarPassos(c); });
     acordar();
   }
 
@@ -154,6 +155,7 @@
   /* monta uma seção marcada com data-mini-cenas ('palco' ou 'zero') e devolve o controle dela */
   function montar(el, op) {
     var i;
+    if (morto) throw new Error('as cenas do mini foram desligadas');
     for (i = 0; i < cenas.length; i++) if (cenas[i].el === el) return cenas[i].controle;
     var tipo = el.getAttribute('data-mini-cenas') || 'palco';
     E.reduzido = !!B.reduced;
