@@ -68,9 +68,13 @@ function supabase(url, chave) {
       /* quem virou cliente fica (é atendimento); o resto sai no mesmo prazo */
       await pedir('contatos?status=neq.cliente&quando=lt.' + q, { method: 'DELETE', headers: cab({ prefer: 'return=minimal' }) }, 'apagar contatos');
     },
+    /* a pedido do titular: a /privacidade promete apagar tudo o que está ligado ao código, não só o contato */
     async apagarContato(codigo) {
-      const r = await pedir('contatos?codigo=eq.' + codigo, { method: 'DELETE', headers: cab({ prefer: 'return=representation' }) }, 'excluir contato');
-      return (await r.json()).length > 0;
+      const apagar = async tabela => {
+        const r = await pedir(tabela + '?codigo=eq.' + codigo, { method: 'DELETE', headers: cab({ prefer: 'return=representation' }) }, 'excluir ' + tabela);
+        return (await r.json()).length;
+      };
+      return (await apagar('paginas')) + (await apagar('contatos')) > 0;
     }
   };
 }
@@ -99,7 +103,11 @@ const local = {
     for (const [k, l] of memoria.paginas) if (l.inicio < limite) memoria.paginas.delete(k);
     for (const [k, c] of memoria.contatos) if (c.status !== 'cliente' && c.quando < limite) memoria.contatos.delete(k);
   },
-  async apagarContato(codigo) { return memoria.contatos.delete(codigo); }
+  async apagarContato(codigo) {
+    const paginas = [...memoria.paginas].filter(([, l]) => l.codigo === codigo);
+    paginas.forEach(([k]) => memoria.paginas.delete(k));
+    return memoria.contatos.delete(codigo) || paginas.length > 0;
+  }
 };
 const desligado = { ligado: false };
 

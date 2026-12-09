@@ -210,3 +210,31 @@ test('coleta: ligada, manda a página vista para /api/evento num pacote que o se
 test('coleta: o aparelho marcado no painel como "não contar" não manda nada', () => {
   assert.equal(visitar({ guardado: { 'bz-nao-contar': '1' } }).length, 0);
 });
+
+/* privacidade: "apagamos qualquer registro ligado ao seu código", inclusive as páginas vistas e quem só navegou */
+const { banco } = await import('../../api/_banco.mjs');
+const paginasDe = async codigo => (await banco(ENV).listar('paginas', 'inicio', new Date(0).toISOString())).filter(p => p.codigo === codigo);
+
+test('excluir pelo código apaga também as páginas vistas daquele código', async () => {
+  await receber(pedido(base({ id: 'pv-apagar01', visita: 'vi-apagar01', codigo: 'HHHHH', contato: 'barra' })), ENV);
+  await receber(pedido(base({ id: 'pv-fica0001', visita: 'vi-fica0001', codigo: 'JJJJJ' })), ENV);
+  assert.equal((await mudar(marcar({ codigo: 'HHHHH', excluir: true }), ENV)).status, 200);
+  assert.equal((await paginasDe('HHHHH')).length, 0, 'nenhuma página vista fica com o código apagado');
+  assert.equal((await paginasDe('JJJJJ')).length, 1, 'as de outro código ficam');
+});
+
+test('excluir quem só navegou (sem contato) apaga e responde ok', async () => {
+  await receber(pedido(base({ id: 'pv-sonaveg1', visita: 'vi-sonaveg1', codigo: 'KKKKK' })), ENV);
+  assert.equal((await mudar(marcar({ codigo: 'KKKKK', excluir: true }), ENV)).status, 200);
+  assert.equal((await paginasDe('KKKKK')).length, 0);
+  assert.equal((await mudar(marcar({ codigo: 'KKKKK', excluir: true }), ENV)).status, 404, 'já não há nada');
+});
+
+test('excluir no banco real pede as duas tabelas pelo código', async () => {
+  const vistos = [], salvo = globalThis.fetch;
+  globalThis.fetch = async (url, opcoes) => { vistos.push(opcoes.method + ' ' + String(url).split('/rest/v1/')[1]); return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }); };
+  try {
+    assert.equal(await banco({ SUPABASE_URL: 'https://exemplo.supabase.co', SUPABASE_CHAVE_SECRETA: 'x' }).apagarContato('HHHHH'), false);
+    assert.deepEqual(vistos.sort(), ['DELETE contatos?codigo=eq.HHHHH', 'DELETE paginas?codigo=eq.HHHHH']);
+  } finally { globalThis.fetch = salvo; }
+});
