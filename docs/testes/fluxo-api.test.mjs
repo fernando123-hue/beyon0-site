@@ -1126,3 +1126,9 @@ test('retenção: contestação que chega depois do estorno também segura o tex
   await local.rpc('vendas_reter', {});
   assert.equal((await local.db.query('select count(*)::int n from app.mensagens where conversa_id = $1', [s.conversa_id])).rows[0].n, 2, 'o estorno é final no banco; a disputa aparece na tentativa');
 });
+
+test('origem da visita: e-mail ou telefone no endereço do link não entra na conversa', async () => {
+  const c = await navegador().iniciar({ meio: 'anuncio', fonte: 'maria@exemplo.com', campanha: 'cliente 11 98765-4321', termo: 'site para padaria' });
+  const linha = (await local.db.query('select origem_fonte, campanha, termo from app.conversas where id = $1', [c.conversa_id])).rows[0];
+  assert.deepEqual(linha, { origem_fonte: null, campanha: null, termo: 'site para padaria' });
+});
