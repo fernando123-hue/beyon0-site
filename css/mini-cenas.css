@@ -1,0 +1,107 @@
+/* ==========================================================================
+   OS CARTÕES VIVOS DA INÍCIO (Sites, Atendente, Orçamento). O desenho é o da
+   prévia r10 aprovada pelo dono; quem anima é o motor js/mini-cenas*.js.
+   Celular primeiro. Sem desfoque e sem sombra: só traço nítido. Movimento
+   contínuo só por transform (regra 1 do site).
+   ========================================================================== */
+
+/* o palco: vai até 20 px além da coluna de texto (a margem onde o mini viaja); no celular, de ponta a ponta */
+.vivo { position: relative; overflow: hidden; max-width: 880px; margin: 0 -20px; padding: 14px 20px 18px; transition: opacity .5s cubic-bezier(.22, 1, .36, 1); }
+.vivo__grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 721px) {
+  .vivo__grade--dois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vivo__grade--um { grid-template-columns: minmax(0, 420px); }
+}
+
+.vivo-cartao { position: relative; display: flex; flex-direction: column; padding: 18px 16px 16px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--s1); color: var(--t2); overflow-wrap: break-word; }
+.vivo-cartao__n { font: 500 .6875rem/1 var(--mono); letter-spacing: .14em; color: var(--ac-3); }
+.vivo-cartao__t { margin-top: 10px; font-weight: 400; font-size: 1.375rem; line-height: 1.15; letter-spacing: -.025em; color: var(--t1); text-wrap: balance; }
+.vivo-cartao__para { margin-top: 8px; font-size: .8125rem; line-height: 1.5; color: var(--t3); text-wrap: pretty; }
+.vivo-cartao__estado { align-self: flex-start; margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--line-hi); font: 500 .6875rem/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ac-2); text-wrap: balance; }
+.vivo-cartao__formatos { list-style: none; margin-top: 8px; font: 400 .6875rem/1.6 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--t2); }
+.vivo-cartao__formatos li { display: inline; }
+.vivo-cartao__formatos li + li::before { content: " / "; color: var(--t3); }
+.vivo-cartao__p { margin-top: 8px; font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
+
+/* o lugar reservado do desenho: só existe onde o mini consegue desenhar (a classe entra no <head>, antes da 1ª pintura:
+   js/ancoras.js). Sem script, ou se o motor falhar, não sobra buraco */
+.vivo-cartao__vaga { flex: none; margin-top: auto; height: 12px; }
+html.com-cenas .vivo-cartao__vaga { height: 150px; }
+html.com-cenas .sem-mini-cenas .vivo-cartao__vaga { height: 12px; }
+
+.vivo-cartao__acoes { display: flex; flex-direction: column; align-items: stretch; }
+@media (min-width: 721px) { .vivo__grade--dois .vivo-cartao__acoes { min-height: 96px; } }
+.vivo-cartao__botao { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: .5rem; width: 100%; min-height: 52px; padding: .6rem .75rem; border: 1px solid var(--ac); border-radius: 4px; background-color: var(--ac); color: var(--ac-tinta); font: 600 .8125rem/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; text-align: center; touch-action: manipulation; }
+.vivo-cartao__botao--vazado { border-color: var(--stroke); background-color: transparent; color: var(--t1); font-weight: 500; }
+/* o cartão inteiro é o link do botão; o desenho e o atalho ficam por cima dele */
+.vivo-cartao__botao::after { content: ""; position: absolute; inset: 0; border-radius: 6px; }
+.vivo-cartao__elo { position: relative; z-index: 1; align-self: flex-end; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .25rem; color: var(--t1); font: 500 .75rem/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+@media (hover: hover) and (pointer: fine) {
+  .vivo-cartao__botao:hover { background-color: var(--ac-2); border-color: var(--ac-2); }
+  .vivo-cartao__botao--vazado:hover { background-color: transparent; border-color: var(--ac); }
+  .vivo-cartao__elo:hover { color: var(--ac); }
+}
+.vivo-cartao__botao:focus-visible, .vivo-cartao__elo:focus-visible, .vivo-mov:focus-visible, .mini-cenas__alvo:focus-visible { outline: 2px solid var(--ac); outline-offset: 3px; }
+@media (max-width: 359px) {
+  .vivo-cartao { padding: 16px 12px 14px; }
+  .vivo-cartao__botao { font-size: .75rem; letter-spacing: .06em; }
+}
+
+/* as camadas que o motor põe no palco: os desenhos e o mini (canvas) e o alvo de toque em cima de cada desenho */
+.mini-cenas__camada { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
+.mini-cenas__alvo { position: absolute; z-index: 3; border: 0; border-radius: 12px; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mini-cenas__alvo:focus-visible { outline-offset: -2px; }
+
+/* o cartão onde o mini trabalha acende inteiro: uma linha só na borda, com uma luz que circula, e as letras na cor.
+   A luz é um gradiente parado que GIRA por transform dentro de um aro de 1 px (o mesmo desenho da prévia, sem mudar
+   variável de CSS a cada quadro) */
+.vivo-cartao, .vivo-cartao__n, .vivo-cartao__t, .vivo-cartao__para, .vivo-cartao__formatos, .vivo-cartao__p { transition: color .45s cubic-bezier(.22, 1, .36, 1), border-color .45s cubic-bezier(.22, 1, .36, 1); }
+.vivo-cartao__luz { position: absolute; left: -1px; top: -1px; right: -1px; bottom: -1px; padding: 1px; border-radius: 6px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .45s; container-type: size;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.vivo-cartao__luz i { position: absolute; left: 50%; top: 50%; width: 300%; height: 300%; transform: translate(-50%, -50%);
+  background: conic-gradient(rgb(73 229 221 / 0) 0 62%, var(--ac) 86%, #FFFFFF 96%, rgb(73 229 221 / 0) 100%); }
+@supports (width: hypot(1cqw, 1cqh)) {
+  .vivo-cartao__luz i { width: calc(hypot(100cqw, 100cqh) + 4px); height: calc(hypot(100cqw, 100cqh) + 4px); }
+}
+@keyframes vivo-giro { from { transform: translate(-50%, -50%) rotate(0turn); } to { transform: translate(-50%, -50%) rotate(1turn); } }
+.vivo-cartao.is-aceso { border-color: var(--ac-3); }
+.vivo-cartao.is-aceso .vivo-cartao__luz { opacity: 1; }
+.vivo-cartao.is-aceso .vivo-cartao__luz i { animation: vivo-giro 3.4s linear infinite; }
+.vivo-cartao.is-aceso .vivo-cartao__n { color: var(--ac); }
+.vivo-cartao.is-aceso .vivo-cartao__t { color: #FFFFFF; }
+.vivo-cartao.is-aceso .vivo-cartao__para { color: var(--ac-2); }
+.vivo-cartao.is-aceso .vivo-cartao__formatos { color: var(--t1); }
+.vivo-cartao.is-aceso .vivo-cartao__p { color: var(--t1); }
+
+/* tela larga, uma parte por vez: o palco que não está no meio espera apagado */
+@media (min-width: 760px) { .vivo.is-espera { opacity: .28; } }
+@media (min-width: 1280px) { .vivo.is-espera { opacity: .22; } }
+
+/* os três passos ao lado do orçamento (só na tela larga) */
+.vivo-passos { display: none; }
+@media (min-width: 1000px) {
+  .vivo-passos { display: block; position: absolute; left: 476px; right: 0; top: 50%; transform: translateY(-50%); list-style: none; pointer-events: none; }
+  .vivo-passos li { position: relative; padding: 18px 0 18px 54px; border-top: 1px solid var(--line-2); color: var(--t3); font-size: 1.0625rem; line-height: 1.35; transition: color .5s cubic-bezier(.22, 1, .36, 1); }
+  .vivo-passos li:last-child { border-bottom: 1px solid var(--line-2); }
+  .vivo-passos li b { position: absolute; left: 0; top: 21px; font: 500 .6875rem/1 var(--mono); letter-spacing: .14em; color: var(--ac-3); }
+  .vivo-passos li::after { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--ac); transform: scaleX(0); transform-origin: left; transition: transform .7s cubic-bezier(.22, 1, .36, 1); }
+  .vivo-passos li.is-aqui { color: #FFFFFF; }
+  .vivo-passos li.is-aqui b { color: var(--ac); }
+  .vivo-passos li.is-aqui::after, .vivo-passos li.is-feito::after { transform: scaleX(1); }
+  .vivo-passos li.is-feito { color: var(--t2); }
+}
+
+/* desligar a animação: o mesmo interruptor do rodapé (js/pagina.js), aqui perto dos desenhos */
+.vivo-mov { min-height: 44px; padding: .6rem .9rem; border: 1px solid var(--stroke); border-radius: 4px; background: transparent; color: var(--t1); font: 500 .75rem/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; touch-action: manipulation; }
+.vivo-mov[aria-pressed="true"] { border-color: var(--ac); color: var(--ac); }
+@media (hover: hover) and (pointer: fine) { .vivo-mov:hover { border-color: var(--ac); } }
+
+/* movimento reduzido (o interruptor ou o sistema): tudo parado e aceso por igual */
+html.menos-movimento .vivo, html.menos-movimento .vivo.is-espera { opacity: 1; transition: none; }
+html.menos-movimento .vivo-cartao__luz { display: none; }
+html.menos-movimento .vivo-passos li, html.menos-movimento .vivo-passos li::after { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .vivo, .vivo.is-espera { opacity: 1; transition: none; }
+  .vivo-cartao__luz { display: none; }
+  .vivo-passos li, .vivo-passos li::after { transition: none; }
+}

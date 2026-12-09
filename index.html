@@ -67,7 +67,7 @@
 
   <!-- no <head>, antes de qualquer pintura: marca html.js e redireciona as
        âncoras antigas da landing de IA (/#faq, /#servicos…). Ver js/ancoras.js. -->
-  <script src="js/ancoras.js" data-ancoras="servicos contato dores processo projetos faq" data-destino="automacao"></script>
+  <script src="js/ancoras.js" data-ancoras="servicos contato dores processo projetos faq" data-destino="automacao" data-cenas></script>
 
   <link rel="preload" href="assets/fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -79,6 +79,7 @@
   <link rel="stylesheet" href="css/motion.css" />
   <link rel="stylesheet" href="css/passagem.css" />
   <link rel="stylesheet" href="css/passagem-destinos.css" />
+  <link rel="stylesheet" href="css/mini-cenas.css" />
 </head>
 <body>
   <a href="#conteudo" class="skip-link">Pular para o conteúdo</a>
@@ -168,25 +169,60 @@
       </div>
     </section>
 
-    <!-- SERVIÇOS — o painel de sites (o atendente de IA saiu da oferta até passar no teste na própria Beyon: dono, 2026-12-03) -->
+    <!-- SERVIÇOS — os três cartões vivos (a prévia r10 aprovada; css/mini-cenas.css, js/mini-cenas*.js). O mini viaja pela margem
+         de um cartão ao outro: cada palco aceita no máximo 2 cartões, e o do orçamento é o primeiro do palco dos passos. O
+         atendente aparece como produto em teste, sem como comprar (dono, 2026-12-03) -->
     <section class="section" id="frentes" aria-labelledby="frentes-titulo">
       <div class="section__head reveal">
         <p class="kicker"><b aria-hidden="true">02</b> Serviços</p>
         <h2 id="frentes-titulo">Um site para<br class="br-xs br-l" /> quem<br class="br-s" /> procura<br class="br-xs br-m br-l" /> o seu negócio<br class="br-xs br-s br-l" /> virar cliente.</h2>
       </div>
-      <div class="servicos servicos--solo reveal">
-        <article data-rotulo="Rápidos, primeiro no celular" class="painel painel--tinta servico servico--peca" aria-labelledby="servico-1-t">
-          <span class="painel__canto" aria-hidden="true"></span><span class="painel__canto" aria-hidden="true"></span><span class="painel__canto" aria-hidden="true"></span><span class="painel__canto" aria-hidden="true"></span>
-          <span class="servico__n" aria-hidden="true">01</span>
-          <h3 id="servico-1-t">Sites</h3>
-          <span class="servico__para">Fácil de ler no celular do&nbsp;seu&nbsp;cliente.</span>
-          <ul class="servico__formatos" role="list"><li><b>01</b> Institucional</li><li><b>02</b> Landing page</li></ul>
-          <p id="servico-1-p">O prazo sai fechado no orçamento, em dias úteis, contados do sinal e do envio dos seus textos e fotos.</p>
-          <div class="servico__acoes">
-            <a class="peca-quero peca-quero--cheio" href="/orcamento"><span class="peca-quero__texto">Quero o&nbsp;meu&nbsp;site</span> <span aria-hidden="true" data-seta="direita">→</span></a>
-            <a class="servico__link" id="servico-1-l" href="/sites" aria-describedby="servico-1-p">Ver sites <span aria-hidden="true" data-seta="direita">→</span></a>
+      <div class="vivos reveal">
+        <div class="vivo" data-mini-cenas="palco">
+          <div class="vivo__grade vivo__grade--dois">
+            <article class="vivo-cartao" data-cena="site" aria-labelledby="servico-1-t">
+              <span class="vivo-cartao__luz" aria-hidden="true"><i></i></span>
+              <span class="vivo-cartao__n" aria-hidden="true">01</span>
+              <h3 class="vivo-cartao__t" id="servico-1-t">Sites</h3>
+              <p class="vivo-cartao__para">Fácil de ler no celular do&nbsp;seu&nbsp;cliente.</p>
+              <ul class="vivo-cartao__formatos" role="list"><li>Institucional</li><li>Landing page</li></ul>
+              <p class="vivo-cartao__p" id="servico-1-p">O prazo sai fechado no orçamento, em&nbsp;dias&nbsp;úteis, contados do&nbsp;sinal e&nbsp;do&nbsp;envio dos seus textos e&nbsp;fotos.</p>
+              <div class="vivo-cartao__vaga" data-mini-vaga></div>
+              <div class="vivo-cartao__acoes" data-mini-acoes>
+                <a data-rotulo="Rápidos, primeiro no celular" class="vivo-cartao__botao" data-mini-botao href="/orcamento">Quero o&nbsp;meu&nbsp;site <span aria-hidden="true" data-seta="direita">→</span></a>
+                <a class="vivo-cartao__elo" id="servico-1-l" href="/sites" aria-describedby="servico-1-p">Ver sites <span aria-hidden="true" data-seta="direita">→</span></a>
+              </div>
+            </article>
+            <article class="vivo-cartao" data-cena="conversa" aria-labelledby="servico-2-t">
+              <span class="vivo-cartao__luz" aria-hidden="true"><i></i></span>
+              <span class="vivo-cartao__n" aria-hidden="true">02</span>
+              <h3 class="vivo-cartao__t" id="servico-2-t">Atendente de&nbsp;IA no&nbsp;seu&nbsp;site</h3>
+              <p class="vivo-cartao__para">Seu site respondendo a&nbsp;qualquer&nbsp;hora.</p>
+              <p class="vivo-cartao__estado">Estamos preparando o teste no nosso próprio&nbsp;site</p>
+              <p class="vivo-cartao__p">Seu cliente tira dúvidas sem esperar por&nbsp;você. O&nbsp;atendente usa as&nbsp;informações do&nbsp;seu&nbsp;negócio e&nbsp;chama&nbsp;você quando precisa de&nbsp;uma&nbsp;pessoa.</p>
+              <div class="vivo-cartao__vaga" data-mini-vaga></div>
+              <div class="vivo-cartao__acoes" data-mini-acoes>
+                <a class="vivo-cartao__botao vivo-cartao__botao--vazado" data-mini-botao="vazado" href="/automacao">Como funciona <span aria-hidden="true" data-seta="direita">→</span></a>
+              </div>
+            </article>
           </div>
-        </article>
+        </div>
+        <div class="vivo" data-mini-cenas="palco">
+          <div class="vivo__grade vivo__grade--um">
+            <article class="vivo-cartao" data-cena="medida" aria-labelledby="servico-3-t">
+              <span class="vivo-cartao__luz" aria-hidden="true"><i></i></span>
+              <span class="vivo-cartao__n" aria-hidden="true">03</span>
+              <h3 class="vivo-cartao__t" id="servico-3-t">Conte o&nbsp;que você&nbsp;precisa</h3>
+              <p class="vivo-cartao__para">Orçamento sem&nbsp;cadastro.</p>
+              <div class="vivo-cartao__vaga" data-mini-vaga></div>
+              <div class="vivo-cartao__acoes" data-mini-acoes>
+                <a class="vivo-cartao__botao" data-mini-botao href="/orcamento">Fazer orçamento <span aria-hidden="true" data-seta="direita">→</span></a>
+              </div>
+            </article>
+          </div>
+          <ol class="vivo-passos" role="list" data-mini-passos><li><b>01</b>As partes do site saem do&nbsp;Mini.</li><li><b>02</b>O prazo entra no&nbsp;calendário.</li><li><b>03</b>Tudo vira a&nbsp;folha do&nbsp;orçamento.</li></ol>
+        </div>
+        <button type="button" class="vivo-mov" data-movimento aria-pressed="false" hidden>Reduzir movimento</button>
       </div>
     </section>
 
@@ -321,5 +357,7 @@
   <script src="js/estacao.js" defer></script>
   <script src="js/ouro.js" defer></script>
   <script src="js/nucleo/boot.js" defer></script>
+  <!-- as cenas dos cartões: só o carregador; o motor vem quando os cartões chegam perto da tela -->
+  <script src="js/mini-cenas.js" defer></script>
 </body>
 </html>
