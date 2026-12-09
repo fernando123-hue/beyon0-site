@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ENVIAR PELA API OFICIAL DA META (Cloud API, Graph API). AINDA SEM LIGAÇÃO: nada no Worker o importa até o PR da porta.
+   ENVIAR PELA API OFICIAL DA META (Cloud API, Graph API). Quem o liga é a porta (api/whatsapp.mjs), que só abre com o canal configurado e ligado pelo dono.
    POST https://graph.facebook.com/<versão>/<phone_number_id>/messages, Authorization: Bearer <token>, corpo
    { messaging_product: "whatsapp", to, type: "text", text: { body } }. Confira a versão vigente na doc da Meta antes de ligar
    (VERSAO_GRAPH): o ensaio com o número de teste prova o formato.
@@ -10,7 +10,8 @@
 import { ErroEnvio, TEXTO_MAX_ENVIO } from './saida.mjs';
 import { ID_NUMERO, NUMERO_DESTINO, ID_MENSAGEM } from './meta-entrada.mjs';
 
-export const VERSAO_GRAPH = 'v21.0';
+/* conferida na doc da Meta em 09/12/2026: a v26.0 é a vigente (julho de 2026); a v21.0 sai do ar em 21/01/2027. Trocável sem código por META_VERSAO_GRAPH (api/whatsapp.mjs) */
+export const VERSAO_GRAPH = 'v26.0';
 export const BASE_META = 'https://graph.facebook.com/' + VERSAO_GRAPH;
 export const TEMPO_MS = 4e3;   /* abaixo do ENVIO_MS (5 s) do responder. "meta tempo" é AMBÍGUO (a Meta pode ter aceitado): quem usa não reenvia sozinho */
 const TOKEN_MIN = 20;

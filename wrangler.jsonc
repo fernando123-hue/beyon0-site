@@ -39,8 +39,9 @@
     // VAZIA por padrão (fechado). Para o teste do dono: trocar "" por "1" aqui (PR de uma linha, promovido) e desfazer depois; a Cloudflare pode
     // sobrescrever no próximo deploy qualquer valor posto no painel, e isso só fecha o teste (lado seguro)
     "BZ_TESTE_PIX": "",
-    // o WHATSAPP da Beyon: canal FECHADO (dono, 02/12; docs/specs/2026-12-02-whatsapp-canal-fechado.md). Não existe rota /api/whatsapp (404) e nenhum
-    // código lê esta variável hoje: trocar o valor não liga nada. Volta com a API oficial direta da Meta, em PR próprio (porta de entrada + remetente)
+    // o WHATSAPP da Beyon pela API oficial da Meta (docs/specs/2026-12-02-whatsapp-canal-fechado.md): canal FECHADO. A rota /api/whatsapp existe, mas fica OCULTA (404)
+    // enquanto esta variável não for a palavra exata "ligado" OU faltar qualquer segredo (META_APP_SEGREDO, META_VERIFICACAO, META_TOKEN, META_NUMERO_ID, WHATSAPP_RESUMO_SEGREDO,
+    // todos só como segredo do Worker, nunca aqui). Ligar é decisão do dono, em PR próprio de uma linha
     "WHATSAPP_LIGADO": "" },
   "ai": { "binding": "AI" },
   "send_email": [{ "name": "AVISO_EMAIL", "destination_address": "contato.beyon.zero@gmail.com" }],

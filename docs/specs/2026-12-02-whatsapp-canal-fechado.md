@@ -85,3 +85,29 @@ aceitando as funções do banco. A conversa e o banco continuam cobertos pelos o
 `zap-identificacao.test.mjs`, agora com remetente de mentira.
 
 Vale na produção só depois da promoção (`docs/PROCESSO.md`). Voltar atrás: reverter o PR (a chave volta a `"ligado"`).
+
+## A porta nova da API oficial da Meta (09/12/2026)
+
+`api/whatsapp.mjs` + a linha em `cloudflare/rotas.mjs` (com o interruptor `oculta` de volta) + `docs/testes/whatsapp-porta.test.mjs`.
+O canal **continua fechado**: a rota só existe com `WHATSAPP_LIGADO` igual a `ligado` E com as cinco peças abaixo; faltando qualquer uma,
+404 em todo método, igual a rota inexistente. Ligar é decisão do dono, em PR próprio de uma linha.
+
+| Peça (segredo do Worker, nunca em `vars`) | Para quê |
+|---|---|
+| `META_APP_SEGREDO` (32+) | assinatura `X-Hub-Signature-256` do corpo cru |
+| `META_VERIFICACAO` (32+) | a senha da verificação do webhook (GET) |
+| `META_TOKEN` | o token do envio (Graph API) |
+| `META_NUMERO_ID` | o `phone_number_id` do nosso número: mensagem de outro número é ignorada |
+| `WHATSAPP_RESUMO_SEGREDO` (32+, DIFERENTE dos dois primeiros) | o `segredo` do responder (resumo do número) |
+| `META_VERSAO_GRAPH`, `WHATSAPP_TETO_DIA` (opcionais) | versão da Graph (padrão v26.0, conferida na doc em 09/12/2026: a v21.0 sai do ar em 21/01/2027) e teto de respostas em 24 h |
+
+Decisões deste PR:
+- **Teto do corpo: 1,5 MiB** (era 64 KB). No pior caso (JSON com escape unicode, 6 bytes por caractere fora do ASCII) um lote de 50 mensagens de 4096 caracteres tem cerca de 1,26 MB; abaixo disso seria 413 e a Meta reenviaria em vão. Provado no teste com o corpo escapado, na fronteira (exato passa, +1 não) e com o 413 antes da assinatura. O custo do teto alto é a leitura do corpo antes do freio por IP (o roteador lê em fluxo e recusa acima do teto; o freio vem depois): **a regra de limite da zona na Cloudflare precisa cobrir `/api/whatsapp` antes de ligar** (`docs/fundacao/02-OPERACAO.md` §4.3). Atenção: a regra atual (todo `/api/*`, 10 pedidos em 10 s por IP) vale para a Meta também, que manda de poucos IPs e em rajada; antes de ligar, conferir se ela barra o webhook (a Meta reenvia o que falha, mas rajada barrada atrasa as respostas) e, se barrar, dar a `/api/whatsapp` uma regra própria mais folgada. É passo do dono na Cloudflare (2 etapas).
+- **"aceito" sem `horario` numérico não vale**: segue como texto comum para o Zero (`responder.mjs`, com teste visto vermelho).
+- **Repetido**: primeira barreira na memória da instância (marcada só depois da assinatura); se o trabalho lançar, o id é esquecido (higiene). A que garante é o `message_id` único no banco.
+- **200 rápido**: o Zero trabalha no `waitUntil`; o responder trata a própria falha dentro do orçamento. A Meta só reenvia quando NÃO recebe 200, então não há "reenvio da Meta" depois do 200: se o banco não guardar a mensagem, o responder pede à pessoa que mande de novo (id novo).
+- **Limite conhecido do aceite**: o "aceito" usa a hora da última mensagem do lote (`m.horario`), não a da mensagem "aceito" escolhida; só errado se a "aceito" pendente vier de um lote anterior e a última já não estiver pendente (raro, afeta só a prova do aceite). Fechar de vez pede o banco devolver a hora de cada pendente.
+- **Lote acima de 50 mensagens** é descartado com 200 e linha de log (sem conteúdo): a Meta não reenvia. Improvável; revisar se aparecer no log.
+- **JEV em sombra**: já vale no canal, porque a conversa passa pelo mesmo `atender` do site (liga com `JEV_SOMBRA=1`); o código decide, o JEV só dá a segunda opinião.
+- **Risco aberto, não tratado aqui**: a Meta documentou em novembro de 2026 o identificador de usuário por empresa (BSUID) no webhook de mensagens. Se o `from` (telefone) deixar de vir para quem usa nome de usuário, `de` fica nulo e o responder ignora e registra (nunca responde errado). Conferir com o número de teste antes de ligar.
+- **Falta antes de cliente real**: passagem para uma pessoa dentro do WhatsApp e o item de volta na `/privacidade` (ambos pedem o sim do dono).

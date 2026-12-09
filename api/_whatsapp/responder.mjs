@@ -149,7 +149,7 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, envio, segr
       method: 'POST',
       headers: { authorization: 'Bearer ' + s.token, 'content-type': 'application/json', 'x-forwarded-for': ip },
       /* (revisão de segurança, M1: a hora da PRÓPRIA mensagem do Zap, não a de quando o Worker a processa: um "aceito" mandado antes de a pessoa ver o texto do aceite fica antes da entrega e não vale) */
-      body: JSON.stringify({ conversa_id: s.conversa_id, numero: m.de, aceito_id: aceitoId, aceito_em: new Date(Math.min(m.horario || agora(), agora())).toISOString() })
+      body: JSON.stringify({ conversa_id: s.conversa_id, numero: m.de, aceito_id: aceitoId, aceito_em: new Date(Math.min(m.horario, agora())).toISOString() })
     })), prazoMs);
     let j = null;
     try { j = await r.json(); } catch { /* sem corpo: segue com o Zero */ }
@@ -192,7 +192,8 @@ export function criarResponder({ banco, criarVisitantes, chamarZero, envio, segr
     const ids = itens.map(x => x.message_id);
     const texto = itens.map(x => x.texto.slice(0, TEXTO_TURNO_MAX)).join('\n');
     let z = null;
-    if (s.conversa_id && ACEITO.test(texto)) {
+    /* sem a hora da PRÓPRIA mensagem (número finito, vinda do corpo assinado) o "aceito" não vale: segue como texto comum para o Zero (spec 2026-12-02, "A mensagem entregue ao responder") */
+    if (s.conversa_id && Number.isFinite(m.horario) && ACEITO.test(texto)) {
       let a = null;
       try { a = await aceitar(s, m, ids[ids.length - 1], ip, prazo - agora() - envioMs); }
       catch (e) { a = { erro: { status: 0, texto: null } }; log('aceito falhou', { motivo: motivoDe(e) }); }
