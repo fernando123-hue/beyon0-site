@@ -280,6 +280,8 @@
 
   /* o que o laço (js/mini-cenas-laco.js) pede, e o que a página usa para ligar os estados reais */
   M.tipos.zero = function (el, op) {
+    /* o motor guarda o estado de UM Zero por página (a variável tres): um segundo, em outra seção, quebraria o primeiro (revisão do PR 405) */
+    if (tres && tres.el !== el) throw new Error('só um Zero por página');
     tres = criarZero(el, op || {});
     return {
       el: el,
@@ -310,7 +312,7 @@
       },
       esperando: function () { return tres.auto; },
       passo: function () { return -1; },
-      desmontar: function () { limpar(tres.tela); }
+      desmontar: function () { limpar(tres.tela); tres = null; }
     };
   };
 })();

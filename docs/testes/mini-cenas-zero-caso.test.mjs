@@ -119,6 +119,15 @@ test('o palco avisa quando recebe mais de dois cartões (o terceiro não partici
   assert.match(m2.avisos[0], /dois cart/);
 });
 
+test('um Zero por página: o segundo, em outra seção, é recusado e o primeiro segue inteiro (achado do PR 405)', () => {
+  const m = pagina();
+  const a = zero(m, { cena: VET });
+  assert.throws(() => zero(m), /um Zero por p/);
+  assert.equal(a.z.caso().neutro, false);
+  m.verTudo(); a.z.estado('pronto'); m.quadros(2);
+  assert.deepEqual(m.avisos, []);
+});
+
 test('regras do site na parte nova: sem desfoque, sem sombra, sem ouro de peça, sem texto no canvas', () => {
   const js = ler('js/mini-cenas-zero.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(js, /shadowBlur|shadowColor|filter|fillText|innerHTML/);
