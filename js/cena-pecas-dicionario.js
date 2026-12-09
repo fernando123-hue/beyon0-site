@@ -19,7 +19,8 @@
   var MINIMO = 3;
   var ESCAPAR = /[.*+?^${}()|[\]\\]/g;
   /* palavras que parecem uma peça e não são ("cachorro quente" é lanche) saem do texto antes de casar */
-  var FALSOS_AMIGOS = /\b(?:cachorros? ?-? ?quentes?|gatos? por lebre|gato escaldado|gato do mato)\b/g;
+  var FALSOS_AMIGOS = new RegExp('\\b(?:cachorros? ?-? ?quentes?|gatos? por lebre|gato escaldado|gato do mato|(?:cao|caes|cachorros?) ?-? ?guia' +
+    '|formas? de (?:pagamento|contato|entrega|trabalho|envio)|colher (?:dados|informacoes|opinioes|feedback|depoimentos|avaliacoes|resultados))\\b', 'g');
 
   /* a lista de palavras vira UMA expressão: "*" no fim = qualquer terminação; cada palavra inteira, só letras, números e espaço */
   function expressao(palavras) {
@@ -33,10 +34,14 @@
   var LUGARES = P.LUGARES_NOVOS.map(function (lugar) {
     var info = P.LUGAR_INFO[lugar];
     return {
-      lugar: lugar, ramos: info.ramos, padrao: info.padrao, palavras: expressao(info.palavras),
+      lugar: lugar, ramos: info.ramos, ramosDaPeca: info.ramosDaPeca, padrao: info.padrao, palavras: expressao(info.palavras),
+      contexto: info.contexto.length ? expressao(info.contexto) : null,
       pecas: P.pecasDoLugar(lugar).map(function (codigo) {
         var p = P.TABELA[codigo];
-        return { codigo: codigo, ramos: p.ramos, proprias: p.palavras.length ? expressao(p.palavras) : null, apoio: p.apoio.length ? expressao(p.apoio) : null };
+        return {
+          codigo: codigo, ramos: p.ramos, proprias: p.palavras.length ? expressao(p.palavras) : null, apoio: p.apoio.length ? expressao(p.apoio) : null,
+          fraco: p.fraco.length ? expressao(p.fraco) : null
+        };
       })
     };
   });
@@ -48,23 +53,28 @@
     return { estado: t.search(re) >= 0 ? 'negada' : 'nada', indice: -1 };
   }
 
-  /* o que um lugar achou no texto: { lugar, pontos, ditas: [{codigo, indice}], negadas: [codigo] } ou null (nada casou ou o ramo não combina) */
+  /* o que um lugar achou no texto: { lugar, pontos, ditas: [{codigo, indice}], negadas: [codigo] } ou null (nada casou ou o ramo não combina).
+     Quem escolhe o lugar: palavra DO lugar (clínica, confeitaria) em qualquer ramo que combina; palavra de uma peça só nos "ramosDaPeca" do lugar.
+     Fora deles, a palavra da peça (um "gato" no nome da empresa) só vale com o lugar já escolhido por palavra de lugar. */
   function olhar(L, ramo, t) {
     if (L.ramos.indexOf(ramo) < 0) return null;
-    var pontos = 0, ditas = [], negadas = [], i, c, a, ap;
-    if (citada(t, L.palavras).estado === 'dita') pontos++;
+    var pontos = 0, ditas = [], negadas = [], i, c, a, ap, achouLugar = citada(t, L.palavras).estado === 'dita', soando = L.ramosDaPeca.indexOf(ramo) >= 0;
+    var jaDita = function (codigo) { return ditas.some(function (d) { return d.codigo === codigo; }); };
+    if (achouLugar) pontos++;
     for (i = 0; i < L.pecas.length; i++) {
       c = L.pecas[i];
       if (c.ramos.indexOf(ramo) < 0) continue;
       a = c.proprias ? citada(t, c.proprias) : { estado: 'nada', indice: -1 };
-      if (a.estado === 'dita') { pontos++; ditas.push({ codigo: c.codigo, indice: a.indice }); }
+      if (a.estado === 'dita' && (soando || achouLugar)) { pontos++; ditas.push({ codigo: c.codigo, indice: a.indice }); }
       else if (a.estado === 'negada') negadas.push(c.codigo);
     }
     if (!pontos) return null;
+    var contexto = !L.contexto || citada(t, L.contexto).estado === 'dita';
     for (i = 0; i < L.pecas.length; i++) {
       c = L.pecas[i];
-      if (c.ramos.indexOf(ramo) < 0 || !c.apoio || ditas.some(function (d) { return d.codigo === c.codigo; })) continue;
-      ap = citada(t, c.apoio);
+      if (c.ramos.indexOf(ramo) < 0 || jaDita(c.codigo)) continue;
+      ap = c.apoio ? citada(t, c.apoio) : { estado: 'nada', indice: -1 };
+      if (ap.estado !== 'dita' && c.fraco && contexto) ap = citada(t, c.fraco);
       if (ap.estado === 'dita') ditas.push({ codigo: c.codigo, indice: ap.indice });
       else if (ap.estado === 'negada') negadas.push(c.codigo);
     }

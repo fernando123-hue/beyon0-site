@@ -72,11 +72,15 @@
   var DOCES = ['alimentacao', 'comercio', 'outro'];
   var BANCADA = 82;   /* o tampo da bancada da confeitaria (cenário em js/cena-pecas-confeitaria.js) */
 
-  var peca = function (nome, tipo, ramos, lugares, palavras, apoio) {
-    return Object.freeze({ nome: nome, tipo: tipo, ramos: congelar(ramos), lugares: Object.freeze(lugares), palavras: congelar(palavras), apoio: congelar(apoio) });
+  var peca = function (nome, tipo, ramos, lugares, palavras, apoio, fraco) {
+    return Object.freeze({
+      nome: nome, tipo: tipo, ramos: congelar(ramos), lugares: Object.freeze(lugares), palavras: congelar(palavras), apoio: congelar(apoio), fraco: congelar(fraco || [])
+    });
   };
-  /* palavras: minúsculas, sem acento; "*" no fim = qualquer terminação. "palavras" chamam a peça E o lugar; "apoio" só chamam a peça quando o lugar
-     já foi escolhido por outra palavra (estetoscópio e mesa de exame também são de clínica de gente; "forno" e "colher" são de qualquer cozinha) */
+  /* palavras: minúsculas, sem acento; "*" no fim = qualquer terminação. "palavras" chamam a peça E o lugar, mas só nos ramos de "ramosDaPeca" do lugar
+     (bicho sozinho em "serviços" é nome de empresa, adestrador, pet shop: não é clínica); nos outros ramos precisam de palavra de lugar no texto.
+     "apoio" só chama a peça quando o lugar já foi escolhido por outra palavra (estetoscópio e mesa de exame também são de clínica de gente; "forno" é
+     de qualquer cozinha). "fraco" é apoio ambíguo ("forma de pagamento", "colher dados"): só vale se o texto também trouxer uma palavra do "contexto" do lugar */
   var TABELA = Object.freeze({
     cachorro: peca('cachorro', 'bicho', SAUDE_VET, { consultorio_vet: apoiada(112, PISO_Y, 1.5) }, ['cachorr*', 'cao', 'caes', 'cadela*', 'canino*'], []),
     gato: peca('gato', 'bicho', SAUDE_VET, { consultorio_vet: apoiada(74, PISO_Y, 1.2) }, ['gato', 'gatos', 'gata', 'gatas', 'gatinh*', 'felino*'], []),
@@ -84,22 +88,27 @@
     estetoscopio: peca('estetoscópio', 'ferramenta', SAUDE_VET, { consultorio_vet: pendurada(164, 34, 1.2) }, [], ['estetoscopio*', 'ausculta*']),
     pata: peca('pata', 'objeto', SAUDE_VET, { consultorio_vet: pendurada(88, 36, 0.8) }, [], ['pata', 'patas', 'patinh*']),
     brownie: peca('brownie', 'produto', DOCES, { confeitaria: apoiada(120, BANCADA, 1.15) }, ['brownie*'], []),
-    forma_brownie: peca('forma de brownie', 'ferramenta', DOCES, { confeitaria: apoiada(78.5, BANCADA, 1.15) }, [], ['forma', 'formas', 'forma de brownie', 'assadeira*']),
+    forma_brownie: peca('forma de brownie', 'ferramenta', DOCES, { confeitaria: apoiada(78.5, BANCADA, 1.15) }, [], ['forma de brownie', 'assadeira*'], ['forma', 'formas']),
     caixa_presente: peca('caixa de presente', 'produto', DOCES, { confeitaria: apoiada(162, BANCADA, 1.15) }, [],
       ['caixa de presente', 'caixas de presente', 'caixinha*', 'kit presente', 'embalagem*', 'presentear']),
-    colher: peca('colher', 'ferramenta', DOCES, { confeitaria: apoiada(203, BANCADA, 1.15) }, [], ['colher', 'colheres', 'colherzinha*']),
+    colher: peca('colher', 'ferramenta', DOCES, { confeitaria: apoiada(203, BANCADA, 1.15) }, [], ['colherzinha*'], ['colher', 'colheres']),
     forno: peca('forno', 'objeto', DOCES, { confeitaria: apoiada(250, PISO_Y, 1.4) }, [], ['forno', 'fornos', 'fornada*'])
   });
-  var lugar = function (base, ramos, palavras, padrao, arquivo) {
-    return Object.freeze({ base: base, ramos: congelar(ramos), palavras: congelar(palavras), padrao: congelar(padrao), arquivo: arquivo });
+  var lugar = function (base, ramos, ramosDaPeca, palavras, contexto, padrao, arquivo) {
+    return Object.freeze({
+      base: base, ramos: congelar(ramos), ramosDaPeca: congelar(ramosDaPeca), palavras: congelar(palavras), contexto: congelar(contexto), padrao: congelar(padrao), arquivo: arquivo
+    });
   };
-  /* base: o lugar de hoje em que a cena cai quando nada casa; padrao: as peças de um lugar escolhido sem nenhuma peça dita (3 a 5) */
+  /* base: o lugar de hoje em que a cena cai quando nada casa; ramosDaPeca: os ramos em que a palavra de uma peça sozinha já escolhe o lugar (o resto
+     pede palavra de lugar); palavras: as que escolhem o lugar em qualquer ramo que combina (clínica, não bicho); contexto: o assunto do lugar, que
+     libera as palavras "fracas" das peças; padrao: as peças de um lugar escolhido sem nenhuma peça dita (3 a 5) */
   var LUGAR_INFO = Object.freeze({
-    consultorio_vet: lugar('consultorio', SAUDE_VET,
-      ['clinica veterinaria', 'hospital veterinario', 'consultorio veterinario', 'veterinari*', 'caes e gatos', 'gatos e caes', 'animais de estimacao'],
+    consultorio_vet: lugar('consultorio', SAUDE_VET, ['saude'],
+      ['clinica veterinaria', 'hospital veterinario', 'consultorio veterinario', 'veterinari*', 'animais de estimacao'], [],
       ['cachorro', 'gato', 'mesa_exame'], '/js/cena-pecas-consultorio-vet.js'),
-    confeitaria: lugar('cozinha', DOCES,
+    confeitaria: lugar('cozinha', DOCES, DOCES,
       ['confeitaria', 'confeiteir*', 'doceria', 'doces por encomenda', 'doces sob encomenda', 'doces caseiros', 'doces finos', 'docinhos', 'bolos e doces', 'brigadeir*'],
+      ['brownie*', 'doce*', 'docinh*', 'bolo*', 'brigadeir*', 'confeit*', 'chocolate', 'cacau'],
       ['brownie', 'forma_brownie', 'caixa_presente'], '/js/cena-pecas-confeitaria.js')
   });
 

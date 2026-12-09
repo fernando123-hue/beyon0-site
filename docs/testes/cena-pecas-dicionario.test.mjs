@@ -50,7 +50,7 @@ test('toda saída passa pelo validador do catálogo (é a cena congelada), deter
   assert.deepEqual(P.validar({ lugar: r.lugar, pecas: r.pecas }).cena, r);
   assert.ok(Object.isFrozen(r) && Object.isFrozen(r.pecas));
   assert.deepEqual(caso('saude', 'Clínica veterinária, cães e gatos'), r);
-  for (const [ramo, t] of [['saude', 'clínica veterinária'], ['alimentacao', 'brownie'], ['comercio', 'brownie e doces por encomenda'], ['servicos', 'cuido de cães e gatos']]) {
+  for (const [ramo, t] of [['saude', 'clínica veterinária'], ['alimentacao', 'brownie'], ['comercio', 'brownie e doces por encomenda'], ['servicos', 'sou veterinário e cuido de cães e gatos']]) {
     const x = caso(ramo, t);
     assert.ok(x && P.validar({ lugar: x.lugar, pecas: x.pecas }).ok, t);
   }
@@ -83,6 +83,37 @@ test('ramo que não combina e falso amigo não casam', () => {
   assert.equal(caso('saude', 'Nutricionista: receita de brownie fit'), null, 'saúde não é confeitaria');
   assert.equal(caso('beleza', 'Salão com cães e gatos na recepção'), null, 'beleza não é veterinária');
   assert.equal(caso('associacao', 'Protetores de cães e gatos'), null);
+});
+
+test('palavra de bicho sozinha NÃO escolhe o lugar fora do ramo saúde (nome de empresa, adestrador, pet shop): só junto de palavra de clínica', () => {
+  for (const [ramo, t] of [['servicos', 'Gato Preto Consultoria'], ['servicos', 'Sou o Gato, consultor de TI'], ['comercio', 'Loja de roupas, Gatinha Moda'],
+    ['servicos', 'Sou adestrador de cães'], ['servicos', 'Passeador de cachorros'], ['servicos', 'cuido de cães e gatos'],
+    ['comercio', 'Pet shop e banho e tosa, vendemos ração para gatos'], ['outro', 'Cachorro feliz, gato contente'], ['saude', 'Treino cão guia'], ['saude', 'Formamos cães-guia e cachorro guia']]) {
+    assert.equal(caso(ramo, t), null, ramo + ' / ' + t);
+  }
+  /* com palavra de clínica no texto, o bicho entra em qualquer ramo que combina */
+  assert.deepEqual(codigos('servicos', 'Sou veterinário e atendo gatos'), { lugar: 'consultorio_vet', pecas: ['gato', 'mesa_exame', 'estetoscopio'] });
+  assert.equal(codigos('comercio', 'Loja de ração e clínica veterinária, cães e gatos').lugar, 'consultorio_vet');
+  assert.equal(codigos('outro', 'Clínica veterinária de animais de estimação').lugar, 'consultorio_vet');
+  /* no ramo saúde, o bicho dito já basta (o exemplo do dono) */
+  assert.deepEqual(codigos('saude', 'Atendemos cães e gatos'), { lugar: 'consultorio_vet', pecas: ['cachorro', 'gato', 'mesa_exame'] });
+  assert.equal(codigos('saude', 'Atendo gatos').lugar, 'consultorio_vet');
+  /* o brownie é específico: continua chamando a confeitaria em todo ramo que combina */
+  assert.equal(codigos('comercio', 'Vendo brownies').lugar, 'confeitaria');
+});
+
+test('"forma" e "colher" soltas só valem com contexto de doce no texto; "forma de pagamento" e "colher dados" nunca chamam peça', () => {
+  assert.equal(caso('alimentacao', 'forma e colher'), null, 'sem lugar, nada');
+  assert.deepEqual(codigos('alimentacao', 'Confeitaria: brownie na forma e colher de pau'), { lugar: 'confeitaria', pecas: ['brownie', 'forma_brownie', 'colher'] });
+  for (const t of ['Doces por encomenda, forma de pagamento: pix', 'Vendo brownie e preciso colher dados dos clientes', 'Brownie, formas de contato e colher feedback']) {
+    const p = caso('alimentacao', t).pecas;
+    assert.ok(!p.includes('colher'), t + ' -> ' + p);
+  }
+  assert.deepEqual(codigos('alimentacao', 'Vendo brownie, forma de pagamento: pix'), { lugar: 'confeitaria', pecas: ['brownie', 'forma_brownie', 'caixa_presente'] }, 'só o padrão completa, não a palavra');
+  assert.ok(!codigos('alimentacao', 'Vendo brownie e colher dados dos clientes').pecas.includes('colher'));
+  assert.ok(!codigos('alimentacao', 'Faço doces por encomenda e colher dados').pecas.includes('colher'));
+  /* a forma e a colher ditas com o contexto entram na ordem do texto */
+  assert.deepEqual(codigos('alimentacao', 'Doces por encomenda: colheres e formas'), { lugar: 'confeitaria', pecas: ['colher', 'forma_brownie', 'brownie'] });
 });
 
 test('sem relação nenhuma, null (a cena fica no lugar do ramo, como hoje); "reforma tributária" não vira obra; entradas ruins não lançam', () => {

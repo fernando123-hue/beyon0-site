@@ -82,7 +82,8 @@ test('a tabela: cada peça tem nome, tipo, ramos, palavras sem acento e o seu lu
     assert.ok(['bicho', 'objeto', 'ferramenta', 'produto'].includes(p.tipo), c);
     assert.ok(p.ramos.length > 0 && p.ramos.every(r => P.RAMOS.includes(r)), c);
     assert.ok(p.palavras.length + p.apoio.length > 0, c);
-    for (const w of [...p.palavras, ...p.apoio]) assert.match(w, /^[a-z0-9]+(?:[ -][a-z0-9]+)*\*?$/, c + ': ' + w);
+    assert.ok(Array.isArray(p.fraco) && Object.isFrozen(p.fraco), c + ": fraco");
+    for (const w of [...p.palavras, ...p.apoio, ...p.fraco]) assert.match(w, /^[a-z0-9]+(?:[ -][a-z0-9]+)*\*?$/, c + ': ' + w);
     const lugares = Object.keys(p.lugares);
     assert.ok(lugares.length > 0 && lugares.every(l => P.LUGARES_NOVOS.includes(l)), c);
     for (const l of lugares) {
@@ -98,6 +99,8 @@ test('a tabela: cada peça tem nome, tipo, ramos, palavras sem acento e o seu lu
     assert.ok(info.padrao.length >= 3 && info.padrao.length <= P.PECAS_MAX, l);
     assert.ok(info.padrao.every(c => P.TABELA[c].lugares[l]), l + ': o padrão só tem peça do próprio lugar');
     assert.ok(info.ramos.every(r => P.RAMOS.includes(r)) && info.palavras.length > 0, l);
+    assert.ok(info.ramosDaPeca.length > 0 && info.ramosDaPeca.every(r => info.ramos.includes(r)), l + ': onde a palavra de uma peça sozinha escolhe o lugar');
+    assert.ok(Array.isArray(info.contexto) && Object.isFrozen(info.contexto), l + ': contexto');
     assert.match(info.arquivo, /^\/js\/cena-pecas-[a-z-]+\.js$/);
     assert.ok(fs.existsSync(new URL('../..' + info.arquivo, import.meta.url)), l + ': o arquivo existe');
     assert.equal(P.pecasDoLugar(l).length, 5, l + ': 5 peças na 1ª leva');
