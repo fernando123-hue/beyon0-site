@@ -185,6 +185,9 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
   /* 08/12 (dono): o programa que lê as respostas olha a caixa de entrada e também a pasta de spam; a frase aprovada, inteira */
   assert.ok(priv.includes('Quando você responde a um e-mail nosso: um programa da Beyon Zero pode ler a resposta na caixa de entrada ou na pasta de spam do e-mail da Beyon Zero (Google, Gmail).'),
     'a política diz que a leitura das respostas alcança a pasta de spam');
+  /* 08/12 (dono): o 2º toque. A frase aprovada, inteira, antes da primeira mensagem sair */
+  assert.ok(priv.includes('Se você não responder ao nosso e-mail, podemos mandar uma única mensagem de WhatsApp, à mão, ao celular do cadastro.'),
+    'a política avisa da mensagem única de WhatsApp a quem não respondeu o e-mail');
   assert.match(priv, /Última atualização: 8 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
   /* 03/12: o leitor automático das respostas por e-mail está na política antes de ser ligado */
   for (const trecho of ['um programa da Beyon Zero pode ler a resposta', 'sem inteligência artificial', 'por 90 dias', 'pedir que uma pessoa reveja o que o programa decidiu',
