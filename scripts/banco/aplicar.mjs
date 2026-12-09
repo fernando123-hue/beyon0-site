@@ -1,7 +1,8 @@
 /* Aplica no banco de PRODUÇÃO as migrations que já estão na main (dono, 08/12/2026). Quem chama é o workflow "Banco",
    só depois da CI verde da main (docs/PROCESSO.md, passo 5). Na máquina de ninguém: a senha mora no GitHub.
    - Cada arquivo roda inteiro numa transação, junto com o registro dele; deu erro, nada fica pela metade.
-   - Migration que apaga ou perde dado não roda (riscos.mjs): volta ao dono, e nada depois dela roda.
+   - Migration que apaga ou perde dado não roda: volta ao dono, e nada depois dela roda. Duas travas: a leitura do
+     texto (riscos.mjs) e, antes de confirmar, o próprio banco (linha apagada ou trocada, tabela ou coluna que sumiu).
    - O repositório é público, então o registro do GitHub também: aqui sai o nome do arquivo, o código do erro e a
      linha. A mensagem do banco nunca sai, porque pode trazer dado de cliente. */
 import { createHash } from 'node:crypto';
@@ -23,20 +24,40 @@ const PREPARO = `
   alter table ${TABELA} enable row level security;
   revoke all on table ${TABELA} from public, anon, authenticated, service_role;`;
 
+/* o que existe no banco: cada tabela com o arquivo físico dela (muda no truncate e na reescrita) e cada coluna */
+const RETRATO = `
+  select c.oid::int8::text as tabela, c.relfilenode::int8::text as fisico, a.attnum::int4 as coluna
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    left join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+   where c.relkind in ('r', 'p', 'm') and n.nspname <> 'information_schema' and left(n.nspname, 3) <> 'pg_'`;
+const LINHAS_MEXIDAS = 'select coalesce(sum(n_tup_upd + n_tup_del), 0)::int4 as n from pg_stat_xact_user_tables';
+const TRANSACAO = 'select pg_current_xact_id()::text as id';
+
 const resumo = sql => createHash('sha256').update(sql.replace(/\r\n/g, '\n')).digest('hex');
+const eDoDono = (nome, motivos) => new Error(`${nome} não roda sozinha, é do dono.\n  ${motivos.join('\n  ')}`);
 
 export function lerMigrations(pasta) {
-  return fs.readdirSync(pasta).filter(f => NOME.test(f)).sort()
-    .map(nome => ({ nome, sql: fs.readFileSync(path.join(pasta, nome), 'utf8') }));
+  const sqls = fs.readdirSync(pasta).filter(f => f.toLowerCase().endsWith('.sql')).sort();
+  const tortos = sqls.filter(f => !NOME.test(f));
+  if (tortos.length) throw new Error(`${tortos.join(', ')} está com nome fora do padrão e ficaria sem aplicar.`);
+  return sqls.map(nome => ({ nome, sql: fs.readFileSync(path.join(pasta, nome), 'utf8') }));
 }
 
 export function planejar({ arquivos, registradas, aMao = A_MAO }) {
+  const nomes = new Set(arquivos.map(a => a.nome));
+  const sumidas = [...registradas.keys()].filter(nome => !nomes.has(nome));
+  if (sumidas.length) throw new Error(`${sumidas.join(', ')} já foi aplicada e sumiu da pasta (apagada ou renomeada).`);
   const depoisDoCorte = arquivos
     .filter(a => a.nome.slice(0, 14) > ATE_AQUI_A_MAO && !aMao.includes(a.nome))
     .map(a => ({ ...a, sha256: resumo(a.sql) }))
     .sort((a, b) => a.nome.localeCompare(b.nome));
+  const pendentes = depoisDoCorte.filter(a => !registradas.has(a.nome));
+  const ultima = [...registradas.keys()].sort().at(-1) ?? '';
+  const atrasadas = pendentes.filter(a => a.nome < ultima).map(a => a.nome);
+  if (atrasadas.length) throw new Error(`${atrasadas.join(', ')} é mais antiga que ${ultima}, já aplicada: renomeie com a data de hoje.`);
   return {
-    pendentes: depoisDoCorte.filter(a => !registradas.has(a.nome)),
+    pendentes,
     alteradas: depoisDoCorte.filter(a => registradas.has(a.nome) && registradas.get(a.nome) !== a.sha256).map(a => a.nome)
   };
 }
@@ -51,20 +72,55 @@ async function lerRegistro(banco) {
 /* a linha do arquivo onde o banco apontou o erro, quando ele aponta */
 const linhaDoErro = (sql, posicao) => (posicao ? ', linha ' + sql.slice(0, Number(posicao)).split('\n').length : '');
 
+async function fotografar(banco) {
+  const linhas = await banco.consultar(RETRATO, []);
+  const [mexidas] = await banco.consultar(LINHAS_MEXIDAS, []);
+  const [transacao] = await banco.consultar(TRANSACAO, []);
+  return {
+    tabelas: new Set(linhas.map(l => `${l.tabela}:${l.fisico}`)),
+    colunas: new Set(linhas.map(l => `${l.tabela}.${l.coluna}`)),
+    mexidas: mexidas.n,
+    transacao: transacao.id
+  };
+}
+
+/* o que a migration estragou, comparando antes e depois; vazio = pode confirmar */
+function perdas(antes, depois) {
+  const falta = (de, em) => [...de].some(x => !em.has(x));
+  return [
+    depois.mexidas > antes.mexidas && 'apagou ou trocou linhas que já existiam',
+    falta(antes.tabelas, depois.tabelas) && 'apagou, esvaziou ou reescreveu uma tabela',
+    falta(antes.colunas, depois.colunas) && 'removeu uma coluna'
+  ].filter(Boolean);
+}
+
 async function aplicarUma(banco, m, commit) {
+  let confirmando = false;
   await banco.executar('begin');
   try {
-    await banco.executar("set local lock_timeout = '10s'; set local statement_timeout = '120s'");
+    await banco.executar("set local lock_timeout = '10s'; set local statement_timeout = '120s'; set local standard_conforming_strings = on");
     await banco.consultar("select pg_advisory_xact_lock(hashtext('beyon.migracoes'))", []);
     const ja = await banco.consultar(`select 1 from ${TABELA} where arquivo = $1`, [m.nome]);
     if (ja.length) { await banco.executar('rollback'); return false; }
+    const antes = await fotografar(banco);
     await banco.executar(m.sql);
+    await banco.executar('set constraints all immediate');   // (gatilho adiado dispara agora, antes da conferência)
+    const depois = await fotografar(banco);
+    if (depois.transacao !== antes.transacao)
+      throw Object.assign(new Error(`${m.nome} encerrou a transação no meio: confira no banco o que ficou antes de rodar de novo.`), { nossa: true });
+    const estragos = perdas(antes, depois);
+    if (estragos.length) throw Object.assign(eDoDono(m.nome, estragos), { nossa: true });
     await banco.consultar(`insert into ${TABELA} (arquivo, sha256, commit_sha) values ($1, $2, $3)`, [m.nome, m.sha256, commit]);
+    confirmando = true;
     await banco.executar('commit');
     return true;
   } catch (erro) {
     await banco.executar('rollback').catch(() => {});   // (a conexão pode ter caído; o banco desfaz sozinho)
-    throw new Error(`${m.nome} falhou (código ${erro.code || 'sem código'}${linhaDoErro(m.sql, erro.position)}). Nada dela ficou no banco.`);
+    if (erro.nossa) throw erro;
+    const resto = confirmando
+      ? 'A queda foi na confirmação: confira no banco se ela entrou antes de rodar de novo.'
+      : 'Nada dela ficou no banco.';
+    throw new Error(`${m.nome} falhou (código ${erro.code || 'sem código'}${linhaDoErro(m.sql, erro.position)}). ${resto}`);
   }
 }
 
@@ -78,12 +134,15 @@ export async function rodar({ banco, arquivos, modo, commit, log, aMao = A_MAO }
     await banco.executar(PREPARO);
     for (const m of pendentes) {
       const riscos = riscosDoSql(m.sql);
-      if (riscos.length) throw new Error(`${m.nome} não roda sozinha, é do dono.\n  ${riscos.join('\n  ')}`);
+      if (riscos.length) throw eDoDono(m.nome, riscos);
       if (await aplicarUma(banco, m, commit)) { aplicadas.push(m.nome); log('Aplicada: ' + m.nome); }
     }
   }
   return { pendentes: pendentes.map(m => m.nome), aplicadas };
 }
+
+/* "conferir" com coisa faltando sai vermelho: verde quer dizer banco em dia */
+export const codigoDeSaida = (modo, { pendentes }) => (modo === 'conferir' && pendentes.length ? 1 : 0);
 
 /* endereço público do projeto (o mesmo da tela "Connect" da Supabase, Session pooler); o segredo é só a senha */
 const ENDERECO = Object.freeze({
@@ -92,7 +151,7 @@ const ENDERECO = Object.freeze({
 
 async function principal() {
   const senha = (process.env.BANCO_SENHA || '').trim();
-  if (!senha) throw new Error('Falta a senha do banco no GitHub (ação do dono: guardar-senha-do-banco).');
+  if (!senha) throw new Error('Falta a senha do banco no GitHub (ação do dono: ligar-banco-automatico).');
   const aqui = path.dirname(fileURLToPath(import.meta.url));
   const { default: pg } = await import('pg');   // (só aqui: os testes usam o PGlite)
   const cliente = new pg.Client({
@@ -102,17 +161,19 @@ async function principal() {
   cliente.on('error', () => {});   // (queda no meio aparece no comando que falhar)
   try { await cliente.connect(); }
   catch (erro) { throw new Error(`Não conectou no banco (código ${erro.code || 'sem código'}).`); }
+  const modo = process.env.MODO || 'conferir';
   try {
-    await rodar({
+    const resultado = await rodar({
       banco: {
         executar: async sql => { await cliente.query(sql); },
         consultar: async (sql, params) => (await cliente.query(sql, params)).rows
       },
       arquivos: lerMigrations(path.join(aqui, '../../supabase/migrations')),
-      modo: process.env.MODO || 'conferir',
+      modo,
       commit: process.env.COMMIT || 'sem-commit',
       log: linha => console.log(linha)
     });
+    process.exitCode = codigoDeSaida(modo, resultado);
   } finally { await cliente.end(); }
 }
 

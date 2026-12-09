@@ -23,7 +23,7 @@ Calcular antes do PR: `node scripts/processo/nivel-de-risco.mjs origin/main HEAD
 | 0 — documentação | `docs/*.md`, `*.md` (menos `CLAUDE.md` e este arquivo) |
 | 1 — visual | `*.html`, `css/`, `assets/`, `robots.txt`, `sitemap.xml` |
 | 2 — comportamento | `js/` (menos os de dado e pagamento), testes e ferramentas em `docs/` |
-| 3 — sensível | `api/`, `supabase/`, `vercel.json` (CSP, cron, deploy), `.github/`, `.claude/`, `CLAUDE.md`, dependências, `.env.example`, `js/orcamento*`, `js/lead-form.js`, `js/medicao.js`, `vendor/`, este processo |
+| 3 — sensível | `api/`, `supabase/`, `scripts/banco/`, `vercel.json` (CSP, cron, deploy), `.github/`, `.claude/`, `CLAUDE.md`, dependências, `.env.example`, `js/orcamento*`, `js/lead-form.js`, `js/medicao.js`, `vendor/`, este processo |
 
 ## Evidência exigida no PR
 
@@ -120,22 +120,33 @@ desta seção).
    - **Como funciona:** o arquivo entra na `main` por PR (revisão de segurança lendo o SQL linha a linha). Quando a CI da
      `main` termina verde, o workflow **Banco** (`.github/workflows/banco.yml` → `scripts/banco/aplicar.mjs`) aplica o que
      falta, cada arquivo inteiro numa transação, e registra em `privado.migracoes_automaticas` (nome, SHA-256, commit).
-   - **Antes de promover:** `gh run list -R fernando123-hue/beyon0-site --workflow banco.yml --limit 3` tem de mostrar o
-     Banco **verde no sha da `main`** que vai ser promovido. Vermelho ou sem rodar: não promove. O código novo nunca vai ao
-     ar antes da migration que ele usa.
-   - **Volta ao dono (o passo recusa sozinho, `scripts/banco/riscos.mjs`):** migration que apaga ou perde dado AO SER
-     APLICADA (`drop table`, `drop column`, `delete`, `update`, `truncate`, troca de tipo, `on conflict do update`; o que
-     está dentro do corpo de uma função não conta), que abre transação própria, que não roda em transação, ou com bloco
-     `do` que faz mais que o laço de permissões. Com o "sim" dele àquele arquivo, ele roda no SQL Editor e o nome entra em
-     `A_MAO` (`aplicar.mjs`) por PR. A trava é contra descuido, não contra SQL escrito para enganar: isso é da revisão.
-   - **Migration aplicada não se edita:** o passo acusa e para. Correção é migration nova.
-   - **Se der erro:** nada da migration que falhou fica no banco. O registro do GitHub é público e mostra só o arquivo, o
-     código do erro e a linha. A correção é migration nova, por PR, e o dono é avisado.
+   - **Antes de promover:** `gh run list -R fernando123-hue/beyon0-site --workflow banco.yml --limit 5 --json displayTitle,conclusion`
+     tem de mostrar `success` num run com o título **exatamente** `Banco aplicar <sha completo da main>` que vai ser
+     promovido. O sha que a lista do GitHub mostra ao lado não serve: ele pode ser o de outro commit. Vermelho ou sem
+     rodar: não promove. O código novo nunca vai ao ar antes da migration que ele usa.
+   - **Só a ponta da `main` é aplicada.** Se a `main` andar enquanto a CI roda, o Banco do commit anterior sai vermelho de
+     propósito e o do commit novo aplica tudo o que falta. Rodar à mão só **confere** (vermelho se faltar algo); repetir
+     uma aplicação é `gh run rerun <id>` do run da ponta.
+   - **Volta ao dono (o passo recusa sozinho):** migration que apaga ou perde dado AO SER APLICADA. São duas travas. A
+     primeira lê o texto (`scripts/banco/riscos.mjs`): `drop table`, `drop column`, `delete`, `update`, `truncate`, troca
+     de tipo, `on conflict do update`, transação própria, comando que não roda em transação, texto `E'...'`, quebra de
+     linha solta e bloco `do` fora do formato exato do laço de permissões. A segunda pergunta ao banco antes de
+     confirmar (`aplicar.mjs`): se alguma linha foi apagada ou trocada, ou se tabela ou coluna sumiu ou foi reescrita,
+     mesmo por uma função chamada no arquivo, desfaz tudo. Com o "sim" dele àquele arquivo, ele roda no SQL Editor e o
+     nome entra em `A_MAO` (`aplicar.mjs`) por PR. As travas são contra descuido, não contra SQL escrito para enganar
+     (sequência, tipo ou função removidos por dentro de outra função não são vistos): isso é da revisão.
+   - **Migration aplicada não se edita, não se apaga e não se renomeia**, e arquivo novo tem data mais nova que a última
+     aplicada: o passo acusa e para. Correção é migration nova.
+   - **Se der erro:** nada da migration que falhou fica no banco, salvo quando o registro diz para conferir (queda na hora
+     de confirmar). O registro do GitHub é público e mostra só o arquivo, o código do erro e a linha. A correção é
+     migration nova, por PR, e o dono é avisado.
    - **A senha:** `BANCO_SENHA`, no ambiente `producao-banco` do GitHub, liberado **só para a `main`** (Settings →
-     Environments). Quem guarda é o dono (ação `guardar-senha-do-banco`); o agente nunca a vê. Trocou a senha na Supabase:
+     Environments). Quem guarda é o dono (ação `ligar-banco-automatico`); o agente nunca a vê. Trocou a senha na Supabase:
      guardar de novo.
-   - **O que fica de risco, dito como é:** mudança no banco real entra sem ninguém olhar a tela; quem consegue mesclar na
-     `main` consegue mudar o banco. O plano grátis da Supabase não faz cópia automática.
+   - **O que fica de risco, dito como é:** mudança no banco real entra sem ninguém olhar a tela. A `main` **não tem
+     proteção** no GitHub: quem consegue escrever nela, por PR ou por push direto, consegue mudar o banco. O repositório é
+     público, então uma regra de proteção (ruleset) é grátis; ligá-la é do dono. O plano grátis da Supabase não faz cópia
+     automática.
    - **Proibido** continua: SQL no banco real que não seja um arquivo da `main` (solto, de ramo, editado ou um trecho).
      Conferências só de leitura no SQL Editor seguem permitidas. O agente não roda `supabase db push`.
 
@@ -172,6 +183,6 @@ mudança no banco real que não seja uma migration já mesclada na `main`, aplic
 ## Limites (ditos como são)
 
 O portão confere declaração e links, não a verdade do texto. Revisores são o mesmo modelo em outra instância.
-Sem proteção de branch (repositório privado no plano gratuito), check vermelho não bloqueia o botão de mesclar:
+Sem proteção de branch (nenhuma regra ligada na `main`), check vermelho não bloqueia o botão de mesclar:
 ler os checks é obrigatório antes de mesclar, e o que vale é a leitura, não o botão. O guarda é trava contra erro e instrução injetada,
 não contra quem quer burlar: o texto livre de shell tem muitas formas.

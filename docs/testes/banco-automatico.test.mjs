@@ -3,11 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { novoBanco } from './_banco.mjs';
 import { riscosDoSql } from '../../scripts/banco/riscos.mjs';
-import { ATE_AQUI_A_MAO, lerMigrations, planejar, rodar } from '../../scripts/banco/aplicar.mjs';
+import { ATE_AQUI_A_MAO, codigoDeSaida, lerMigrations, planejar, rodar } from '../../scripts/banco/aplicar.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ler = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
@@ -161,6 +162,104 @@ test('migration já aplicada e editada depois: para tudo', async () => {
   await assert.rejects(rodar({ banco, arquivos: [arquivo(FUTURA, 'select 2;')], modo: 'aplicar', commit: 'abc', log: silencio }), /mudou depois de aplicada/);
 });
 
+/* ======================= achados da revisão de 08/12 ======================= */
+test('recusa o que faz o leitor e o Postgres discordarem: CR sozinho e texto E', () => {
+  for (const sql of [
+    '-- nota\rdrop table public.x;',
+    "select E'a'\n'\\'' as s; drop table public.x; select 1 --'",
+    "select e'abc';"
+  ]) assert.notDeepEqual(riscosDoSql(sql), [], 'deveria recusar: ' + JSON.stringify(sql));
+  assert.deepEqual(riscosDoSql('select 1;\r\n-- fim\r\n'), [], 'quebra de linha do Windows passa');
+});
+
+test('bloco do $$: qualquer coisa fora do laço de permissões é recusada', () => {
+  for (const corpo of [
+    '  f := public.limpar();',
+    '  if public.limpar() = 1 then null; end if;',
+    "  execute format('grant select on public.x to %1$s', 'anon; drop table public.x');",
+    "  execute format('grant ' || 'select on public.x to anon' || chr(59) || ' drop table public.x');",
+    "  execute format('grant select on public.%I to anon', f) || '; drop table public.x';",
+    "  execute format('grant select on public.%I to anon', public.limpar());"
+  ]) assert.notDeepEqual(riscosDoSql(bloco(corpo)), [], 'deveria recusar: ' + corpo);
+  assert.deepEqual(riscosDoSql(bloco(
+    "  foreach f in array array['a'] loop\n    execute format('create policy %I on app.%I for select to authenticated using (true)', f || '_ler', f);\n  end loop;")), []);
+});
+
+/* o texto passa na leitura; quem barra é o banco, antes de confirmar */
+const PREPARAR_ALVO = `
+  create table privado.alvo (a int, b int);
+  insert into privado.alvo values (1, 1), (2, 2);
+  create function privado.apaga() returns int language sql as $$ delete from privado.alvo; select 1 $$;
+  create function privado.troca() returns int language sql as $$ update privado.alvo set a = 9; select 1 $$;
+  create function privado.esvazia() returns int language plpgsql as $$ begin truncate privado.alvo; return 1; end $$;
+  create function privado.derruba() returns int language plpgsql as $$ begin drop table privado.alvo; return 1; end $$;
+  create function privado.tira_coluna() returns int language plpgsql as $$ begin alter table privado.alvo drop column b; return 1; end $$;
+  create table privado.gatilho (a int);
+  create function privado.apaga_depois() returns trigger language plpgsql as $$ begin delete from privado.alvo; return null; end $$;
+  create constraint trigger depois after insert on privado.gatilho deferrable initially deferred
+    for each row execute function privado.apaga_depois();`;
+
+test('o banco desfaz a migration que apagou, trocou ou fez sumir dado, mesmo com o texto aprovado', async () => {
+  const db = await novoBanco({ ate: ATE_AQUI_A_MAO });
+  await db.exec(PREPARAR_ALVO);
+  for (const sql of [
+    'select privado.apaga();',
+    'select privado.troca();',
+    'select privado.esvazia();',
+    'select privado.derruba();',
+    'select privado.tira_coluna();',
+    'create temp table t1 as select privado.apaga();',
+    'insert into privado.gatilho values (1);'   // gatilho adiado: só dispararia na hora de confirmar
+  ]) {
+    assert.deepEqual(riscosDoSql(sql), [], 'o texto passa: ' + sql);
+    await assert.rejects(
+      rodar({ banco: adaptar(db), arquivos: [arquivo(FUTURA, sql)], modo: 'aplicar', commit: 'abc', log: silencio }),
+      /não roda sozinha, é do dono/, sql);
+    const r = (await db.query('select count(*)::int n, sum(a)::int a, sum(b)::int b, (select count(*)::int from privado.migracoes_automaticas) reg from privado.alvo')).rows[0];
+    assert.deepEqual(r, { n: 2, a: 3, b: 3, reg: 0 }, 'ficou intacto depois de: ' + sql);
+  }
+});
+
+test('transação encerrada no meio: não registra e não promete que nada ficou', async () => {
+  const db = await novoBanco({ ate: ATE_AQUI_A_MAO });
+  const base = adaptar(db), sql = 'create table privado.solta (a int);';
+  const banco = { ...base, executar: async s => { await base.executar(s); if (s === sql) await db.exec('commit'); } };
+  await assert.rejects(rodar({ banco, arquivos: [arquivo(FUTURA, sql)], modo: 'aplicar', commit: 'abc', log: silencio }),
+    e => /confira no banco/.test(e.message) && !/Nada dela ficou/.test(e.message));
+  assert.equal((await db.query('select count(*)::int n from privado.migracoes_automaticas')).rows[0].n, 0);
+});
+
+test('queda na hora de confirmar: o registro diz que não dá para saber', async () => {
+  const db = await novoBanco({ ate: ATE_AQUI_A_MAO });
+  const base = adaptar(db);
+  const banco = { ...base, executar: async s => { if (s === 'commit') throw new Error('caiu'); await base.executar(s); } };
+  await assert.rejects(rodar({ banco, arquivos: [arquivo(FUTURA, 'select 1;')], modo: 'aplicar', commit: 'abc', log: silencio }),
+    e => /confira no banco/.test(e.message) && !/Nada dela ficou/.test(e.message));
+});
+
+test('conferir com migration pendente sai vermelho; em dia, ou depois de aplicar, sai verde', () => {
+  assert.equal(codigoDeSaida('conferir', { pendentes: ['x'] }), 1);
+  assert.equal(codigoDeSaida('conferir', { pendentes: [] }), 0);
+  assert.equal(codigoDeSaida('aplicar', { pendentes: ['x'] }), 0);
+});
+
+test('arquivo fora de ordem, sumido ou com nome torto para tudo em vez de ser ignorado', () => {
+  const um = arquivo('20990101000000_um.sql', 'select 1;'), dois = arquivo('20990101000001_dois.sql', 'select 2;');
+  const resumoDe = a => planejar({ arquivos: [a], registradas: new Map() }).pendentes[0].sha256;
+  assert.throws(() => planejar({ arquivos: [um, dois], registradas: new Map([[dois.nome, resumoDe(dois)]]) }), /mais antiga/);
+  assert.throws(() => planejar({ arquivos: [um], registradas: new Map([[dois.nome, resumoDe(dois)]]) }), /sumiu/);
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'banco-'));
+  try {
+    fs.writeFileSync(path.join(pasta, '20990101000000_Nome-torto.sql'), 'select 1;');
+    assert.throws(() => lerMigrations(pasta), /nome fora do padrão/);
+  } finally { fs.rmSync(pasta, { recursive: true, force: true }); }
+});
+
+test('nenhuma migration nova entra com data anterior ao corte (seria ignorada para sempre)', () => {
+  const antigas = lerMigrations(path.join(RAIZ, 'supabase/migrations')).filter(a => a.nome.slice(0, 14) <= ATE_AQUI_A_MAO);
+  assert.equal(antigas.length, 61);
+});
+
 /* ======================= quem consegue rodar ======================= */
 test('o workflow só roda depois da CI verde da main, e a senha só entra no passo que aplica', () => {
   const y = ler('.github/workflows/banco.yml').replace(/\r\n/g, '\n');
@@ -173,6 +272,19 @@ test('o workflow só roda depois da CI verde da main, e a senha só entra no pas
   assert.match(y, /npm ci --ignore-scripts/);
   assert.ok(y.indexOf('secrets.BANCO_SENHA') > y.indexOf('npm ci'), 'a instalação roda sem a senha');
   for (const uso of y.match(/uses: .+/g)) assert.match(uso, /@[0-9a-f]{40} /, 'action fixada por SHA: ' + uso);
+});
+
+test('o workflow só aplica a ponta da main, à mão só confere, e o título diz o commit', () => {
+  const y = ler('.github/workflows/banco.yml').replace(/\r\n/g, '\n');
+  assert.ok(y.includes("\nrun-name: Banco ${{ github.event_name == 'workflow_dispatch' && 'conferir' || 'aplicar' }} ${{ github.event.workflow_run.head_sha || github.sha }}\n"));
+  assert.match(y, /fetch-depth: 0/);
+  const trava = y.indexOf('test "$SHA" = "$(git rev-parse refs/remotes/origin/main)"');
+  assert.ok(trava > 0 && trava < y.indexOf('npm ci'), 'confere a ponta da main antes de rodar código do repositório');
+  assert.doesNotMatch(y, /inputs/);
+  // a fila é do job: no topo, um run pulado (PR de fork) cancelaria o que está esperando a vez
+  assert.doesNotMatch(y, /^concurrency:/m);
+  assert.match(y, /\n {4}concurrency:\n {6}group: banco-producao\n {6}cancel-in-progress: false\n/);
+  assert.ok(y.includes("MODO: ${{ github.event_name == 'workflow_dispatch' && 'conferir' || 'aplicar' }}"));
 });
 
 test('a conexão exige o certificado da Supabase', () => {
