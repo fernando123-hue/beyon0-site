@@ -165,6 +165,12 @@
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate
 
+# as cenas do mini: js/mini-cenas.js baixa os pedaços sob demanda, sem ?v; são um motor só, repartido, e versões
+# misturadas quebram. A regra pega "mini-cenas-<pedaço>"; o carregador (mini-cenas.js, com ?v no HTML) fica fora dela.
+/js/mini-cenas-*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
 # o leitor do mapa vivo, fase 1a (js/orcamento-reacao.js o baixa sob demanda, sem ?v): nunca leitor velho com página nova
 /js/mapa-vivo-ler.js
   ! Cache-Control
