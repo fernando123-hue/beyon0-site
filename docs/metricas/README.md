@@ -37,16 +37,13 @@ O site mede a si mesmo, sem Google e sem cookies, e liga **cada conversa no What
 | `supabase/migrations/20261006120100_metricas.sql` | as duas tabelas, no esquema `metricas` |
 | `docs/testes/metricas.test.mjs` | `npm run testar` |
 
-## Para ligar (uns 20 minutos)
+## Ligada desde 2026-12-08
 
-Antes: os bloqueios de `docs/google-ads/README.md` seção 0 valem aqui também. O plano grátis da Vercel não permite uso comercial.
+`js/metricas.js` está com `ativo: true`. O site roda num Worker da Cloudflare: `/api/evento` e `/api/painel` usam as variáveis `SUPABASE_URL`, `SUPABASE_CHAVE_SECRETA` e `PAINEL_CHAVE` do Worker de produção, e as tabelas ficam no esquema `metricas` (docs/fundacao/02-OPERACAO.md). O Worker de prévias grava no banco de ensaio, então as prévias não sujam os números. Nenhuma chave entra no código.
 
-1. Monte o banco seguindo **docs/fundacao/02-OPERACAO.md** (Supabase em São Paulo, as migrations de supabase/migrations, o esquema metricas exposto na API e as variáveis na Vercel). As métricas vivem no esquema `metricas`, que só o backend acessa.
-2. Confirme na Vercel, **só no ambiente Production**, as variáveis `SUPABASE_URL`, `SUPABASE_CHAVE_SECRETA` e `PAINEL_CHAVE`. Assim as prévias não sujam os números. Guarde a `PAINEL_CHAVE` num gerenciador de senhas.
-3. Em `js/metricas.js`, troque `ativo: false` por `ativo: true`. Publique.
-4. Abra `/painel` no seu celular e no seu computador e entre com a chave. Deixe marcado "Não contar as minhas visitas neste aparelho".
+Em cada aparelho do dono: abrir `/painel`, entrar com a chave e deixar marcado "Não contar as minhas visitas neste aparelho".
 
-Nenhuma chave entra no código: elas ficam só nas variáveis da Vercel (e no Infisical, na próxima fase).
+Para desligar: `ativo: false` e publicar.
 
 ## A rotina (5 minutos por semana)
 
