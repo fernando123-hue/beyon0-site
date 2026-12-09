@@ -17,7 +17,7 @@ const texto = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/
 const casa = (re, v) => typeof v === 'string' && re.test(v);
 /* campanha, termo e fonte vêm da URL de quem mandou o link: um e-mail ou telefone ali seria dado pessoal sem aceite */
 /* sem DDD: celular começa em 9 e fixo em 2 a 5; "2025-2026" é intervalo de anos de campanha, não telefone */
-const PESSOAL = /@|\d{8,}|\(?\d{2}\)?[\s._\/-]{0,2}(9[\s._\/-]?)?\d{4}[\s._\/-]?\d{4}|9\d{4}[._\/-]\d{4}|(?!20[23]\d-)[2-5]\d{3}[_-]\d{4}/;
+const PESSOAL = /@|\d{8,}|\(?\d{2}\)?[\s._\/-]{0,2}(9[\s._\/-]?)?\d{4}[\s._\/-]{0,3}\d{4}|9\d{4}[._\/-]\d{4}|(?!20[23]\d[_-])[2-5]\d{3}[_-]\d{4}/;
 export const rotuloLivre = (v, max) => { const t = texto(v, max); return t && !PESSOAL.test(t) ? t : ''; };
 const inteiro = (v, min, max) => (Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : null);
 const rotulo = v => (casa(ROTULO, v) ? v : null);

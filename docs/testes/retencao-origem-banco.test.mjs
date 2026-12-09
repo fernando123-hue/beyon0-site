@@ -81,3 +81,13 @@ test('excluir a pedido: contato que só tinha o código da visita não derruba a
   assert.deepEqual(await rpc('vendas_esquecer_visita', { org_slug: 'beyon-zero', codigo: 'RRRRR' }), { registros: 1 });
   assert.deepEqual(await um('select nome, codigo_visita from app.leads where id = $1', [id]), { nome: '[apagado]', codigo_visita: null });
 });
+
+test('excluir a pedido não toca no contato que já não tinha origem nenhuma', async () => {
+  const velha = await conversa('TTTTT', { diasParada: 400, comLead: true });
+  await db.exec('alter table app.leads disable trigger user');
+  await db.query('update app.leads set codigo_visita = null, termo = null, campanha = null where id = $1', [velha.lead]);
+  await db.exec('alter table app.leads enable trigger user');
+  const antes = (await um('select updated_at::text as t from app.leads where id = $1', [velha.lead])).t;
+  assert.deepEqual(await rpc('vendas_esquecer_visita', { org_slug: 'beyon-zero', codigo: 'TTTTT' }), { registros: 1 });
+  assert.equal((await um('select updated_at::text as t from app.leads where id = $1', [velha.lead])).t, antes);
+});

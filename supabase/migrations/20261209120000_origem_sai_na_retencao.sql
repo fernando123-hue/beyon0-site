@@ -115,7 +115,8 @@ begin
   update app.leads l set codigo_visita = null, termo = null, campanha = null,
     -- (quem só tinha o código ficaria sem nada que o identifique, e a tabela não aceita)
     nome = case when num_nonnulls(l.nome, l.email, l.telefone) = 0 then ''[apagado]'' else l.nome end
-  where l.org_id = v_org and (l.codigo_visita = v_codigo
+  where l.org_id = v_org and (l.codigo_visita is not null or l.termo is not null or l.campanha is not null)
+    and (l.codigo_visita = v_codigo
     or exists (select 1 from app.conversas c where c.org_id = v_org and c.lead_id = l.id and c.codigo_visita = v_codigo));
   get diagnostics v_leads = row_count;
   update app.conversas c set codigo_visita = null, termo = null, campanha = null
