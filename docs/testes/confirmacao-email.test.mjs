@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import { montarLocal } from '../banco-local.mjs';
 import { atender } from '../../api/vendas.mjs';
 import { receber } from '../../api/pagamentos.mjs';
+import { avisarDonoPagamento } from '../../api/_aviso.mjs';
+import { rotear } from '../../cloudflare/rotas.mjs';
 import { criarSimulada } from '../../api/_ia/simulado.mjs';
 import { configPagamentos } from '../../api/_pagamentos/config.mjs';
 import { criarServicoPagamentos, validarPagador } from '../../api/_pagamentos/servico.mjs';
@@ -158,7 +160,7 @@ function navegador(servico, env = {}) {
     }), env, metodo, deps);
     return { status: r.status, corpo: await r.json() };
   };
-  return { chamar, async iniciar() { const r = await chamar('POST', 'sessao', {}); token = r.corpo.token; return r.corpo; } };
+  return { chamar, token: () => token, async iniciar() { const r = await chamar('POST', 'sessao', {}); token = r.corpo.token; return r.corpo; } };
 }
 /* até o Pix gerado (sinal de R$ 3.340: institucional 7900 + agendamento 450, 40%) */
 async function ateOPix(servico) {
@@ -454,4 +456,81 @@ test('(T4, revisão técnica) as confirmações com link não comem o orçamento
   const r = await comLog(() => servico.reconciliar({ orcamento: 20, varrerDias: 0 }));
   assert.ok(r.r.confirmacoes >= 1, JSON.stringify(r.r));
   assert.ok(chamadas.includes('desistencia_pendentes'), 'sobrou orçamento para as desistências: ' + chamadas.join(','));
+});
+
+/* ======================= o e-mail AO DONO da entrada paga (08/12): um só, por qualquer porta ======================= */
+class EmailFalso { constructor(de, para, bruto) { Object.assign(this, { de, para, bruto }); } }
+const corpoDoEmail = bruto => Buffer.from(bruto.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+/* o serviço com o canal do dono DE VERDADE (api/_aviso.mjs), só o send é de mentira */
+function donoComCanal({ falha = false } = {}) {
+  const enviados = [];
+  const env = { AVISO_PARA: 'dono@exemplo.com', AVISO_EMAIL: { send: async m => { enviados.push(m); if (falha) throw new Error('canal fora'); } } };
+  const servico = criarServicoPagamentos({ banco: local.rpc, cfg, avisar: a => avisarDonoPagamento(env, a, { EmailMessage: EmailFalso }) });
+  return { servico, enviados };
+}
+const codigoDoPedido = async c => (await local.db.query('select codigo from app.pedidos where conversa_id = $1', [c])).rows[0].codigo;
+/* as três portas que confirmam um pagamento */
+const PORTAS = {
+  'o aviso do Mercado Pago': ({ servico, t }) => aviso(servico, t.provedor_order_id),
+  'a consulta da página do cliente': async ({ n, c, t }) => {
+    await local.db.query("update app.tentativas_pagamento set consultada_em = now() - interval '1 minute' where id = $1", [t.id]);
+    await n.chamar('GET', 'pagamento', undefined, { query: '&conversa=' + c });
+  },
+  'a reconciliação do cron': ({ servico }) => servico.reconciliar({})
+};
+
+for (const [primeira, confirmar] of Object.entries(PORTAS)) {
+  test(`o dono recebe UM e-mail por entrada paga: ${primeira} chega primeiro e as outras repetem a mesma confirmação`, async () => {
+    const { servico, enviados } = donoComCanal();
+    const x = { servico, ...(await ateOPix(servico)) };
+    const codigo = await codigoDoPedido(x.c);
+    const meus = () => enviados.map(m => corpoDoEmail(m.bruto)).filter(corpo => corpo.includes(codigo));
+    assert.equal(meus().length, 0, 'nada antes de pagar');
+    sim.pagarPix(x.t.provedor_order_id);
+    await confirmar(x);
+    assert.equal((await pagamentoDe(x.c)).status, 'pago');
+    assert.equal(meus().length, 1, 'a primeira porta avisa');
+    for (const repetir of Object.values(PORTAS)) { await repetir(x); await repetir(x); }
+    assert.deepEqual(meus(), ['Pedido ' + codigo + ': a entrada foi paga.\n\nAbra o painel: https://beyonzero.com.br/painel\n\n(Aviso automático do site. O conteúdo fica só no painel.)']);
+  });
+}
+
+test('o canal do dono falhando não mexe no pagamento: o Mercado Pago recebe 200, a entrada fica paga e não há segunda tentativa', async () => {
+  const { servico, enviados } = donoComCanal({ falha: true });
+  const { c, t } = await ateOPix(servico);
+  sim.pagarPix(t.provedor_order_id);
+  const { r } = await comLog(() => aviso(servico, t.provedor_order_id));
+  assert.equal(r.status, 200);
+  assert.equal((await pagamentoDe(c)).status, 'pago');
+  await comLog(() => aviso(servico, t.provedor_order_id));
+  assert.equal(enviados.length, 1);
+});
+
+test('o webhook pela rota do Worker: o aviso ao dono vai para o waitUntil, depois da resposta', async () => {
+  const { t } = await ateOPix(servicoCom(null));
+  sim.pagarPix(t.provedor_order_id);
+  const a = sim.aviso(t.provedor_order_id), aoFundo = [];
+  const { r, linhas } = await comLog(async () => {
+    const resposta = await rotear(new Request(BASE + '/api/pagamentos' + a.query, { method: 'POST', headers: a.cabecalhos, body: a.corpo }), {}, { waitUntil: p => aoFundo.push(p) });
+    await Promise.all(aoFundo);
+    return resposta;
+  });
+  assert.equal(r.status, 200);
+  assert.equal(aoFundo.length, 1, 'o envio foi entregue ao waitUntil');
+  assert.ok(linhas.some(l => l.includes('entrada_paga')), 'sem canal neste teste, o log diz qual aviso não saiu: ' + linhas.join(' | '));
+});
+
+test('a consulta da página pela rota do Worker (GET): o cliente também não espera o e-mail do dono, que vai para o waitUntil', async () => {
+  const { n, c, t } = await ateOPix(servicoCom(null));
+  sim.pagarPix(t.provedor_order_id);
+  await local.db.query("update app.tentativas_pagamento set consultada_em = now() - interval '1 minute' where id = $1", [t.id]);
+  const aoFundo = [];
+  const { r, linhas } = await comLog(async () => {
+    const resposta = await rotear(new Request(BASE + '/api/vendas?acao=pagamento&conversa=' + c, { headers: { authorization: 'Bearer ' + n.token() } }), {}, { waitUntil: p => aoFundo.push(p) });
+    await Promise.all(aoFundo);
+    return resposta;
+  });
+  assert.equal(r.status, 200);
+  assert.ok(linhas.some(l => l.includes('entrada_paga')), 'a consulta confirmou e tentou avisar: ' + linhas.join(' | '));
+  assert.equal(aoFundo.length, 1, 'o envio foi entregue ao waitUntil');
 });

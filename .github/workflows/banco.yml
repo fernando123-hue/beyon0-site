@@ -1,0 +1,63 @@
+# Aplica no banco de PRODUÇÃO as migrations que já estão na main (dono, 08/12/2026: "Monta"). Antes, o agente colava o
+# arquivo no SQL Editor e alguém clicava em Run. Regras e o que continua sendo do dono: docs/PROCESSO.md, passo 5.
+#
+# Quem consegue a senha: só este job, no ambiente "producao-banco", que o GitHub libera APENAS para a main
+# (Settings → Environments → producao-banco → Deployment branches). Um workflow alterado num ramo não a lê.
+# O repositório é público: o script nunca escreve no registro a mensagem do banco (scripts/banco/aplicar.mjs).
+name: Banco
+# o título diz o modo e o commit conferido: é o que a promoção exige (docs/PROCESSO.md, passo 5)
+run-name: Banco ${{ github.event_name == 'workflow_dispatch' && 'conferir' || 'aplicar' }} ${{ github.event.workflow_run.head_sha || github.sha }}
+
+on:
+  # depois da CI da main, e só se ela passou inteira (com a mutação)
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # à mão, sempre a partir da main, e só confere (sai vermelho se faltar algo). Repetir uma aplicação: gh run rerun
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aplicar:
+    name: Migrations no banco de produção
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: producao-banco
+    # a fila é do job: no topo do arquivo, um run pulado (PR de fork) cancelaria o que está esperando a vez
+    concurrency:
+      group: banco-producao
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # o MESMO commit que a CI aprovou
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # antes de rodar qualquer coisa do repositório: o commit tem de ser a ponta do RAMO main (uma tag chamada "main"
+      # passa nos filtros acima; um run antigo repetido aplicaria arquivo que já mudou)
+      - name: Só a ponta da main
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: test "$SHA" = "$(git rev-parse refs/remotes/origin/main)"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Instalar (sem scripts e sem a senha)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Aplicar o que falta
+        env:
+          BANCO_SENHA: ${{ secrets.BANCO_SENHA }}
+          MODO: ${{ github.event_name == 'workflow_dispatch' && 'conferir' || 'aplicar' }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: node scripts/banco/aplicar.mjs

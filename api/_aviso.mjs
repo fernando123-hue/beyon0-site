@@ -1,7 +1,7 @@
 /* ==========================================================================
    O AVISO AO DONO. Um só lugar para quem manda: os avisos de "pedido novo na fila", "recado novo", "fila cheia" e os do
-   atendente (api/_vendas, api/atendente.mjs), o e-mail do vigia (avisarDonoLinhas, api/_vigia/rondar.mjs) e o do estorno,
-   da contestação e do restante pago (avisarDonoPagamento, api/_pagamentos/servico.mjs).
+   atendente (api/_vendas, api/atendente.mjs), o e-mail do vigia (avisarDonoLinhas, api/_vigia/rondar.mjs) e o da entrada
+   paga, do estorno, da contestação e do restante pago (avisarDonoPagamento, api/_pagamentos/servico.mjs).
    CANAL HOJE: e-mail pelo binding send_email da Cloudflare (AVISO_EMAIL), de avisos@ do domínio para AVISO_PARA (wrangler.jsonc,
    só produção). Dono, 10/11/2026: "Primeiro e mail até termos o APP, depois disso exclua o email e mantenha apenas no
    APP" — quando o app do dono com push existir, este canal SAI (e o binding também).
@@ -99,7 +99,7 @@ export async function avisarDono(env, tipo, deps = {}) {
   return saiu;
 }
 
-/* O AVISO DE PAGAMENTO NA HORA (decisão do dono, 19/11): o estorno, o estorno parcial e a contestação de uma parcela bloqueiam a entrega
+/* O AVISO DE PAGAMENTO NA HORA (decisão do dono, 19/11; a entrada paga entrou em 08/12): o estorno, o estorno parcial e a contestação de uma parcela bloqueiam a entrega
    (supabase/migrations/20261119120000_seguranca_pagamentos.sql) e o dono sabe NA HORA, não só na rotina do dia seguinte; e o restante pago avisa
    que o site pode ir ao ar (a ordem nova: ele só vai ao ar com o restante pago). O alerta vem do banco (app.pagamentos_aplicar): { codigo, evento,
    parcela }. O texto é FIXO por evento e parcela; o único dado é o código do pedido (BZ-…), conferido pelo MESMO formato do banco (app.pedidos):
@@ -116,6 +116,8 @@ export function textoDoAvisoDePagamento(alerta) {
   const evento = alerta && alerta.evento, parcela = Object.hasOwn(PARCELAS, String(alerta && alerta.parcela)) ? alerta.parcela : 'entrada';
   const codigo = typeof (alerta && alerta.codigo) === 'string' && CODIGO_PEDIDO.test(alerta.codigo) ? alerta.codigo : null;
   const pedido = codigo ? 'pedido ' + codigo : 'um pedido';
+  /* (08/12) a entrada paga: só com a parcela dita pelo banco; o padrão "entrada" da linha de cima não vale aqui */
+  if (evento === 'entrada_paga') return alerta.parcela !== 'entrada' ? null : codigo ? 'Pedido ' + codigo + ': a entrada foi paga.' : 'Uma entrada foi paga.';
   if (evento === 'restante_pago_bloqueada') return 'URGENTE: ' + pedido + ': o restante foi pago, mas a entrega está bloqueada. O site não vai ao ar até você resolver: veja o Mercado Pago e o painel.';
   if (evento === 'restante_pago') return (codigo ? 'Pedido ' + codigo : 'Um pedido') + ': o restante foi pago. O site já pode ir ao ar: ponha no ar pelo painel e mande o aviso ao cliente.';
   /* (20/11) a desistência do cliente dentro dos 7 dias: a entrada volta pelo Pix; o pedido é encerrado em seguida (o dono não precisa fazer nada, salvo se o encerramento não sair) */

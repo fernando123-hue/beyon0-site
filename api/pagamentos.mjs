@@ -35,15 +35,17 @@ export const GET = request => receber(request, process.env);
 /* aviso com assinatura válida de uma order que o MP ainda não devolve (consistência eventual): pede reenvio por até 6 h */
 const REENVIO_ORDER_NAO_LEGIVEL_MS = 6 * 3600e3;
 
-export async function receber(request, env, deps = {}) {
+/* ctx: o do Worker (cloudflare/rotas.mjs); o waitUntil dele leva o e-mail ao dono para depois da resposta. No cron e no local não há */
+export async function receber(request, env, deps = {}, ctx) {
   const query = new URL(request.url).searchParams;
   const acao = query.get('acao');
   if (acao !== 'reconciliar' && freio(ipDe(request))) return json({ erro: 'Muitas requisições.' }, 429);
   const banco = deps.banco || criarTransporte(env);
   const cfg = deps.cfg || configPagamentos(env);
   if (!banco || !cfg.ativo) { console.error('[pagamentos] desligado:', cfg.motivo || 'sem banco'); return json({ erro: 'Indisponível.' }, 503); }
-  /* (19/11) o estorno, a contestação e o restante pago avisam o dono NA HORA (api/_aviso.mjs: só o código do pedido e o evento) */
-  const servico = deps.servico || criarServicoPagamentos({ banco, cfg, confirmacao: confirmacaoDoAmbiente(env), avisar: alerta => avisarDonoPagamento(env, alerta) });
+  /* (19/11, e a entrada paga em 08/12) a entrada paga, o estorno, a contestação e o restante pago avisam o dono NA HORA (api/_aviso.mjs: só o código do pedido e o evento) */
+  const segundoPlano = ctx && typeof ctx.waitUntil === 'function' ? p => ctx.waitUntil(p) : null;
+  const servico = deps.servico || criarServicoPagamentos({ banco, cfg, confirmacao: confirmacaoDoAmbiente(env), segundoPlano, avisar: alerta => avisarDonoPagamento(env, alerta) });
 
   if (acao === 'reconciliar') return reconciliar(request, cfg, servico);
   if (acao === 'simular') return simular(request, cfg, env, deps);

@@ -11,7 +11,7 @@ import { validarBase, HOSTS_VERCEL } from './direcoes.mjs';
 import { hostDoStaging } from '../docs/acesso.mjs';
 import { LIMITES } from '../api/_entrega/alarmes.mjs';
 
-/* a ordem de aplicação no Supabase real: 3b-1 (1), 3b-2 (4), 3b-3 (5), a correção do aviso "no ar" (1, de 28/10), os recados (1, de 29/10), a confirmação automática (1, de 30/10), o atendente (1, de 30/10) o modo sombra do JEV (1, de 10/11), o WhatsApp do recado (1, de 10/11) a versão do aceite do pedido na conversa (1, de 13/11) a memória do vigia (1, de 15/11), a confirmação da entrada por e-mail (1, de 15/11) a segurança dos pagamentos na entrega (1, de 19/11: reembolso bloqueia a entrega, o restante na aprovação, o ar só com ele pago), a desistência do cliente (1, de 20/11) o link do pedido no e-mail da confirmação (1, de 26/11) e o disjuntor que ignora as reações do Mapa vivo (1, de 27/11); depois vêm as de WhatsApp, os avisos automáticos e o encerrar por restante não pago (07/12). Um teste confere esta lista com a pasta supabase/migrations */
+/* a ordem de aplicação no Supabase real: 3b-1 (1), 3b-2 (4), 3b-3 (5), a correção do aviso "no ar" (1, de 28/10), os recados (1, de 29/10), a confirmação automática (1, de 30/10), o atendente (1, de 30/10) o modo sombra do JEV (1, de 10/11), o WhatsApp do recado (1, de 10/11) a versão do aceite do pedido na conversa (1, de 13/11) a memória do vigia (1, de 15/11), a confirmação da entrada por e-mail (1, de 15/11) a segurança dos pagamentos na entrega (1, de 19/11: reembolso bloqueia a entrega, o restante na aprovação, o ar só com ele pago), a desistência do cliente (1, de 20/11) o link do pedido no e-mail da confirmação (1, de 26/11) e o disjuntor que ignora as reações do Mapa vivo (1, de 27/11); depois vêm as de WhatsApp, os avisos automáticos o encerrar por restante não pago (07/12) e o aviso ao dono da entrada paga (08/12). Um teste confere esta lista com a pasta supabase/migrations */
 export const MIGRATIONS = [
   '20261022120000_pr3b1_entrada.sql',
   '20261023120000_pr3b2_entrega.sql', '20261023120100_pr3b2_material.sql', '20261023120200_pr3b2_link_pedido.sql', '20261023120300_pr3b2_dono.sql',
@@ -22,7 +22,8 @@ export const MIGRATIONS = [
   '20261126120000_link_no_email.sql', '20261127120000_disjuntor_sem_reacao.sql', '20261129120000_whatsapp.sql',
   '20261130120000_whatsapp_aceite.sql',
   '20261204120000_avisos_automaticos.sql',
-  '20261207120000_encerrar_por_restante.sql'
+  '20261207120000_encerrar_por_restante.sql',
+  '20261208120000_aviso_entrada_paga.sql'
 ];
 /* o endereço do envio assinado, token inteiro; o grupo 1 é o projeto */
 const SUPABASE_EXATO = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/storage\/v1\/object\/upload\/sign\/$/;

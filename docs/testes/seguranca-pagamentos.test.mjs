@@ -267,3 +267,48 @@ test('S2 (re-revisão): se o provedor responde "conflito" ao cancelar (o Pix foi
   assert.deepEqual(consultas, [ORDER, PIX_DO_RESTANTE.order], 'reconsultou a order do restante');
   assert.deepEqual(aplicadas, [ORDER, PIX_DO_RESTANTE.order], 'e aplicou o retrato dela (o banco decide: paga com a entrega bloqueada)');
 });
+
+/* ---------- a ENTRADA paga também avisa o dono (08/12), e ninguém espera o e-mail ---------- */
+const ENTRADA = Object.freeze({ codigo: 'BZ-ACDEF', evento: 'entrada_paga', parcela: 'entrada' });
+
+test('entrada paga: texto fixo, com o código quando há; com outra parcela (ou sem ela) nada sai dizendo "entrada"', () => {
+  assert.equal(textoDoAvisoDePagamento(ENTRADA), 'Pedido BZ-ACDEF: a entrada foi paga.');
+  assert.equal(textoDoAvisoDePagamento({ evento: 'entrada_paga', parcela: 'entrada' }), 'Uma entrada foi paga.');
+  assert.equal(textoDoAvisoDePagamento({ ...ENTRADA, codigo: 'Ana\r\nBcc: x@y.com' }), 'Uma entrada foi paga.');
+  for (const parcela of ['restante', 'saldo', 'sinal', '__proto__', undefined]) {
+    assert.equal(textoDoAvisoDePagamento({ ...ENTRADA, parcela }), null, String(parcela));
+  }
+});
+
+test('com o segundo plano (waitUntil), um aviso que nunca responde não segura a confirmação do pagamento', async () => {
+  const aoFundo = [];
+  const banco = async nome => (nome === 'pagamentos_aplicar' ? { aplicado: 'aprovada', alerta: ENTRADA } : {});
+  const servico = criarServicoPagamentos({ banco, cfg, provedor: mp, avisar: () => new Promise(() => {}), segundoPlano: p => aoFundo.push(p) });
+  let relogio;
+  const r = await Promise.race([servico.processarAviso({ orderId: ORDER }), new Promise(ok => { relogio = setTimeout(() => ok('presa no e-mail'), 500); })]);
+  clearTimeout(relogio);
+  assert.notEqual(r, 'presa no e-mail', 'a confirmação ficou esperando o e-mail do dono');
+  assert.equal(r.aplicado, 'aprovada');
+  assert.equal(aoFundo.length, 1, 'o envio foi entregue ao segundo plano');
+});
+
+test('no segundo plano, o aviso que falha não vira rejeição solta, e um waitUntil que lança não derruba o pagamento', async () => {
+  const banco = async nome => (nome === 'pagamentos_aplicar' ? { aplicado: 'aprovada', alerta: ENTRADA } : {});
+  const erros = console.error; console.error = () => {};
+  try {
+    const aoFundo = [];
+    const comFalha = criarServicoPagamentos({ banco, cfg, provedor: mp, avisar: async () => { throw new Error('send falhou'); }, segundoPlano: p => aoFundo.push(p) });
+    assert.equal((await comFalha.processarAviso({ orderId: ORDER })).aplicado, 'aprovada');
+    await assert.doesNotReject(aoFundo[0]);
+    const semFundo = criarServicoPagamentos({ banco, cfg, provedor: mp, avisar: async () => true, segundoPlano: () => { throw new TypeError('Illegal invocation'); } });
+    assert.equal((await semFundo.processarAviso({ orderId: ORDER })).aplicado, 'aprovada');
+  } finally { console.error = erros; }
+});
+
+test('as duas portas que criam o serviço entregam o segundo plano: nem o Mercado Pago nem o cliente esperam o e-mail do dono', async () => {
+  const fs = await import('node:fs');
+  for (const f of ['api/pagamentos.mjs', 'api/vendas.mjs']) {
+    const fonte = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+    assert.match(fonte, /criarServicoPagamentos\(\{[^}]*\bsegundoPlano, avisar: /, f);
+  }
+});
