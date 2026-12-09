@@ -101,6 +101,12 @@ test('privacidade: o código da visita e o aceite do Google falam do recado e do
   assert.doesNotMatch(p, /mensagem pronta do WhatsApp|clicou para conversar no WhatsApp|apagar o código antes de enviar/);
 });
 
+/* dono, 08/12: com a contagem ligada, o código que vai no link do exemplo, da resposta e da indicação passa a ser guardado */
+test('privacidade: o item das métricas avisa do código no link que mandamos, da campanha e do termo', () => {
+  const item = pagina('privacidade.html').match(/<li><strong>Métricas do próprio site \(sem cookies\):<\/strong>[\s\S]*?<\/li>/)[0];
+  assert.ok(item.includes('Se você chega por um link que mandamos (o do exemplo de site, o de uma resposta nossa ou o de uma indicação), o endereço leva um código. Com ele sabemos de qual negócio ou indicação veio a visita. Guardamos também o nome da campanha e o termo de busca que vierem no endereço.'), 'a frase aprovada do link, palavra por palavra');
+});
+
 test('privacidade: as frases do "não guarda" excetuam o recado, que fica guardado no banco', () => {
   const p = pagina('privacidade.html');
   assert.ok(p.includes('Fora do orçamento (página /orcamento) e do recado, este site não guarda o que você escreve'), 'a frase aprovada do resumo');

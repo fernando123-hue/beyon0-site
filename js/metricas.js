@@ -13,14 +13,14 @@
    - mede o caminho: seções vistas, até onde rolou, tempo com a aba à mostra,
      qual botão, o formulário (onde quem desiste parou) e se o Ouro aconteceu.
 
-   ENQUANTO CONFIG.ativo FOR false, NADA ACONTECE.
-   Ligar só depois do banco pronto (docs/metricas/README.md).
+   LIGADA em 2026-12-08 (dono), antes das animações novas, para haver o número de antes.
+   Com CONFIG.ativo false, nada acontece (docs/metricas/README.md).
    O aparelho do dono não conta: o painel grava bz-nao-contar no navegador dele.
    ========================================================================== */
 (function () {
   'use strict';
   var CONFIG = {
-    ativo: false,
+    ativo: true,
     endpoint: '/api/evento',
   };
   if (!CONFIG.ativo || !navigator.sendBeacon || !window.crypto || !crypto.getRandomValues) return;
