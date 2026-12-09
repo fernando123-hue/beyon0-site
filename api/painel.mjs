@@ -184,7 +184,13 @@ export async function mudar(request, env, deps = {}) {
     catch (e) { return e && e.codigo === 'P0002' ? json({ erro: 'Alerta não encontrado.' }, 404) : json({ erro: 'Não deu para salvar agora.' }, 500); }
   }
   if (bruto && bruto.excluir === true && CODIGO.test(String(bruto.codigo))) {
-    try { return (await db.apagarContato(bruto.codigo)) ? json({ ok: true, excluido: bruto.codigo }) : json({ erro: 'Código não encontrado.' }, 404); }
+    try {
+      /* o mesmo código fica junto da conversa do orçamento: sai lá primeiro (se falhar, nada foi apagado e repetir resolve) */
+      const rpc = criarTransporte(env);
+      const noOrcamento = rpc ? (await rpc('vendas_esquecer_visita', { org_slug: ORG, codigo: bruto.codigo })).registros : 0;
+      const nasMetricas = await db.apagarContato(bruto.codigo);
+      return nasMetricas || noOrcamento ? json({ ok: true, excluido: bruto.codigo }) : json({ erro: 'Código não encontrado.' }, 404);
+    }
     catch (e) { console.error('[metricas] painel excluir:', e.message); return json({ erro: 'Não deu para excluir agora.' }, 500); }
   }
   const pedido = validarMudanca(bruto);

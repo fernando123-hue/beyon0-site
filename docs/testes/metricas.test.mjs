@@ -245,3 +245,17 @@ test('origem: telefone escrito de qualquer jeito não passa, código e nome de c
   for (const t of ['(11) 98765-4321', '11 9 8765 4321', '98765-4321', '+55 (21) 3333-4444', '3333-4444', '11987654321', 'maria@exemplo.com']) assert.equal(rotuloLivre(t, 80), '', t);
   for (const t of ['a1b2c3d4', 'sites-rj-2026', 'black friday 2026', 'criação de site', 'promo 10-12']) assert.equal(rotuloLivre(t, 80), t, t);
 });
+
+test('excluir pelo painel limpa também o orçamento, e quem só tem registro lá responde ok', async () => {
+  const chamadas = [], salvo = globalThis.fetch;
+  globalThis.fetch = async (url, opcoes) => {
+    const u = String(url);
+    if (u.includes('/rpc/vendas_esquecer_visita')) { chamadas.push(JSON.parse(opcoes.body).p); return new Response('{"registros":1}', { status: 200, headers: { 'content-type': 'application/json' } }); }
+    return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const env = { PAINEL_CHAVE: CHAVE, SUPABASE_URL: 'https://falso.supabase.co', SUPABASE_CHAVE_SECRETA: 'sb_secret_teste' };
+    assert.equal((await mudar(marcar({ codigo: 'QQQQQ', excluir: true }), env)).status, 200);
+    assert.deepEqual(chamadas.map(p => p.codigo), ['QQQQQ']);
+  } finally { globalThis.fetch = salvo; }
+});
