@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ENVIAR PELA API OFICIAL DA META (Cloud API, Graph API). AINDA SEM LIGAÇÃO: nada no Worker o importa até o PR da porta.
+   ENVIAR PELA API OFICIAL DA META (Cloud API, Graph API). Quem o liga é a porta (api/whatsapp.mjs), que só abre com o canal configurado e ligado pelo dono.
    POST https://graph.facebook.com/<versão>/<phone_number_id>/messages, Authorization: Bearer <token>, corpo
    { messaging_product: "whatsapp", to, type: "text", text: { body } }. Confira a versão vigente na doc da Meta antes de ligar
    (VERSAO_GRAPH): o ensaio com o número de teste prova o formato.

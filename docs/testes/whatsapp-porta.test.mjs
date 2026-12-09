@@ -1,12 +1,12 @@
 /* A PORTA DO WHATSAPP PELA API OFICIAL DA META (api/whatsapp.mjs + a linha em cloudflare/rotas.mjs).
    Provas: oculta (404 igual a rota inexistente) com qualquer peça da configuração faltando; verificação do webhook (GET); assinatura sobre o
-   corpo cru; só mensagem recebida do nosso número; repetido; 200 rápido com o trabalho no waitUntil; reenvio da Meta passa se o trabalho
-   lançar; teto de corpo e freio por IP; o log nunca leva número, texto, id nem corpo; o caminho de produção (sem processar injetado)
+   corpo cru; só mensagem recebida do nosso número; repetido; 200 rápido com o trabalho no waitUntil; id esquecido se o trabalho lançar;
+   teto de corpo (na fronteira, antes da assinatura, antes de ler) e freio por IP; log de assinatura falsa limitado; export legado fechado; o log nunca leva número, texto, id nem corpo; o caminho de produção (sem processar injetado)
    só fala com o banco e com a Graph API. npm run testar */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { receber, oculta, configuracao, LIMITE_BYTES } from '../../api/whatsapp.mjs';
+import { receber, oculta, configuracao, LIMITE_BYTES, GET, POST } from '../../api/whatsapp.mjs';
 import { criarRepetidos } from '../../api/_whatsapp/meta-entrada.mjs';
 import { VERSAO_GRAPH } from '../../api/_whatsapp/meta-envio.mjs';
 import { criarRoteador, ROTAS } from '../../cloudflare/rotas.mjs';
@@ -142,7 +142,7 @@ test('só mensagem RECEBIDA do NOSSO número entra: status, outro número, tipo 
   assert.equal(d.recebidas[0].semTexto, true);
 });
 
-test('repetido: o mesmo id no prazo vira 200 repetido e não trabalha de novo; se o trabalho LANÇAR, o id é esquecido e o reenvio da Meta passa', async () => {
+test('repetido: o mesmo id no prazo vira 200 repetido e não trabalha de novo; se o trabalho LANÇAR, o id é esquecido da memória (higiene) e o erro não vaza o número', async () => {
   const d = deps(), ctx = ctxFalso();
   const corpo = corpoDe([mensagem('wamid.R1')]);
   assert.equal((await receber(post(corpo), ENV, ctx, d)).status, 200);
@@ -157,10 +157,11 @@ test('repetido: o mesmo id no prazo vira 200 repetido e não trabalha de novo; s
   assert.equal(f.repetidos.tamanho(), 0, 'o id foi esquecido');
   assert.ok(f.linhas.some(l => l.includes('processar falhou')));
   assert.ok(!f.linhas.join('').includes(PESSOA), 'o erro não vaza o número');
-  f.processar = undefined;
+  /* o mesmo corpo assinado, de novo (um replay manual): não vira "repetido" sem nunca ter sido tratado */
   const ok = deps({ repetidos: f.repetidos });
   const r2 = await receber(post(corpoDe([mensagem('wamid.R2')])), ENV, ctxFalso(), ok);
   assert.deepEqual(await corpoDaResposta(r2), { status: 200, texto: '{"ok":true}' });
+  assert.equal(ok.recebidas.length, 1);
 });
 
 test('sem ctx.waitUntil (servidor local) o trabalho é esperado antes do 200', async () => {
@@ -170,21 +171,45 @@ test('sem ctx.waitUntil (servidor local) o trabalho é esperado antes do 200', a
   assert.equal(d.recebidas.length, 1);
 });
 
-test('teto de corpo: Content-Length ou corpo acima de LIMITE_BYTES = 413 antes da assinatura; um lote cheio (50 × 4096 caracteres) CABE', async () => {
+/* o JSON como a Meta pode mandar: tudo fora do ASCII com escape \uXXXX (6 bytes por unidade); a assinatura é sobre ESTES bytes */
+const escapado = obj => JSON.stringify(obj).replace(/[\u0080-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
+test('teto de corpo: um lote cheio no PIOR caso (50 × 4096 caracteres fora do ASCII, com escape \\uXXXX) CABE e é lido inteiro', async () => {
   const d = deps(), ctx = ctxFalso();
-  const grande = 'x'.repeat(LIMITE_BYTES + 1);
-  const comTamanho = post(grande, { cabecalhos: { 'content-length': String(grande.length) } });
-  assert.equal((await receber(comTamanho, ENV, ctx, d)).status, 413);
-  assert.equal((await receber(post(grande), ENV, ctx, d)).status, 413);
-  /* o pior lote legítimo: 50 mensagens de 4096 caracteres de 3 bytes (UTF-8) cada */
   const texto = '€'.repeat(4096);
-  const cheio = corpoDe(Array.from({ length: 50 }, (_, i) => mensagem('wamid.G' + i, texto)));
-  const cru = JSON.stringify(cheio);
-  assert.ok(Buffer.byteLength(cru) <= LIMITE_BYTES, 'o lote cheio tem ' + Buffer.byteLength(cru) + ' bytes, o teto é ' + LIMITE_BYTES);
+  const cru = escapado(corpoDe(Array.from({ length: 50 }, (_, i) => mensagem('wamid.G' + i, texto))));
+  assert.ok(cru.includes('\\u20ac'), 'o corpo do teste está escapado como o da Meta');
+  assert.ok(Buffer.byteLength(cru) > 1.2e6 && Buffer.byteLength(cru) <= LIMITE_BYTES, 'o lote cheio tem ' + Buffer.byteLength(cru) + ' bytes, o teto é ' + LIMITE_BYTES);
   const r = await receber(post(cru), ENV, ctx, d);
   assert.equal(r.status, 200);
   await Promise.all(ctx.fila);
   assert.equal(d.recebidas.length, 50);
+  assert.equal(d.recebidas[0].texto, texto, 'o texto escapado volta inteiro');
+});
+
+test('teto de corpo: a fronteira (exatamente LIMITE_BYTES passa, +1 não), o 413 vem ANTES da assinatura e o Content-Length grande recusa SEM ler o corpo', async () => {
+  const d = deps(), ctx = ctxFalso();
+  const assinadoErrado = tam => post('x'.repeat(tam), { assinatura: 'sha256=' + '0'.repeat(64) });
+  assert.equal((await receber(assinadoErrado(LIMITE_BYTES), ENV, ctx, d)).status, 401, 'no limite exato: lido e conferido (assinatura falsa = 401)');
+  assert.equal((await receber(assinadoErrado(LIMITE_BYTES + 1), ENV, ctx, d)).status, 413, 'um byte acima, com assinatura FALSA: 413, não 401 (o tamanho vem antes da assinatura)');
+  const semLer = { method: 'POST', url: 'https://beyonzero.com.br/api/whatsapp', headers: new Headers({ 'content-length': String(LIMITE_BYTES + 1), 'x-forwarded-for': ipNovo() }), arrayBuffer: async () => { throw new Error('o corpo não podia ser lido'); } };
+  assert.equal((await receber(semLer, ENV, ctx, d)).status, 413, 'Content-Length acima do teto: 413 antes de ler');
+  assert.equal(ctx.fila.length, 0);
+  assert.deepEqual(d.recebidas, []);
+});
+
+test('assinatura falsa em rajada: 401 em todas, mas só UMA linha de log por minuto', async () => {
+  const d = deps({ agora: T + 7 * 3600e3 });
+  for (let i = 0; i < 25; i++) assert.equal((await receber(post(corpoDe([mensagem('wamid.F' + i)]), { assinatura: 'sha256=' + 'f'.repeat(64) }), ENV, ctxFalso(), d)).status, 401);
+  assert.equal(d.linhas.filter(l => l.includes('recusado: assinatura')).length, 1);
+});
+
+test('o export legado (Vercel, sem o roteador): GET e POST chamados sem env respondem 404, nunca abrem a rota', async () => {
+  for (const f of [GET, POST]) {
+    const r = await f(post(corpoDe([mensagem('wamid.LG1')])));
+    assert.equal(r.status, 404);
+  }
+  assert.equal((await GET(get('hub.mode=subscribe&hub.verify_token=' + VERIFICACAO + '&hub.challenge=1'))).status, 404);
 });
 
 test('o roteador entrega o corpo CRU ao handler (a assinatura confere) e aplica o teto da rota: 413 sem ler além dele', async () => {
@@ -200,8 +225,10 @@ test('o roteador entrega o corpo CRU ao handler (a assinatura confere) e aplica 
     const r = await rotear(post(cru), ENV, ctx);
     assert.equal(r.status, 200, 'a assinatura sobre o corpo cru conferiu depois do roteador');
     await Promise.all(ctx.fila);
-    const grande = await rotear(post('x'.repeat(LIMITE_BYTES + 5)), ENV, ctxFalso());
-    assert.equal(grande.status, 413);
+    const grande = await rotear(post('x'.repeat(LIMITE_BYTES + 1)), ENV, ctxFalso());
+    assert.equal(grande.status, 413, 'o roteador recusa um byte acima do teto da rota');
+    const noLimite = await rotear(post('x'.repeat(LIMITE_BYTES), { assinatura: 'sha256=' + '0'.repeat(64) }), ENV, ctxFalso());
+    assert.equal(noLimite.status, 401, 'exatamente no teto o roteador entrega o corpo e a assinatura falsa é que barra');
     const verificacao = await rotear(get('hub.mode=subscribe&hub.verify_token=' + VERIFICACAO + '&hub.challenge=77'), ENV, ctxFalso());
     assert.deepEqual(await corpoDaResposta(verificacao), { status: 200, texto: '77' });
   } finally { globalThis.fetch = original; }

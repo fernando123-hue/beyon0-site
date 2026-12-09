@@ -85,11 +85,14 @@ test('o canal só RESPONDE: um único ponto liga a conversa da Meta ao Worker (a
   assert.ok(noPacote.some(f => f.endsWith('/api/whatsapp.mjs')), 'a rota nova está no pacote');
   /* quem importa o responder e os arquivos da Meta: só a porta */
   const importa = re => CODIGO_DO_SERVIDOR.filter(f => re.test(ler(f)));
-  assert.deepEqual(importa(/(?:\bfrom\s*|\bimport\s*\(\s*)['"][^'"]*_whatsapp\/responder\.mjs['"]/), ['api/whatsapp.mjs'], 'só a porta faz o responder nascer');
-  assert.deepEqual(importa(/(?:\bfrom\s*|\bimport\s*\(\s*)['"][^'"]*_whatsapp\/meta-(?:envio|entrada)\.mjs['"]/).sort(), ['api/_whatsapp/meta-envio.mjs', 'api/whatsapp.mjs'], 'a entrada e o envio da Meta: só a porta (e o envio, que reaproveita os formatos da entrada)');
+  /* casa pelo NOME do arquivo, com qualquer caminho (inclusive './responder.mjs' de um irmão em api/_whatsapp/), import estático, dinâmico, sem 'from' ou require */
+  const IMPORTA = nome => new RegExp('(?:\\bfrom\\s*|\\bimport\\s*\\(\\s*|\\bimport\\s+|\\brequire\\s*\\(\\s*)[\'"][^\'"]*' + nome + '\\.mjs[\'"]');
+  assert.deepEqual(importa(IMPORTA('responder')), ['api/whatsapp.mjs'], 'só a porta faz o responder nascer');
+  assert.ok(IMPORTA('responder').test("import './responder.mjs'") && IMPORTA('responder').test("await import('../_whatsapp/responder.mjs')") && IMPORTA('responder').test("import { x } from './responder.mjs'"), 'a regex enxerga irmão, dinâmico e import sem from');
+  assert.deepEqual(importa(IMPORTA('meta-(?:envio|entrada)')).sort(),['api/_whatsapp/meta-envio.mjs', 'api/whatsapp.mjs'], 'a entrada e o envio da Meta: só a porta (e o envio, que reaproveita os formatos da entrada)');
   assert.deepEqual(importa(/\.enviarTexto\s*\(/), ['api/_whatsapp/responder.mjs'], 'só o responder pede envio, e quem envia é injetado');
   assert.deepEqual(importa(/\benviarTexto\s*\([^)]*\)\s*\{/), ['api/_whatsapp/meta-envio.mjs'], 'o único remetente é o da Meta');
-  assert.deepEqual(importa(/graph\.facebook\.com|\/meta\/whatsapp\/|messaging_product/), ['api/_whatsapp/meta-envio.mjs', 'api/whatsapp.mjs'], 'o endereço de envio só no remetente (e a porta só o monta com a versão)');
+  assert.deepEqual(importa(/graph\.facebook\.com|\/meta\/whatsapp\/|messaging_product/).sort(), ['api/_whatsapp/meta-envio.mjs', 'api/whatsapp.mjs'], 'o endereço de envio só no remetente (e a porta só o monta com a versão)');
   assert.deepEqual(importa(/criarEnvioMeta/).sort(), ['api/_whatsapp/meta-envio.mjs', 'api/whatsapp.mjs']);
   for (const f of ['api/rotinas.mjs', 'api/vendas.mjs', 'api/pagamentos.mjs', 'api/leads.mjs', 'api/painel.mjs', 'api/atendente.mjs', 'api/evento.mjs']) assert.doesNotMatch(ler(f), /_whatsapp\/(?:meta-envio|responder)/, f);
 });

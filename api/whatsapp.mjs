@@ -5,13 +5,18 @@
      1. desligada ou com configuração incompleta = 404 em todo método (o roteador a oculta: igual a rota que não existe);
         só a palavra exata "ligado" em WHATSAPP_LIGADO liga; segredos de 32+ caracteres; o do resumo do número é PRÓPRIO;
      2. GET (verificação do webhook) e POST; outro método = 405;
-     3. freio por IP antes de qualquer conferência; Content-Length e corpo com teto (LIMITE_BYTES);
+     3. teto do corpo (LIMITE_BYTES): o ROTEADOR lê o corpo em fluxo e recusa (413) acima dele, ANTES de chamar esta função (quem chama
+        direto, sem roteador, passa pelo mesmo teto aqui, por Content-Length e pelo tamanho lido); depois o freio por IP, antes da
+        assinatura. Por isso o freio não protege a LEITURA do corpo: a muralha dela é a regra de limite da zona Cloudflare, que precisa
+        cobrir /api/whatsapp antes de ligar (docs/fundacao/02-OPERACAO.md §4.3);
      4. POST: assinatura X-Hub-Signature-256 sobre o corpo CRU, em tempo constante (401);
      5. só mensagem recebida do NOSSO número; formato conferido; mensagem velha, de outro número ou estranha = 200 ignorada
         (assinado é a Meta: nova tentativa não melhora nada);
      6. repetido pelo id da mensagem do corpo assinado (marcado só depois da assinatura); o descarte durável é o message_id único no banco;
-     7. 200 rápido (a Meta quer 200 em poucos segundos e reenvia por horas se não vier): o Zero trabalha no waitUntil;
-        se o trabalho falhar antes de guardar, o id é esquecido para o reenvio da Meta valer.
+     7. 200 rápido (a Meta quer 200 em poucos segundos e reenvia por horas se não vier): o Zero trabalha no waitUntil. A Meta só reenvia
+        quando NÃO recebe 200, então o 200 já dado encerra o reenvio dela; o que falha depois é do responder: se o banco não guarda a
+        mensagem, ele pede à pessoa que mande de novo (mensagem nova, id novo). Se o trabalho LANÇAR, o id é esquecido da memória da
+        instância (higiene: um replay manual do mesmo corpo assinado não vira "repetido" sem nunca ter sido tratado).
    O log nunca leva número, texto, id da mensagem nem corpo. O canal só RESPONDE: nada aqui envia por conta própria.
    ========================================================================== */
 import { assinaturaValida, verificacaoDoWebhook, lerCorpo, criarRepetidos, SEGREDO_MIN, ID_NUMERO } from './_whatsapp/meta-entrada.mjs';
@@ -23,9 +28,11 @@ import { criarVisitantes } from './_vendas/visitante.mjs';
 import { atender, OPCOES_ZAP } from './vendas.mjs';
 
 /* O TETO DO CORPO, decidido de propósito (a decisão antiga era 64 KB): a Meta entrega várias mensagens num pedido, e o nosso limite de
-   lote é ENTRADAS_MAX/MENSAGENS_MAX (50 mensagens) de até 4096 caracteres (3 bytes cada em UTF-8) = 614 400 bytes, mais cerca de
-   600 bytes de metadados por mensagem. Abaixo disso um lote legítimo seria recusado (413) e a Meta o reenviaria em vão. A conta fecha em 640 KiB. */
-export const LIMITE_BYTES = 655360;
+   lote é MENSAGENS_MAX (50) de até 4096 caracteres. No PIOR caso o JSON vem com escape \uXXXX (6 bytes por caractere fora do ASCII; um
+   emoji são 2 unidades = 12 bytes, a mesma média por unidade): 50 × 4096 × 6 = 1 228 800 bytes, mais cerca de 700 bytes de metadados
+   por mensagem. Abaixo disso um lote legítimo seria recusado (413) e a Meta o reenviaria em vão. A conta fecha em 1,5 MiB (a Worker
+   guarda isso sem esforço; o custo do teto alto é só a leitura antes da assinatura, ver item 3). Provado com o corpo escapado em whatsapp-porta.test.mjs */
+export const LIMITE_BYTES = 1572864;
 const FREIO_MAX = 600;                  /* a Meta manda de poucos IPs: o freio só segura rajada absurda (429 conta para a pausa do webhook) */
 const FREIO_JANELA_MS = 60e3;
 const LOG_FREIO_MS = 60e3;
@@ -35,6 +42,7 @@ const VERSAO = /^v[0-9]{1,2}\.[0-9]$/;
 const freio = criarFreio({ max: FREIO_MAX, janelaMs: FREIO_JANELA_MS });
 const repetidosDaInstancia = criarRepetidos();
 let ultimoLogFreio = -Infinity;
+let ultimoLogAssinatura = -Infinity;
 let avisouConfiguracao = false;
 
 const json = (dados, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -100,7 +108,10 @@ export async function receber(request, env, ctx, deps = {}) {
   if (Number(request.headers.get('content-length') || 0) > LIMITE_BYTES) return json({ erro: 'Corpo grande demais.' }, 413);
   const cru = new Uint8Array(await request.arrayBuffer());
   if (cru.byteLength > LIMITE_BYTES) return json({ erro: 'Corpo grande demais.' }, 413);
-  if (!assinaturaValida(cru, request.headers.get('x-hub-signature-256'), cfg.segredoDoApp)) { log('recusado: assinatura'); return json({ erro: 'Assinatura inválida.' }, 401); }
+  if (!assinaturaValida(cru, request.headers.get('x-hub-signature-256'), cfg.segredoDoApp)) {
+    if (agora - ultimoLogAssinatura >= LOG_FREIO_MS) { ultimoLogAssinatura = agora; log('recusado: assinatura'); }   /* uma linha por minuto: assinatura falsa em rajada não enche o log */
+    return json({ erro: 'Assinatura inválida.' }, 401);
+  }
 
   let corpo;
   try { corpo = JSON.parse(new TextDecoder().decode(cru)); } catch { log('ignorado: formato', { motivo: 'JSON inválido' }); return json({ ok: true, ignorado: 'formato' }); }

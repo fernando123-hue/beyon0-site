@@ -1,6 +1,6 @@
 /* ==========================================================================
    A ENTRADA DO WHATSAPP PELA API OFICIAL DA META (docs/specs/2026-12-02-whatsapp-canal-fechado.md, "o que a porta nova precisa trazer").
-   AINDA SEM ROTA: este arquivo só sabe conferir e ler; nada no Worker o importa até o PR que abre /api/whatsapp.
+   Este arquivo só sabe conferir e ler; quem o usa é a porta (api/whatsapp.mjs, oculta enquanto o canal está desligado ou incompleto).
    Formatos da Cloud API (conferir na doc da Meta antes de ligar; o ensaio com o número de teste prova):
    - assinatura: cabeçalho X-Hub-Signature-256 = "sha256=" + HMAC-SHA256 em hex do corpo CRU com o SEGREDO DO APP;
    - verificação do webhook (GET): hub.mode=subscribe, hub.verify_token (a senha que nós definimos), hub.challenge (devolver igual);
@@ -54,8 +54,9 @@ export function verificacaoDoWebhook(params, senhaEsperada) {
   const senha = params.get('hub.verify_token');
   const desafio = params.get('hub.challenge');
   if (modo !== 'subscribe' || typeof senha !== 'string' || typeof desafio !== 'string' || !/^[0-9]{1,20}$/.test(desafio)) return { ok: false };
-  const a = Buffer.from(senha), b = Buffer.from(senhaEsperada);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return { ok: false };
+  /* HMAC dos dois lados (tamanho fixo): a comparação não revela nem o tamanho da senha */
+  const resumo = s => createHmac('sha256', 'verificacao-do-webhook').update(s).digest();
+  if (!timingSafeEqual(resumo(senha), resumo(senhaEsperada))) return { ok: false };
   return { ok: true, desafio };
 }
 
@@ -125,7 +126,7 @@ export function lerCorpo(corpo, agora = Date.now(), { numeroIdEsperado } = {}) {
 }
 
 /* repetidos na memória da INSTÂNCIA do Worker (primeira barreira; a que garante é o message_id único no banco). true = já visto no prazo.
-   visto.esquecer(chave): o PR da porta chama quando o processamento FALHA antes de guardar a mensagem, para o reenvio da Meta não ser descartado */
+   visto.esquecer(chave): a porta (api/whatsapp.mjs) chama quando o trabalho LANÇA, para o mesmo corpo assinado não virar "repetido" sem nunca ter sido tratado */
 export function criarRepetidos({ max = 5000, ttlMs = IDADE_MAX_MS + FUTURO_MAX_MS } = {}) {
   const vistos = new Map();
   const visto = (chave, agora = Date.now()) => {
