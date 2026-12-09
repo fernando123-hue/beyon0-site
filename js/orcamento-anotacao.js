@@ -205,15 +205,21 @@
         var seq = ++st.seq, mensagem = st.mensagem;
         /* (Fase 3, PR 3a) o esboço do mapa (js/orcamento-reacao.js) não soube: a mesma chamada pede a peça; nenhuma chamada a mais */
         var Esb = win.BZOrcReacao, mapa = !!(Esb && typeof Esb.precisaDoServidor === 'function' && Esb.precisaDoServidor(t) === true);
-        var p = Promise.resolve(Api.reagir(t.slice(-FINAL), seq, mapa));
+        /* (Desenho sob medida, Fase 3) o aparelho não soube escolher as peças da cena: a mesma chamada leva o ramo (um código) e a resposta volta à cena */
+        var Cena = win.BZOrcCenaTela, pecas = null, visto = t.slice(-FINAL);
+        try { pecas = Cena && typeof Cena.pedirPecas === 'function' ? Cena.pedirPecas(t) : null; } catch (x) { pecas = null; }
+        var p = Promise.resolve(pecas ? Api.reagir(visto, seq, mapa, pecas) : Api.reagir(visto, seq, mapa));
         if (mapa) st.voo = { texto: t, promessa: p, mensagem: mensagem };   /* (Enter rápido, 29/11) o envio desta frase pode esperar por ela */
-        p.then(function (r) { receber(r, seq, mensagem, mapa ? t : ''); }, function () { /* sem reação: a tela segue a de hoje */ });
+        p.then(function (r) { receber(r, seq, mensagem, mapa ? t : '', pecas, visto); }, function () { /* sem reação: a tela segue a de hoje */ });
       } catch (e) { falhar(e); }
     }
-    function receber(r, seq, mensagem, lido) {
+    function receber(r, seq, mensagem, lido, pecas, visto) {
       try {
         if (!st.caixa || st.falhou || desligada() || st.pensando || mensagem !== st.mensagem || seq < st.respondido) return;
         st.respondido = seq;
+        /* as peças da cena (a tela confere de novo pelo catálogo); um erro dela nunca derruba a anotação */
+        var Cena = win.BZOrcCenaTela;
+        if (pecas && Cena && typeof Cena.receberPecas === 'function') { try { Cena.receberPecas(r && ehObjeto(r.reacao) ? r.reacao : null, pecas, visto); } catch (x) { /* a cena é enfeite */ } }
         var Esb = win.BZOrcReacao;
         /* (revisão técnica 1) a resposta sem ajuste também vai (null): o esboço tira o do servidor que ficou da frase de antes */
         if (lido && Esb && typeof Esb.ajusteDoServidor === 'function') Esb.ajusteDoServidor(r && ehObjeto(r.reacao) && ehObjeto(r.reacao.ajuste) ? r.reacao.ajuste : null, lido);

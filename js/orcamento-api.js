@@ -110,6 +110,13 @@
     return renovando;
   }
 
+  /* o corpo do pedido da reação: texto e seq; mapa só como booleano verdadeiro; pecas só com o ramo (um texto, o código do ramo): nada da frase dela */
+  function corpoDaReacao(texto, seq, mapa, pecas) {
+    var c = { texto: texto, seq: seq };
+    if (mapa === true) c.mapa = true;
+    if (pecas && typeof pecas === 'object' && !Array.isArray(pecas) && typeof pecas.ramo === 'string') c.pecas = { ramo: pecas.ramo };
+    return c;
+  }
   async function chamar(metodo, acao, corpo, query, limiteMs) {
     if (sessao && sessao.expira_em && sessao.expira_em - Date.now() / 1000 < MARGEM_S) await renovar();
     try {
@@ -227,7 +234,8 @@
     },
     /* (mapa vivo 1b) a anotação curta da IA enquanto a pessoa escreve (js/orcamento-anotacao.js): nunca abre sessão; sem ela, não chama */
     /* (Fase 3, PR 3a) mapa: o aparelho não soube ajustar o mapa na tela: a mesma chamada pede a peça (api/_vendas/reacao.mjs) */
-    reagir: function (texto, seq, mapa) { if (!sessao || !sessao.conversa_id) return Promise.reject(new Falha(0, { erro: 'Sem sessão.' })); return chamar('POST', 'reagir', comConversa(mapa === true ? { texto: texto, seq: seq, mapa: true } : { texto: texto, seq: seq }), undefined, REAGIR_MS); },
+    /* (Desenho sob medida, Fase 3) pecas: { ramo }, o aparelho não soube escolher as peças da cena; só o ramo (um código) viaja */
+    reagir: function (texto, seq, mapa, pecas) { if (!sessao || !sessao.conversa_id) return Promise.reject(new Falha(0, { erro: 'Sem sessão.' })); return chamar('POST', 'reagir', comConversa(corpoDaReacao(texto, seq, mapa, pecas)), undefined, REAGIR_MS); },
     /* os detalhes do negócio (PR 2a): viram o pedido com código; o servidor redige e confere tudo de novo */
     detalhes: function (dados) { return chamar('POST', 'detalhes', comConversa(dados), undefined, ESTADO_MS); },
     gerar: function () { return chamar('POST', 'gerar', comConversa()); },

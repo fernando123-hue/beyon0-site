@@ -46,6 +46,16 @@ test('cache: os pedaços das cenas do mini revalidam sempre; o carregador (versi
   for (const a of versionados().filter(a => /^js\/mini-cenas-.+\.js$/.test(a))) assert.ok(CENAS_DO_MINI.includes('/' + a), 'pedaço novo fora da lista: /' + a);
   assert.equal(cc('/js/mini-cenas.js'), CACHE_CURTO);
 });
+/* a cena do caso (js/orcamento-cena-tela.js pede estes sem ?v, sob demanda): a tela, a geometria, o desenho, o catálogo de peças, o dicionário e o arquivo de
+   cada lugar são um conjunto só; peça velha com tela nova (ou o contrário) desenha errado. Revalidam sempre (Desenho sob medida, Fase 3; achado do revisor da Fase 1) */
+const CENA_DO_CASO = ['/js/orcamento-cena-forma.js', '/js/cena-dicionario.js', '/js/cena-tracos.js', '/js/cena-desenho.js', '/js/cena-pecas.js', '/js/cena-pecas-dicionario.js',
+  '/js/cena-pecas-consultorio-vet.js', '/js/cena-pecas-confeitaria.js', '/css/orcamento-cena.css'];
+test('cache: a cena do caso e os arquivos de peças por lugar (pedidos sem ?v) revalidam sempre; a tela, versionada pelo HTML, segue com o cache curto', () => {
+  for (const c of CENA_DO_CASO) assert.equal(cc(c), REVALIDA, c);
+  for (const a of versionados().filter(a => /^js\/cena-.+\.js$/.test(a))) assert.ok(CENA_DO_CASO.includes('/' + a), 'arquivo novo da cena fora da lista: /' + a);
+  assert.equal(cc('/js/orcamento-cena-tela.js'), CACHE_CURTO);
+  assert.equal(cc('/js/orcamento-anotacao.js'), CACHE_CURTO);
+});
 test('cache: nada em /js ou /css fica preso por muito tempo (sem immutable, max-age ≤ 300): há módulos pedidos sem ?v', () => {
   for (const c of ['/js/core.js', '/js/nucleo/cena.js', '/css/tokens.css', '/js/atendente-balao.js']) {
     const v = cc(c);
@@ -185,9 +195,9 @@ const SEM_V = [
   'js/mapa-vivo-ler.js → ./mapa-saber.js (só o require do Node nos testes)',
   'js/cena-dicionario.js → ./oracao.js ./orcamento-cena-forma.js (só o require do Node nos testes e no servidor; na tela, os dois scripts vêm antes)',
   'js/mapa-ajuste.js → ./oracao.js ./orcamento-mapa-forma.js (só o require do Node nos testes; na tela, os dois scripts vêm antes)',
-  'js/orcamento-cena-tela.js → css/orcamento-cena.css js/oracao.js js/orcamento-cena-forma.js js/cena-dicionario.js js/planta-pecas.js js/mapa-saber.js js/cena-tracos.js js/cena-desenho.js (a cena do mapa vivo, fase 2: sob demanda, só com reacao: true; módulos puros, o velho com a página nova só desenha a cena de antes)',
+  'js/orcamento-cena-tela.js → css/orcamento-cena.css js/oracao.js js/orcamento-cena-forma.js js/cena-dicionario.js js/cena-pecas.js js/cena-pecas-dicionario.js (opcionais; o arquivo do lugar vem da LUGAR_INFO do catálogo) js/planta-pecas.js js/mapa-saber.js js/cena-tracos.js js/cena-desenho.js (a cena do mapa vivo, fase 2: sob demanda, só com reacao: true; módulos puros, o velho com a página nova só desenha a cena de antes)',
   'js/cena-tracos.js → ./orcamento-cena-forma.js ./planta-pecas.js (só o require do Node nos testes)',
-  'js/cena-pecas.js → ./orcamento-cena-forma.js (só o require do Node nos testes) e /js/cena-pecas-{consultorio-vet,confeitaria}.js (só a lista LUGAR_INFO.arquivo; a tela ainda NÃO baixa, Fase 3 decide o ?v)',
+  'js/cena-pecas.js → ./orcamento-cena-forma.js (só o require do Node nos testes) e /js/cena-pecas-{consultorio-vet,confeitaria}.js (a lista LUGAR_INFO.arquivo: a tela baixa o do lugar da cena, sob demanda, sem ?v; revalidam sempre, ver CENA_DO_CASO)',
   'js/cena-pecas-{consultorio-vet,confeitaria}.js → ./cena-pecas.js (só o require do Node nos testes; na tela o catálogo vem antes)',
   'js/cena-pecas-dicionario.js → ./oracao.js ./cena-pecas.js (só o require do Node nos testes; na tela os dois vêm antes)',
   'js/mini-cenas.js → /js/mini-cenas-{tracos,desenhos,mini,comum,site,atendente,orcamento,palco,zero,laco}.js (as cenas do mini, sob demanda; revalidam sempre)'
@@ -214,6 +224,7 @@ test('os JS/CSS pedidos por JS sem ?v são exatamente os conhecidos (SEM_V)', ()
     'js/cena-dicionario.js ./oracao.js', 'js/cena-dicionario.js ./orcamento-cena-forma.js', 'js/mapa-ajuste.js ./oracao.js', 'js/mapa-ajuste.js ./orcamento-mapa-forma.js',
     'js/orcamento-cena-tela.js css/orcamento-cena.css', 'js/orcamento-cena-tela.js js/oracao.js', 'js/orcamento-cena-tela.js js/orcamento-cena-forma.js', 'js/orcamento-cena-tela.js js/cena-dicionario.js',
     'js/orcamento-cena-tela.js js/planta-pecas.js', 'js/orcamento-cena-tela.js js/mapa-saber.js', 'js/orcamento-cena-tela.js js/cena-tracos.js', 'js/orcamento-cena-tela.js js/cena-desenho.js',
+    'js/orcamento-cena-tela.js js/cena-pecas.js', 'js/orcamento-cena-tela.js js/cena-pecas-dicionario.js',
     'js/cena-tracos.js ./orcamento-cena-forma.js', 'js/cena-tracos.js ./planta-pecas.js',
     'js/cena-pecas.js ./orcamento-cena-forma.js', 'js/cena-pecas.js /js/cena-pecas-consultorio-vet.js', 'js/cena-pecas.js /js/cena-pecas-confeitaria.js',
     'js/cena-pecas-consultorio-vet.js ./cena-pecas.js', 'js/cena-pecas-confeitaria.js ./cena-pecas.js',

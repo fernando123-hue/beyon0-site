@@ -64,13 +64,13 @@
   };
   var PRIMITIVAS = Object.freeze({ R: R, C: C, E: E, G: G, L: L });
 
-  /* ---------- onde a peça cabe na cena de 320 x 120 (o piso é y = 104): x e y levam o canto da grade; escala amplia a grade de 40 ---------- */
-  /* apoiada: a base da peça (y = 38 da grade) pisa em "chao" */
-  var apoiada = function (x, chao, escala) { return Object.freeze({ x: x, y: num(chao - BASE * escala), escala: escala }); };
-  var pendurada = function (x, y, escala) { return Object.freeze({ x: x, y: y, escala: escala }); };
+  /* ---------- onde a peça cabe: o APOIO (o chão pisa o piso, a bancada pousa nela, a parede pendura no alto) e a CAIXA do desenho na grade de 40
+     ([x0, y0, x1, y1], medida dos próprios desenhos; o teste confere). A posição e o tamanho na cena NÃO são fixos: dependem de QUANTAS peças há e
+     de haver gente na sala (distribuir, mais abaixo). ---------- */
+  var encaixe = function (apoio, caixa) { return Object.freeze({ apoio: apoio, caixa: congelar(caixa) }); };
   var SAUDE_VET = ['saude', 'servicos', 'comercio', 'outro'];
   var DOCES = ['alimentacao', 'comercio', 'outro'];
-  var BANCADA = 82;   /* o tampo da bancada da confeitaria (cenário em js/cena-pecas-confeitaria.js) */
+  var BANCADA = 82;   /* o tampo da bancada da confeitaria (desenhada por distribuir, só quando há peça pousada nela) */
 
   var peca = function (nome, tipo, ramos, lugares, palavras, apoio, fraco) {
     return Object.freeze({
@@ -82,17 +82,17 @@
      "apoio" só chama a peça quando o lugar já foi escolhido por outra palavra (estetoscópio e mesa de exame também são de clínica de gente; "forno" é
      de qualquer cozinha). "fraco" é apoio ambíguo ("forma de pagamento", "colher dados"): só vale se o texto também trouxer uma palavra do "contexto" do lugar */
   var TABELA = Object.freeze({
-    cachorro: peca('cachorro', 'bicho', SAUDE_VET, { consultorio_vet: apoiada(112, PISO_Y, 1.5) }, ['cachorr*', 'cao', 'caes', 'cadela*', 'canino*'], []),
-    gato: peca('gato', 'bicho', SAUDE_VET, { consultorio_vet: apoiada(74, PISO_Y, 1.2) }, ['gato', 'gatos', 'gata', 'gatas', 'gatinh*', 'felino*'], []),
-    mesa_exame: peca('mesa de exame', 'objeto', SAUDE_VET, { consultorio_vet: apoiada(206, PISO_Y, 2) }, [], ['mesa de exame', 'mesa de exames', 'mesa de consulta', 'maca']),
-    estetoscopio: peca('estetoscópio', 'ferramenta', SAUDE_VET, { consultorio_vet: pendurada(164, 34, 1.2) }, [], ['estetoscopio*', 'ausculta*']),
-    pata: peca('pata', 'objeto', SAUDE_VET, { consultorio_vet: pendurada(88, 36, 0.8) }, [], ['pata', 'patas', 'patinh*']),
-    brownie: peca('brownie', 'produto', DOCES, { confeitaria: apoiada(120, BANCADA, 1.15) }, ['brownie*'], []),
-    forma_brownie: peca('forma de brownie', 'ferramenta', DOCES, { confeitaria: apoiada(78.5, BANCADA, 1.15) }, [], ['forma de brownie', 'assadeira*'], ['forma', 'formas']),
-    caixa_presente: peca('caixa de presente', 'produto', DOCES, { confeitaria: apoiada(162, BANCADA, 1.15) }, [],
+    cachorro: peca('cachorro', 'bicho', SAUDE_VET, { consultorio_vet: encaixe('chao', [3, 7, 40, 38]) }, ['cachorr*', 'cao', 'caes', 'cadela*', 'canino*'], []),
+    gato: peca('gato', 'bicho', SAUDE_VET, { consultorio_vet: encaixe('chao', [6, 6, 37, 38]) }, ['gato', 'gatos', 'gata', 'gatas', 'gatinh*', 'felino*'], []),
+    mesa_exame: peca('mesa de exame', 'objeto', SAUDE_VET, { consultorio_vet: encaixe('chao', [2, 13, 38, 38]) }, [], ['mesa de exame', 'mesa de exames', 'mesa de consulta', 'maca']),
+    estetoscopio: peca('estetoscópio', 'ferramenta', SAUDE_VET, { consultorio_vet: encaixe('parede', [8, 3, 32, 38]) }, [], ['estetoscopio*', 'ausculta*']),
+    pata: peca('pata', 'objeto', SAUDE_VET, { consultorio_vet: encaixe('parede', [5, 7, 35, 35]) }, [], ['pata', 'patas', 'patinh*']),
+    brownie: peca('brownie', 'produto', DOCES, { confeitaria: encaixe('bancada', [5, 14, 35, 38]) }, ['brownie*'], []),
+    forma_brownie: peca('forma de brownie', 'ferramenta', DOCES, { confeitaria: encaixe('bancada', [3, 20, 37, 38]) }, [], ['forma de brownie', 'assadeira*'], ['forma', 'formas']),
+    caixa_presente: peca('caixa de presente', 'produto', DOCES, { confeitaria: encaixe('bancada', [4, 4, 36, 38]) }, [],
       ['caixa de presente', 'caixas de presente', 'caixinha*', 'kit presente', 'embalagem*', 'presentear']),
-    colher: peca('colher', 'ferramenta', DOCES, { confeitaria: apoiada(203, BANCADA, 1.15) }, [], ['colherzinha*'], ['colher', 'colheres']),
-    forno: peca('forno', 'objeto', DOCES, { confeitaria: apoiada(250, PISO_Y, 1.4) }, [], ['forno', 'fornos', 'fornada*'])
+    colher: peca('colher', 'ferramenta', DOCES, { confeitaria: encaixe('bancada', [5, 6, 37, 38]) }, [], ['colherzinha*'], ['colher', 'colheres']),
+    forno: peca('forno', 'objeto', DOCES, { confeitaria: encaixe('chao', [5, 3, 35, 38]) }, [], ['forno', 'fornos', 'fornada*'])
   });
   var lugar = function (base, ramos, ramosDaPeca, palavras, contexto, padrao, arquivo) {
     return Object.freeze({
@@ -224,23 +224,99 @@
 
   /* ---------- a composição: o que js/cena-desenho.js desenha ---------- */
   function grupo(papel, ordem, tracos, x, y, escala) {
-    return Object.freeze({ papel: papel, ordem: ordem, x: x, y: y, escala: escala, tracos: tracos });
+    return Object.freeze({ papel: papel, ordem: ordem, x: num(x), y: num(y), escala: num(escala), tracos: tracos });
   }
-  /* compor(lugar, codigos) -> { viewBox, base, grupos } congelado, ou null (lugar de hoje, cena inválida, arquivo do lugar ainda não baixado).
-     grupos: o cenário do lugar (papel "movel", na grade da cena) e uma peça por código (papel "peca"), na ordem de entrada. "base" é o lugar de
-     hoje cuja sala (piso, paredes, porta) fica por baixo; quem junta é a tela (js/cena-tracos.js sem o "movel"). */
-  function compor(l, codigos) {
+  /* a zona onde as peças ficam, na cena de 320 x 120: sem gente, da direita da moldura da oferta (x 120 a 150) até a parede; com gente, da direita
+     da pessoa mais à direita (ela ocupa até x 189, js/cena-tracos.js) */
+  var ZONA_SEM_GENTE = 158, ZONA_COM_GENTE = 196, ZONA_FIM = 300;
+  var TOPO_LIVRE = 30, TOPO_COM_PAREDE = 68, PAREDE_ALTA = 47, PAREDE_SOZINHA = 58, PAREDE_MAX_COM_CHAO = 34, PAREDE_MAX_SOZINHA = 56;
+  var VAO = 7, VAO_GRUPO = 12, MARGEM_BANCADA = 5, PERNA_BANCADA = 4;
+  var ESCALA_MAX = [0, 2.6, 2.1, 1.7, 1.5, 1.4];   /* por quantidade de peças: sozinha, é a maior */
+  var comGente = function (o) { return ehObjeto(o) && typeof o.gente === 'number' && isFinite(o.gente) && o.gente > 0; };
+
+  /* uma faixa de peças lado a lado, centrada na zona, todas na MESMA escala: a que cabe na largura, na altura e no teto da quantidade.
+     itens: [{ codigo, caixa, ordem, alturaMax (acima do apoio, na cena) }]; fixos = o que a faixa gasta fora das peças (vãos e margens) */
+  function escalaDaFaixa(itens, larguraDaZona, fixos, teto) {
+    var soma = 0, s = teto, i, it, h;
+    for (i = 0; i < itens.length; i++) {
+      it = itens[i]; soma += it.caixa[2] - it.caixa[0];
+      h = it.altura * 1;   /* altura do desenho na grade */
+      if (h > 0) s = Math.min(s, it.alturaMax / h);
+    }
+    return soma > 0 ? Math.min(s, (larguraDaZona - fixos) / soma) : teto;
+  }
+  /* distribuir(lugar, codigos, gente) -> { grupos } (peças em ordem de entrada; a bancada, se houver peça nela, antes) */
+  function distribuir(l, codigos, gente) {
+    var x0 = gente ? ZONA_COM_GENTE : ZONA_SEM_GENTE, larg = ZONA_FIM - x0, meio = (x0 + ZONA_FIM) / 2, n = codigos.length, teto = ESCALA_MAX[n] || ESCALA_MAX[ESCALA_MAX.length - 1];
+    var baixas = [], altas = [], i, c, e, it, colocadas = [], bancada = [];
+    for (i = 0; i < n; i++) {
+      c = codigos[i]; e = TABELA[c].lugares[l];
+      it = { codigo: c, caixa: e.caixa, apoio: e.apoio, ordem: i };
+      (e.apoio === 'parede' ? altas : baixas).push(it);
+    }
+    /* de baixo: a bancada primeiro (da esquerda), o chão depois; a ordem da pessoa vale dentro de cada grupo */
+    baixas.sort(function (a, b) { return (a.apoio === 'bancada' ? 0 : 1) - (b.apoio === 'bancada' ? 0 : 1) || a.ordem - b.ordem; });
+    var topoBaixo = altas.length ? TOPO_COM_PAREDE : TOPO_LIVRE + 4;
+    var nBancada = 0, nChao;
+    for (i = 0; i < baixas.length; i++) if (baixas[i].apoio === 'bancada') nBancada++;
+    nChao = baixas.length - nBancada;
+    var fixos = Math.max(0, baixas.length - 1) * VAO + (nBancada && nChao ? VAO_GRUPO - VAO : 0) + (nBancada ? 2 * MARGEM_BANCADA : 0);
+    for (i = 0; i < baixas.length; i++) {
+      it = baixas[i]; it.altura = BASE - it.caixa[1]; it.alturaMax = (it.apoio === 'bancada' ? BANCADA : PISO_Y) - topoBaixo;
+    }
+    var s = baixas.length ? escalaDaFaixa(baixas, larg, fixos, teto) : 0, total, cursor, anterior = null;
+    if (baixas.length) {
+      total = 0;
+      for (i = 0; i < baixas.length; i++) total += (baixas[i].caixa[2] - baixas[i].caixa[0]) * s;
+      total += fixos;
+      cursor = meio - total / 2 + (nBancada ? MARGEM_BANCADA : 0);
+      var bx0 = cursor - (nBancada ? MARGEM_BANCADA : 0), bx1 = bx0;
+      for (i = 0; i < baixas.length; i++) {
+        it = baixas[i];
+        if (anterior) cursor += anterior.apoio !== it.apoio ? VAO_GRUPO : VAO;
+        var apoioY = it.apoio === 'bancada' ? BANCADA : PISO_Y;
+        colocadas.push({ ordem: it.ordem, codigo: it.codigo, x: cursor - it.caixa[0] * s, y: apoioY - BASE * s, escala: s });
+        cursor += (it.caixa[2] - it.caixa[0]) * s;
+        if (it.apoio === 'bancada') bx1 = cursor + MARGEM_BANCADA;
+        anterior = it;
+      }
+      if (nBancada) {
+        bancada = [{ d: 'M' + num(bx0) + ' ' + BANCADA + 'H' + num(bx1), ac: false },
+          { d: 'M' + num(bx0 + PERNA_BANCADA) + ' ' + BANCADA + 'V' + PISO_Y + 'M' + num(bx1 - PERNA_BANCADA) + ' ' + BANCADA + 'V' + PISO_Y, ac: false }];
+      }
+    }
+    if (altas.length) {
+      var hMax = baixas.length ? PAREDE_MAX_COM_CHAO : PAREDE_MAX_SOZINHA, yc = baixas.length ? PAREDE_ALTA : PAREDE_SOZINHA, soma = 0;
+      for (i = 0; i < altas.length; i++) { it = altas[i]; it.altura = it.caixa[3] - it.caixa[1]; it.alturaMax = hMax; soma += it.caixa[2] - it.caixa[0]; }
+      var sa = escalaDaFaixa(altas, larg, (altas.length - 1) * VAO, teto);
+      cursor = meio - (soma * sa + (altas.length - 1) * VAO) / 2;
+      for (i = 0; i < altas.length; i++) {
+        it = altas[i];
+        colocadas.push({ ordem: it.ordem, codigo: it.codigo, x: cursor - it.caixa[0] * sa, y: yc - (it.caixa[1] + it.caixa[3]) / 2 * sa, escala: sa });
+        cursor += (it.caixa[2] - it.caixa[0]) * sa + VAO;
+      }
+    }
+    colocadas.sort(function (a, b) { return a.ordem - b.ordem; });
+    return { colocadas: colocadas, bancada: bancada };
+  }
+
+  /* compor(lugar, codigos, { gente }) -> { viewBox, base, grupos } congelado, ou null (lugar de hoje, cena inválida, arquivo do lugar ainda não baixado).
+     grupos: o cenário do lugar e a bancada, se houver peça pousada nela (papel "movel", na grade da cena), e uma peça por código (papel "peca"), na ordem
+     de entrada; a posição e a escala vêm de QUANTAS peças são e de haver gente na sala. "base" é o lugar de hoje cuja sala (piso, paredes, porta)
+     fica por baixo; quem junta é a tela (js/cena-tracos.js, que troca o móvel por estes grupos). */
+  function compor(l, codigos, opcoes) {
     try {
-      var r = validar({ lugar: l, pecas: codigos }), reg, gs, ordem = 1, i, cod, spot;
+      var r = validar({ lugar: l, pecas: codigos }), reg, gs = [], ordem = 0, i, cod, d, fixo, moveis;
       if (!r.ok || !naLista(LUGARES_NOVOS, l)) return null;
       reg = REGISTRO[l];
       if (!reg) return null;
-      gs = [grupo('movel', 0, reg.cenario, 0, 0, 1)];
-      for (i = 0; i < r.cena.pecas.length; i++) {
-        cod = r.cena.pecas[i];
-        if (!reg.pecas[cod]) continue;
-        spot = TABELA[cod].lugares[l];
-        gs.push(grupo('peca', ordem++, reg.pecas[cod], spot.x, spot.y, spot.escala));
+      for (i = 0; i < r.cena.pecas.length; i++) if (!reg.pecas[r.cena.pecas[i]]) return null;
+      d = distribuir(l, r.cena.pecas, comGente(opcoes));
+      moveis = reg.cenario.concat(d.bancada.map(function (t) { return Object.freeze(t); }));
+      if (moveis.length) gs.push(grupo('movel', ordem++, Object.freeze(moveis), 0, 0, 1));
+      for (i = 0; i < d.colocadas.length; i++) {
+        fixo = d.colocadas[i]; cod = fixo.codigo;
+        gs.push(grupo('peca', ordem++, reg.pecas[cod], fixo.x, fixo.y, fixo.escala));
       }
       return Object.freeze({ viewBox: VIEWBOX, base: LUGAR_INFO[l].base, grupos: Object.freeze(gs) });
     } catch (x) { return null; }

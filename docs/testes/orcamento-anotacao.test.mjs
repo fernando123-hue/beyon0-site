@@ -256,10 +256,11 @@ test('fonte e página: ES5, sem innerHTML, script na ordem, CSS ligado, chamada 
   assert.ok(i1a > 0 && i1b > i1a && iOrc > i1b, 'o script da 1b depois do da 1a e antes do orcamento.js');
   assert.match(html, /css\/orcamento-anotacao\.css/);
   assert.match(lerFonte('js/orcamento.js'), /BZOrcAnotacao\.atualizar\(E\)/);
-  const reagir = /reagir: function \(texto, seq, mapa\) \{[^\n]*\}/.exec(lerFonte('js/orcamento-api.js'));
+  const api = lerFonte('js/orcamento-api.js');
+  const reagir = /reagir: function \(texto, seq, mapa, pecas\) \{[^\n]*\}/.exec(api);
   assert.ok(reagir, 'a API tem reagir');
   assert.doesNotMatch(reagir[0], /garantirSessao/);
-  assert.match(reagir[0], /mapa === true \? \{ texto: texto, seq: seq, mapa: true \} : \{ texto: texto, seq: seq \}/, '(PR 3a) mapa só como booleano verdadeiro');
+  assert.match(api, /if \(mapa === true\) c\.mapa = true;/, '(PR 3a) mapa só como booleano verdadeiro (o corpo mora em corpoDaReacao; docs/testes/cena-pecas-anotacao.test.mjs prova o resultado)');
   const css = lerFonte('css/orcamento-anotacao.css');
   assert.match(css, /\.orc-anota__texto \{[^}]*min-height: calc\(3/, 'altura fixa: a linha não empurra a caixa');
   assert.doesNotMatch(css, /blur/);

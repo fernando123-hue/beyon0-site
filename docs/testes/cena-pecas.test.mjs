@@ -87,8 +87,9 @@ test('a tabela: cada peça tem nome, tipo, ramos, palavras sem acento e o seu lu
     const lugares = Object.keys(p.lugares);
     assert.ok(lugares.length > 0 && lugares.every(l => P.LUGARES_NOVOS.includes(l)), c);
     for (const l of lugares) {
-      const { x, y, escala } = p.lugares[l];
-      assert.ok(x >= 60 && x <= 300 && y >= 0 && y <= 110 && escala >= 0.5 && escala <= 2.5, c + ' ' + l);
+      const { apoio, caixa: cx } = p.lugares[l];
+      assert.ok(['chao', 'bancada', 'parede'].includes(apoio), c + ' ' + l + ': apoio');
+      assert.ok(cx.length === 4 && cx.every(Number.isFinite) && cx[0] >= 0 && cx[2] <= 40 && cx[1] >= 0 && cx[3] <= 40 && cx[2] - cx[0] >= 20 && Object.isFrozen(cx), c + ' ' + l + ': caixa na grade de 40');
     }
     assert.ok(Object.isFrozen(p) && Object.isFrozen(p.palavras));
   }
@@ -194,12 +195,17 @@ test('as 10 peças estão desenhadas: só traço de caminho, sem acento, dentro 
     }
     assert.ok(x0 >= 1 && y0 >= 1 && x1 <= 39 && y1 <= 39, `${c} cabe na grade com folga de 1 (caixa ${x0.toFixed(1)},${y0.toFixed(1)} a ${x1.toFixed(1)},${y1.toFixed(1)})`);
     assert.ok(x1 - x0 >= 20 && y1 - y0 >= 14, `${c} tem corpo (${(x1 - x0).toFixed(1)} x ${(y1 - y0).toFixed(1)})`);
+    /* a caixa declarada na tabela (usada pela distribuição) cobre o desenho de verdade, sem folga demais (no máximo 1,2 de cada lado) */
+    const [dx0, dy0, dx1, dy1] = Object.values(P.TABELA[c].lugares)[0].caixa;
+    assert.ok(dx0 <= x0 + 1e-9 && dy0 <= y0 + 1e-9 && dx1 >= x1 - 1e-9 && dy1 >= y1 - 1e-9, c + ': a caixa da tabela cobre o desenho');
+    assert.ok(x0 - dx0 <= 1.2 && y0 - dy0 <= 1.2 && dx1 - x1 <= 1.2 && dy1 - y1 <= 1.2, c + ': a caixa da tabela não tem folga demais');
     vistos.add(JSON.stringify(tr));
   }
   assert.equal(vistos.size, 10, 'as 10 são diferentes');
   for (const l of P.LUGARES_NOVOS) {
     const c = P.cenario(l);
-    assert.ok(Array.isArray(c) && c.length >= 1 && c.every(t => SO_CAMINHO.test(t.d) && t.ac === false), l + ' tem o seu cenário');
+    /* o cenário próprio é opcional (a Fase 3 tirou os dois: a bancada vem do código, sob as peças que pousam nela); se houver, é só caminho */
+    assert.ok(Array.isArray(c) && c.every(t => SO_CAMINHO.test(t.d) && t.ac === false), l + ' cenário');
     for (const t of c) { const b = caixa(t.d); assert.ok(b.x0 >= 44 && b.x1 <= 316 && b.y0 >= 0 && b.y1 <= 120, l + ' cenário dentro da cena de 320 x 120'); }
   }
   for (const c of ['dragao', '__proto__', 'constructor', null, 7, undefined]) assert.equal(P.desenho(c), null, String(c));
@@ -249,20 +255,21 @@ test('registrar: tudo ou nada, uma vez só por lugar; caminho com texto, código
   assert.equal(N.registrar('confeitaria', bomba), 0);
 });
 
-test('compor: o cenário e as peças pedidas, no formato de js/cena-tracos.js; ordem de entrada crescente; congelado; inválido não desenha', () => {
+test('compor: as peças pedidas (e a bancada, quando há peça nela), no formato de js/cena-tracos.js; ordem de entrada crescente; congelado; inválido não desenha', () => {
   const d = P.compor('consultorio_vet', ['cachorro', 'gato', 'mesa_exame']);
   assert.equal(d.viewBox, '0 0 320 120');
   assert.equal(d.base, 'consultorio');
   assert.ok(Object.isFrozen(d) && Object.isFrozen(d.grupos));
-  assert.deepEqual(d.grupos.map(g => g.papel), ['movel', 'peca', 'peca', 'peca']);
-  assert.deepEqual(d.grupos.map(g => g.ordem), [0, 1, 2, 3]);
+  assert.deepEqual(d.grupos.map(g => g.papel), ['peca', 'peca', 'peca'], 'o consultório não tem cenário próprio');
+  assert.deepEqual(d.grupos.map(g => g.ordem), [0, 1, 2]);
+  assert.deepEqual(P.compor('confeitaria', ['brownie', 'forno']).grupos.map(g => g.papel), ['movel', 'peca', 'peca'], 'a bancada vem antes, só com peça pousada nela');
   for (const g of d.grupos) {
     for (const k of ['x', 'y', 'escala', 'ordem']) assert.ok(typeof g[k] === 'number' && isFinite(g[k]), k);
     assert.ok(g.escala > 0 && Object.isFrozen(g) && Object.isFrozen(g.tracos));
     for (const t of g.tracos) assert.match(t.d, SO_CAMINHO);
   }
-  assert.deepEqual(d.grupos[1].tracos, P.desenho('cachorro'));
-  assert.equal(P.compor('confeitaria', []).grupos.length, 1, 'sem peça: só o cenário');
+  assert.deepEqual(d.grupos[0].tracos, P.desenho('cachorro'));
+  assert.equal(P.compor('confeitaria', []).grupos.length, 0, 'sem peça: nada a desenhar');
   assert.equal(P.compor('confeitaria', ['brownie']).base, 'cozinha');
   assert.deepEqual(JSON.stringify(P.compor('confeitaria', CONFEITARIA)), JSON.stringify(P.compor('confeitaria', CONFEITARIA)), 'determinístico');
   for (const ruim of [null, undefined, 'x', [], ['brownie'], { lugar: 'castelo' }]) assert.equal(P.compor(ruim, ['brownie']), null, String(ruim));
@@ -276,7 +283,7 @@ test('compor: o cenário e as peças pedidas, no formato de js/cena-tracos.js; o
       for (const t of g.tracos) { const b = caixa(t.d); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0); y1 = Math.max(y1, b.y1); }
       return { x0: g.x + x0 * g.escala, x1: g.x + x1 * g.escala, y0: g.y + y0 * g.escala, y1: g.y + y1 * g.escala };
     });
-    for (const c of caixas) assert.ok(c.x0 >= 70 && c.x1 <= 300 && c.y0 >= 24 && c.y1 <= 106, l + ' dentro da sala: ' + JSON.stringify(c));
+    for (const c of caixas) assert.ok(c.x0 >= 156 && c.x1 <= 301 && c.y0 >= 24 && c.y1 <= 106, l + ' dentro da sala: ' + JSON.stringify(c));
     for (let i = 0; i < caixas.length; i++) for (let j = i + 1; j < caixas.length; j++) {
       const a = caixas[i], b = caixas[j];
       assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, `${l}: peças ${i} e ${j} se cruzam ${JSON.stringify([a, b])}`);
@@ -290,7 +297,7 @@ test('js/cena-desenho.js desenha o grupo "peca" (acréscimo; o que existia fica 
   const svg = Desenho.desenhar(doc, alvo, P.compor('confeitaria', ['brownie', 'colher', 'forno']));
   assert.equal(svg.tagName, 'svg');
   assert.equal(svg.querySelectorAll('.cena__peca').length, 3);
-  assert.equal(svg.querySelectorAll('.cena__movel').length, 1, 'o cenário entra como móvel');
+  assert.equal(svg.querySelectorAll('.cena__movel').length, 1, 'a bancada entra como móvel');
   const total = P.compor('confeitaria', ['brownie', 'colher', 'forno']).grupos.reduce((s, g) => s + g.tracos.length, 0);
   assert.equal(svg.querySelectorAll('path').length, total);
   assert.equal(svg.querySelectorAll('.cena__ac').length, 0);
@@ -304,6 +311,6 @@ test('a fonte é ES5, sem DOM; o catálogo e o dicionário NÃO estão em nenhum
   for (const p of fs.readdirSync(new URL('../../', import.meta.url)).filter(n => n.endsWith('.html'))) {
     assert.ok(!/cena-pecas/.test(fonte(p)), p);
   }
-  assert.ok(!/cena-pecas/.test(fonte('js/orcamento-cena-tela.js')), 'a tela do orçamento ainda não baixa as peças');
-  assert.ok(!/cena-pecas/.test(fonte('js/mini-cenas.js')), 'o Zero trabalhando ainda não baixa as peças');
+  /* Fase 3: a tela do orçamento baixa o catálogo, o dicionário e o arquivo do lugar sob demanda (docs/testes/cena-pecas-tela.test.mjs); o carregador do mini, não */
+  assert.ok(!/cena-pecas/.test(fonte('js/mini-cenas.js')), 'o carregador do mini não baixa o catálogo: quem monta o Zero passa o lugar e as peças');
 });
