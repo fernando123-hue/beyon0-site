@@ -73,7 +73,7 @@ test('o turno do Zap: o modelo recebe o bloco e não recebe a planta, mesmo com 
 let local;
 before(async () => { local = await montarLocal(); });
 const depsCom = ia => ({ banco: local.rpc, visitantes: local.auth, ia, direcoes: 'api', segredoFreio: 's'.repeat(32), limitesPedido: LIMITES_DE_TESTE });
-const msg = (de, texto) => ({ id: 'wamid.' + randomUUID(), de, texto, tipo: 'text', numeroId: '123456789012345', conversaId: 'c', nova: false });
+const msg = (de, texto) => ({ id: 'wamid.' + randomUUID(), de, texto, tipo: 'text', numeroId: '123456789012345', conversaId: 'c', nova: false, horario: Date.now() });
 function pelaPonta(chamarZero) {
   const enviados = [];
   const responder = criarResponder({ banco: local.rpc, segredo: 'w'.repeat(40), log: () => {}, esperar: async () => {}, criarVisitantes: () => local.auth, chamarZero, envio: { async enviarTexto(e) { enviados.push(e.texto); } } });

@@ -71,7 +71,7 @@ function responderDoZap({ envioFalha = false, ia = null, semId = false } = {}) {
   });
   return { responder, enviados, linhas };
 }
-const msg = (de, texto) => ({ id: 'wamid.' + randomUUID(), de, texto, tipo: 'text', numeroId: '123456789012345', conversaId: 'conv_x', nova: false });
+const msg = (de, texto) => ({ id: 'wamid.' + randomUUID(), de, texto, tipo: 'text', numeroId: '123456789012345', conversaId: 'conv_x', nova: false, horario: Date.now() });
 
 async function ateOValor(responder, de) {
   await responder(msg(de, 'Tenho um salão de beleza chamado Salão Bela e quero um site institucional para agendamentos'));
@@ -164,4 +164,15 @@ test('envio aceito sem id da mensagem: a entrega do aceite é gravada com um id 
   const entrega = await um('select mensagem_id from privado.whatsapp_aceites where conversa_id = $1', [conversa]);
   assert.match(entrega.mensagem_id, /^envio\.sem-id\.[0-9a-f-]{36}$/);
   assert.ok(linhas.some(l => /aceite sem id do envio/.test(l)), linhas.join('\n'));
+});
+
+/* o "aceito" só vale com a hora da PRÓPRIA mensagem (número finito, do corpo assinado): sem ela segue como texto comum para o Zero */
+test('"aceito" sem horario numérico NÃO faz pedido: vai ao Zero como texto comum', async () => {
+  const { responder, enviados } = responderDoZap();
+  const de = '5541988880004';
+  const conversa = await ateOValor(responder, de);
+  await responder(msg(de, 'quero'));
+  for (const horario of [undefined, null, NaN, '1733790000']) await responder({ ...msg(de, 'aceito'), horario });
+  assert.equal(await um('select 1 as x from app.pedidos where conversa_id = $1', [conversa]), undefined, 'sem hora, nada de pedido');
+  assert.ok(enviados.every(e => e.texto !== PEDIDO_FEITO), 'nenhuma mensagem de "pedido feito" saiu');
 });

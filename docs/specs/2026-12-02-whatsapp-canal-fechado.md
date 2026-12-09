@@ -85,3 +85,27 @@ aceitando as funções do banco. A conversa e o banco continuam cobertos pelos o
 `zap-identificacao.test.mjs`, agora com remetente de mentira.
 
 Vale na produção só depois da promoção (`docs/PROCESSO.md`). Voltar atrás: reverter o PR (a chave volta a `"ligado"`).
+
+## A porta nova da API oficial da Meta (09/12/2026)
+
+`api/whatsapp.mjs` + a linha em `cloudflare/rotas.mjs` (com o interruptor `oculta` de volta) + `docs/testes/whatsapp-porta.test.mjs`.
+O canal **continua fechado**: a rota só existe com `WHATSAPP_LIGADO` igual a `ligado` E com as cinco peças abaixo; faltando qualquer uma,
+404 em todo método, igual a rota inexistente. Ligar é decisão do dono, em PR próprio de uma linha.
+
+| Peça (segredo do Worker, nunca em `vars`) | Para quê |
+|---|---|
+| `META_APP_SEGREDO` (32+) | assinatura `X-Hub-Signature-256` do corpo cru |
+| `META_VERIFICACAO` (32+) | a senha da verificação do webhook (GET) |
+| `META_TOKEN` | o token do envio (Graph API) |
+| `META_NUMERO_ID` | o `phone_number_id` do nosso número: mensagem de outro número é ignorada |
+| `WHATSAPP_RESUMO_SEGREDO` (32+, DIFERENTE dos dois primeiros) | o `segredo` do responder (resumo do número) |
+| `META_VERSAO_GRAPH`, `WHATSAPP_TETO_DIA` (opcionais) | versão da Graph (padrão v26.0, conferida na doc em 09/12/2026: a v21.0 sai do ar em 21/01/2027) e teto de respostas em 24 h |
+
+Decisões deste PR:
+- **Teto do corpo: 640 KiB** (era 64 KB). Um lote legítimo de 50 mensagens de 4096 caracteres de 3 bytes passa de 600 KB; abaixo disso seria 413 e a Meta reenviaria em vão. Provado no teste.
+- **"aceito" sem `horario` numérico não vale**: segue como texto comum para o Zero (`responder.mjs`, com teste visto vermelho).
+- **Repetido**: primeira barreira na memória da instância (marcada só depois da assinatura); se o trabalho lançar, o id é esquecido e o reenvio da Meta passa. A que garante é o `message_id` único no banco.
+- **200 rápido**: o Zero trabalha no `waitUntil`; o responder trata a própria falha dentro do orçamento.
+- **JEV em sombra**: já vale no canal, porque a conversa passa pelo mesmo `atender` do site (liga com `JEV_SOMBRA=1`); o código decide, o JEV só dá a segunda opinião.
+- **Risco aberto, não tratado aqui**: a Meta documentou em novembro de 2026 o identificador de usuário por empresa (BSUID) no webhook de mensagens. Se o `from` (telefone) deixar de vir para quem usa nome de usuário, `de` fica nulo e o responder ignora e registra (nunca responde errado). Conferir com o número de teste antes de ligar.
+- **Falta antes de cliente real**: passagem para uma pessoa dentro do WhatsApp e o item de volta na `/privacidade` (ambos pedem o sim do dono).

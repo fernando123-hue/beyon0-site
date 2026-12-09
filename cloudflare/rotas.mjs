@@ -13,6 +13,7 @@ import * as evento from '../api/evento.mjs';
 import * as leads from '../api/leads.mjs';
 import * as painel from '../api/painel.mjs';
 import * as atendente from '../api/atendente.mjs';
+import * as whatsapp from '../api/whatsapp.mjs';
 import { LIMITE_BYTES as LIMITE_EVENTO } from '../api/_valida.mjs';
 import { naCloudflare } from '../api/_ambiente.mjs';
 import { normalizarIp } from '../api/_vendas/ip.mjs';
@@ -34,7 +35,10 @@ export const ROTAS = Object.freeze({
   leads:      { limite: BYTES_POR_UNIDADE * leads.LIMITE_BYTES, GET: leads.listar, POST: leads.criar },
   painel:     { limite: BYTES_POR_UNIDADE * painel.CORPO_MAX, GET: painel.ler, POST: painel.mudar },
   /* o atendente do site do CLIENTE: OPTIONS só aqui (preflight do navegador); a própria rota confere a origem contra os domínios do cliente */
-  atendente:  { limite: BYTES_POR_UNIDADE * atendente.LIMITE_BYTES, GET: atendente.GET, POST: atendente.POST, OPTIONS: atendente.OPTIONS }
+  atendente:  { limite: BYTES_POR_UNIDADE * atendente.LIMITE_BYTES, GET: atendente.GET, POST: atendente.POST, OPTIONS: atendente.OPTIONS },
+  /* o WhatsApp da Beyon pela API oficial da Meta (spec 2026-12-02). Desligada ou com configuração incompleta, OCULTA: todo método dá 404, igual a
+     rota que não existe. O limite é em bytes DIRETOS (api/whatsapp.mjs explica a conta), sem a multiplicação por 3. ctx: o Zero trabalha no waitUntil */
+  whatsapp:   { limite: whatsapp.LIMITE_BYTES, ctx: true, oculta: env => whatsapp.oculta(env), GET: whatsapp.GET, POST: whatsapp.POST }
 });
 const METODOS = ['GET', 'POST', 'OPTIONS'];
 /* o HSTS igual ao das páginas (_headers): o _headers não vale para a resposta do Worker */
@@ -88,7 +92,8 @@ export function criarRoteador(rotas = ROTAS) {
     const url = new URL(request.url);
     const m = /^\/api\/([a-z]+)\/?$/.exec(url.pathname);
     const rota = m && Object.hasOwn(rotas, m[1]) ? rotas[m[1]] : null;
-    if (!rota) return json({ erro: 'Não encontrado.' }, 404);
+    /* oculta(env): a rota desligada responde igual a uma que não existe, em QUALQUER método (sem 405 com allow que a anuncie) */
+    if (!rota || (typeof rota.oculta === 'function' && rota.oculta(env))) return json({ erro: 'Não encontrado.' }, 404);
     const fn = METODOS.includes(request.method) && Object.hasOwn(rota, request.method) ? rota[request.method] : null;
     if (!fn) return json({ erro: 'Método não permitido.' }, 405, { allow: METODOS.filter(x => Object.hasOwn(rota, x)).join(', ') });
     try {   /* (a leitura do corpo também: se o cliente cortar no meio, sai o 500 com request_id, não a falha crua do runtime) */

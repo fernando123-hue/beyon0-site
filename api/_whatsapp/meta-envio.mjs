@@ -10,7 +10,8 @@
 import { ErroEnvio, TEXTO_MAX_ENVIO } from './saida.mjs';
 import { ID_NUMERO, NUMERO_DESTINO, ID_MENSAGEM } from './meta-entrada.mjs';
 
-export const VERSAO_GRAPH = 'v21.0';
+/* conferida na doc da Meta em 09/12/2026: a v26.0 é a vigente (julho de 2026); a v21.0 sai do ar em 21/01/2027. Trocável sem código por META_VERSAO_GRAPH (api/whatsapp.mjs) */
+export const VERSAO_GRAPH = 'v26.0';
 export const BASE_META = 'https://graph.facebook.com/' + VERSAO_GRAPH;
 export const TEMPO_MS = 4e3;   /* abaixo do ENVIO_MS (5 s) do responder. "meta tempo" é AMBÍGUO (a Meta pode ter aceitado): quem usa não reenvia sozinho */
 const TOKEN_MIN = 20;
