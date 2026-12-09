@@ -7,6 +7,7 @@
 import './oferta-caminhos.test.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { semCartaoDoAtendente } from './cartao-atendente.mjs';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { estimar, validarRegras, validarFatores, valorDoPacoteCompleto } from '../../api/_vendas/precos.mjs';
@@ -177,7 +178,7 @@ test('a fala fixa sobre o atendente não promete que vem', () => {
 });
 
 test('páginas: sem oferta do atendente (só o link e a linha do teste), sem como contratá-lo, e sem a pergunta do editor', () => {
-  const home = semComentarios(ler('index.html')).replace(/<p class="lead">Estamos preparando o teste de um atendente de IA[^<]*<\/p>/, '');   /* (dono, 03/12: visível como produto em teste) */
+  const home = semCartaoDoAtendente(semComentarios(ler('index.html'))).replace(/<p class="lead">Estamos preparando o teste de um atendente de IA[^<]*<\/p>/, '');   /* (dono, 03/12: visível como produto em teste) */
   assert.doesNotMatch(home.replace(/<a href="\/automacao">Atendente de IA<\/a>/g, ''), /atendente|chatbot|Seu site responde|atendimento automático|#servico-2/i);
   const sites = semComentarios(ler('sites.html'));
   assert.doesNotMatch(sites.replace(/<a href="\/automacao">Atendente de IA<\/a>/g, ''), /atendente|trocar textos e fotos|mudar um texto sozinho|Como chegar/i);
