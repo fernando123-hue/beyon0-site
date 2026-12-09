@@ -41,8 +41,10 @@ export const SABOTAGENS = [
   /* (a função vendas_reter vive na migration MAIS NOVA que a redefine: sabotar a antiga não tinha efeito) */
   { nome: 'retenção apaga o briefing e o contato de quem pagou', arquivo: '20261011120000_retencao_pagos_e_contato.sql', testes: ['docs/testes/fluxo-api.test.mjs'],
     de: "pg.status in ('pago', 'estornado', 'contestado')", para: "pg.status in ('estornado', 'contestado')" },
-  /* (desde 20261115130000 a vendas_reter mora na migration da confirmação da entrada; a conversas_paradas, acima, segue na 20261011120000) */
-  { nome: 'retenção apaga a prova de um pagamento contestado', arquivo: '20261115130000_confirmacao_entrada.sql', testes: ['docs/testes/fluxo-api.test.mjs'],
+  /* (desde 20261209120000 a vendas_reter mora na migration da origem; a conversas_paradas, acima, segue na 20261011120000) */
+  { nome: 'excluir a pedido reinicia o prazo de 12 meses', arquivo: '20261209120000_origem_sai_na_retencao.sql', testes: ['docs/testes/retencao-origem-banco.test.mjs'],
+    de: 'new.updated_at := old.updated_at;', para: 'null;' },
+  { nome: 'retenção apaga a prova de um pagamento contestado', arquivo: '20261209120000_origem_sai_na_retencao.sql', testes: ['docs/testes/fluxo-api.test.mjs'],
     de: "and (pg.status = 'contestado' or exists (", para: "and (false and exists (" },
   /* ---- o pedido de modelos (PR 2a): os freios ---- */
   { nome: 'telefone sem limite de pedido aberto', arquivo: '20261013120000_pedidos.sql', testes: ['docs/testes/pedidos-banco.test.mjs'],
@@ -864,7 +866,7 @@ export const SABOTAGENS = [
     de: "where t.status = 'aprovada' and pg.parcela = 'sinal' and pg.status = 'pago' and", para: "where t.status in ('aprovada', 'estornada') and pg.parcela = 'sinal' and" },
   { nome: 'confirmação: a varredura manda confirmação atrasada (sem a janela de 48 h)', arquivo: '20261115130000_confirmacao_entrada.sql', testes: ['docs/testes/confirmacao-banco.test.mjs'],
     de: "      and t.aprovada_em > now() - interval '48 hours'\n", para: '' },
-  { nome: 'confirmação: a retenção deixa o e-mail do pagador para sempre', arquivo: '20261115130000_confirmacao_entrada.sql', testes: ['docs/testes/confirmacao-banco.test.mjs'],
+  { nome: 'confirmação: a retenção deixa o e-mail do pagador para sempre', arquivo: '20261209120000_origem_sai_na_retencao.sql', testes: ['docs/testes/confirmacao-banco.test.mjs'],
     de: 'where t.pagador_email is not null and t.created_at < now() - make_interval(days => v_dias_pagos);', para: 'where false;' },
   { nome: 'confirmação: o anon executa a reserva', arquivo: '20261115130000_confirmacao_entrada.sql', testes: ['docs/testes/confirmacao-banco.test.mjs'],
     acrescentar: '\ngrant usage on schema app to anon;\ngrant execute on function app.pagamentos_reservar_confirmacao(jsonb) to anon;\n' },
