@@ -5,7 +5,7 @@
     { "nivel": 3, "padrao": "^\\.github/", "motivo": "CI e deploy" },
     { "nivel": 3, "padrao": "^\\.claude/|(^|/)CLAUDE\\.md$|^docs/PROCESSO\\.md$|^scripts/processo/", "motivo": "regras que governam os agentes e o próprio portão" },
     { "nivel": 3, "padrao": "^api/", "motivo": "servidor: vendas, IA, pagamentos, leads, rotinas" },
-    { "nivel": 3, "padrao": "^supabase/", "motivo": "banco: migrations, RLS, funções" },
+    { "nivel": 3, "padrao": "^supabase/|^scripts/banco/", "motivo": "banco: migrations, RLS, funções e o passo que aplica em produção" },
     { "nivel": 3, "padrao": "^(vercel\\.json|\\.vercelignore|\\.gitignore|\\.env\\.example)$", "motivo": "CSP, cron, deploy, o que entra no Git e no ar, variáveis" },
     { "nivel": 3, "padrao": "^(wrangler\\.jsonc|_headers)$|^cloudflare/", "motivo": "deploy e cabeçalhos da Cloudflare" },
     { "nivel": 3, "padrao": "^package(-lock)?\\.json$", "motivo": "dependências" },
