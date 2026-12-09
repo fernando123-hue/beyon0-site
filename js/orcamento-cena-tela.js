@@ -57,7 +57,7 @@
       var s = doc.createElement('script'), k = i;
       s.src = MODULOS[k][0];
       s.async = false;
-      s.onload = function () { i++; proximo(); };
+      s.onload = function () { if (MODULOS[k][2] && !w[MODULOS[k][1]]) st.faltam[MODULOS[k][1]] = true; i++; proximo(); };   /* (opcional que chegou mas não definiu o global: conta como ausente, a cena de hoje fica) */
       s.onerror = function () { if (MODULOS[k][2]) { st.faltam[MODULOS[k][1]] = true; i++; proximo(); } else aoFim(false); };
       doc.head.appendChild(s);
     }
@@ -120,21 +120,22 @@
     if (atual) return atual;
     if (P.pecasDoLugar(lugar).length && P.desenho(P.pecasDoLugar(lugar)[0])) return (st.lugares[lugar] = 'pronto');
     st.lugares[lugar] = 'baixando';
+    var redesenhar = function () { try { if (st.ligado && st.carga === 'pronta') desenhar(w, doc, alvo, st.ultimoE); } catch (x) { /* a cena é enfeite: o desenho que lança não vira erro solto */ } };
     var s = doc.createElement('script');
     s.src = P.LUGAR_INFO[lugar].arquivo;
     s.async = true;
     s.onload = function () {
       if (st.lugares[lugar] !== 'baixando') return;   /* (chegou depois do prazo: a cena de hoje já valeu, sem nova tentativa) */
       st.lugares[lugar] = P.pecasDoLugar(lugar).length && P.desenho(P.pecasDoLugar(lugar)[0]) ? 'pronto' : 'falhou';
-      if (st.ligado && st.carga === 'pronta') desenhar(w, doc, alvo, st.ultimoE);
+      redesenhar();
     };
-    s.onerror = function () { st.lugares[lugar] = 'falhou'; if (st.ligado && st.carga === 'pronta') desenhar(w, doc, alvo, st.ultimoE); };
+    s.onerror = function () { st.lugares[lugar] = 'falhou'; redesenhar(); };
     doc.head.appendChild(s);
     /* conexão pendurada (nem load nem error): passado o prazo a cena de hoje aparece, e o arquivo, se chegar depois, não é mais esperado */
     if (typeof w.setTimeout === 'function') w.setTimeout(function () {
       if (st.lugares[lugar] !== 'baixando') return;
       st.lugares[lugar] = 'falhou';
-      if (st.ligado && st.carga === 'pronta') desenhar(w, doc, alvo, st.ultimoE);
+      redesenhar();
     }, PRAZO_LUGAR_MS);
     return 'baixando';
   }

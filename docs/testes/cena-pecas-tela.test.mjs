@@ -168,6 +168,46 @@ test('o catálogo ou o dicionário das peças não chegaram: a cena de hoje apar
   }
 });
 
+test('módulo opcional que CARREGA mas lança ao executar (o global nunca nasce): a cena de hoje aparece do mesmo jeito, nada some', () => {
+  for (const quebrado of ['js/cena-pecas.js', 'js/cena-pecas-dicionario.js']) {
+    const p = montar();
+    p.T.atualizar(ESTADO(['Clínica veterinária, cães e gatos, somos 2']));
+    for (let n = 0; n < 30; n++) {
+      const pend = p.doc.head.children.find(e => !e._baixado);
+      if (!pend) break;
+      pend._baixado = true;
+      if (pend.src && pend.src.endsWith(quebrado)) { if (typeof pend.onload === 'function') pend.onload(); continue; }   /* o script "chegou" e não definiu nada */
+      if (pend.src && /cena-pecas/.test(pend.src) && quebrado === 'js/cena-pecas.js') { if (typeof pend.onload === 'function') pend.onload(); continue; }
+      if (pend.src) vm.runInContext(ler(pend.src.replace(/^\//, '')), p.ctx);
+      if (typeof pend.onload === 'function') pend.onload();
+    }
+    assert.equal(p.alvo.hidden, false, quebrado + ': a cena não se esconde');
+    const svg = p.alvo.children[0];
+    assert.equal(svg && svg.tagName, 'svg', quebrado + ': a cena de hoje');
+    assert.equal(contar(svg, 'cena__gente'), 2);
+  }
+});
+
+test('callbacks do arquivo do lugar que lançam ao desenhar não viram erro solto na página', () => {
+  const p = montar();
+  p.T.atualizar(ESTADO(['Clínica veterinária, cães e gatos, somos 2']));
+  for (let n = 0; n < 30; n++) { const pend = p.doc.head.children.find(e => !e._baixado); if (!pend || pend.src === VET) break; pend._baixado = true; if (pend.src) vm.runInContext(ler(pend.src.replace(/^\//, '')), p.ctx); if (typeof pend.onload === 'function') pend.onload(); }
+  const pend = p.doc.head.children.find(e => !e._baixado && e.src === VET);
+  assert.ok(pend, 'o arquivo do lugar foi pedido');
+  p.win.BZCenaDesenho = { desenhar: () => { throw new Error('canvas quebrado'); } };   /* o desenho lança: a cena é enfeite, o callback não pode propagar */
+  pend._baixado = true;
+  vm.runInContext(ler(VET.replace(/^\//, '')), p.ctx);
+  assert.doesNotThrow(() => pend.onload());
+  const outro = montar();
+  outro.T.atualizar(ESTADO(['Clínica veterinária, cães e gatos, somos 2']));
+  for (let n = 0; n < 30; n++) { const q = outro.doc.head.children.find(e => !e._baixado); if (!q || q.src === VET) break; q._baixado = true; if (q.src) vm.runInContext(ler(q.src.replace(/^\//, '')), outro.ctx); if (typeof q.onload === 'function') q.onload(); }
+  const q = outro.doc.head.children.find(e => !e._baixado && e.src === VET);
+  outro.win.BZCenaDesenho = { desenhar: () => { throw new Error('canvas quebrado'); } };
+  q._baixado = true;
+  assert.doesNotThrow(() => q.onerror());
+  assert.doesNotThrow(() => outro.temporizadores.forEach(t => t.f()));
+});
+
 /* ---------- o que o dicionário não pegou: a reação do servidor ---------- */
 test('pedirPecas: só pede quando o aparelho não soube, o ramo tem lugar novo e a cena está pronta; só leva o ramo (código)', () => {
   const p = montar({ ramo: 'saude' });
