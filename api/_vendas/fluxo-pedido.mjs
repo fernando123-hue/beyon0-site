@@ -13,7 +13,7 @@ import { ambienteDe } from '../_ambiente.mjs';
 import { chaveDoIp, chaveDoIp48 } from './ip.mjs';
 import { ipDe } from '../_freio.mjs';
 import { ehUuid } from '../_valida-app.mjs';
-import { avisarDono } from '../_aviso.mjs';
+import { avisarDono, avisarDonoPagamento } from '../_aviso.mjs';
 import { aceiteVigente, ACEITE_MUDOU, VERSAO_ACEITE_ZAP, hashDoAceite, versaoVigente } from './aceite.mjs';
 import { conferirOfertaDoPedido } from './pedido-oferta.mjs';
 import { marcaDoPedidoZap, telefoneDoZap, SEM_PEDIDO_ZAP, REENVIAR_ACEITE, MOTIVOS_ZAP, IDADE_ACEITE_S } from './pedido-zap.mjs';
@@ -47,11 +47,19 @@ export function recusaDoMotivo(r, requestId, canal) {
 /* o aviso ao dono vai em segundo plano (waitUntil no Worker): a pessoa não espera o e-mail sair. A promessa nunca rejeita */
 const soltarAviso = p => { Promise.resolve(p).catch(() => {}); };
 
-export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limites = PEDIDOS, requestId, avisar = avisarDono, segundoPlano = soltarAviso, regulado = null, canal, estado = null }) {
+export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limites = PEDIDOS, requestId, avisar = avisarDono, segundoPlano = soltarAviso, regulado = null, canal, estado = null, avisarDoPedido = avisarDonoPagamento }) {
   const avisarAoFundo = tipo => segundoPlano(Promise.resolve(tipo).then(t => avisar(env, t)).catch(() => false));
   /* (spec 2026-11-15 §9) saúde e advocacia: o aviso diz o ramo. A leitura roda no fundo, junto do aviso; uma falha nela vira o aviso comum */
   const tipoDoPedido = (vid, conversaId) => typeof regulado !== 'function' ? 'pedido'
     : Promise.resolve().then(() => regulado(vid, conversaId)).then(sim => (sim ? 'pedido_regulado' : 'pedido'), () => 'pedido');
+  /* o telefone digitado aparece num pedido com desistência recente (o banco decide): o dono fica sabendo. Só aviso, no fundo: o pedido segue igual e a pessoa não espera nem vê nada */
+  const avisarSeJaDesistiu = (vid, conversaId, codigo) => segundoPlano(Promise.resolve()
+    .then(() => banco('vendas_desistiu_antes', { conversa_id: conversaId, visitante_id: vid }))
+    .then(r => !!r && r.desistiu === true && avisarDoPedido(env, { codigo, evento: 'pedido_de_quem_desistiu' }))
+    .catch(e => {
+      console.error(JSON.stringify({ origem: 'vendas', nivel: 'erro', request_id: requestId || null, evento: 'aviso de desistência anterior não saiu', codigo: (e && e.codigo) || 'interno' }));
+      return false;
+    }));
   const local = !!env && ambienteDe(env) === 'local';   /* sem o ambiente: fecha */
   /* um freio do pedido faltando: nada é gravado, a pessoa recebe a saída pelo recado e o log diz qual */
   function indisponivel(evento) {
@@ -98,6 +106,7 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
     }
     /* (o pedido já está no banco e no painel; o aviso é texto fixo, sem dado do cliente, e hoje não tem canal; a última vaga vira o aviso urgente) */
     avisarAoFundo(r.fila_cheia ? 'fila_cheia' : tipoDoPedido(vid, corpo.conversa_id));
+    avisarSeJaDesistiu(vid, corpo.conversa_id, r.codigo);
     return { codigo: r.codigo, status: 'confirmado' };
   }
 

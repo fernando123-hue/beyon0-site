@@ -146,11 +146,11 @@ test('pedido rápido: a resposta ao cliente não espera o e-mail de aviso (vai e
   const lento = () => new Promise(r => { soltar = () => { avisou = true; r(true); }; });
   const a = criarAcoesDoPedido({ banco: async () => ({ ok: true, codigo: 'BZ-K7M3Q', status: 'confirmado' }), visitante: async () => UUID, segredoFreio: 'x'.repeat(40), env: { BZ_LOCAL: '1' }, avisar: lento, segundoPlano: p => fundo.push(p) });
   assert.deepEqual(await a.detalhes({ request: req, corpo: corpoPedido() }), { codigo: 'BZ-K7M3Q', status: 'confirmado' });
-  assert.equal(avisou, false); assert.equal(fundo.length, 1);
+  assert.equal(avisou, false); assert.equal(fundo.length, 2, 'o aviso do pedido e a conferência de desistência anterior');
   soltar(); await fundo[0]; assert.equal(avisou, true);
   const b2 = criarAcoesDoPedido({ banco: async () => ({ ok: true, codigo: 'BZ-K7M3Q', status: 'confirmado' }), visitante: async () => UUID, segredoFreio: 'x'.repeat(40), env: { BZ_LOCAL: '1' }, avisar: async () => { throw new Error('caiu'); }, segundoPlano: p => fundo.push(p) });
   assert.deepEqual(await b2.detalhes({ request: req, corpo: corpoPedido() }), { codigo: 'BZ-K7M3Q', status: 'confirmado' });
-  await assert.doesNotReject(fundo[1]);
+  await assert.doesNotReject(Promise.all(fundo.slice(2)));
 });
 
 test('pedido: com o aviso real sem canal configurado o pedido grava e a resposta não muda, sem nenhum fetch', async () => {
@@ -169,6 +169,59 @@ test('pedido: o que ENCHE a fila avisa "fila_cheia" (com a fila no teto a págin
   const r = await pedidoCom({ ok: true, codigo: 'BZ-K7M3Q', status: 'confirmado', fila_cheia: true }, (e, t) => { tipos.push(t); }).detalhes({ request: req, corpo: corpoPedido() });
   assert.deepEqual(r, { codigo: 'BZ-K7M3Q', status: 'confirmado' }, 'a resposta ao cliente não muda nem vaza o estado da fila');
   assert.deepEqual(tipos, ['fila_cheia']);
+});
+
+/* o pedido de um contato que já desistiu: um aviso a mais ao dono, com o código; nada muda para o cliente */
+function pedidoDeQuemVolta(desistiu, { resposta = { ok: true, codigo: 'BZ-K7M3Q', status: 'confirmado' }, avisarDoPedido } = {}) {
+  const fundo = [], chamadas = [], avisos = [], tipos = [];
+  const acoes = criarAcoesDoPedido({
+    banco: async (nome, p) => { chamadas.push([nome, p]); return nome === 'vendas_desistiu_antes' ? desistiu() : resposta; },
+    visitante: async () => UUID, segredoFreio: 'x'.repeat(40), env: { BZ_LOCAL: '1' }, avisar: (env, tipo) => { tipos.push(tipo); }, segundoPlano: p => fundo.push(p),
+    avisarDoPedido: avisarDoPedido || ((env, alerta) => { avisos.push(alerta); return true; })
+  });
+  const detalhes = async () => { try { return await acoes.detalhes({ request: req, corpo: corpoPedido() }); } finally { await Promise.all(fundo); } };
+  return { detalhes, chamadas, avisos, tipos };
+}
+
+test('pedido de quem já desistiu: o dono recebe o aviso com o código, além do aviso comum, e a resposta ao cliente é a mesma', async () => {
+  const p = pedidoDeQuemVolta(() => ({ desistiu: true }));
+  assert.deepEqual(await p.detalhes(), { codigo: 'BZ-K7M3Q', status: 'confirmado' });
+  assert.deepEqual(p.tipos, ['pedido']);
+  assert.deepEqual(p.avisos, [{ codigo: 'BZ-K7M3Q', evento: 'pedido_de_quem_desistiu' }]);
+  assert.deepEqual(p.chamadas.filter(c => c[0] === 'vendas_desistiu_antes').map(c => c[1]), [{ conversa_id: UUID, visitante_id: UUID }]);
+});
+
+test('pedido de quem nunca desistiu, e pedido recusado: nenhum aviso a mais', async () => {
+  const novo = pedidoDeQuemVolta(() => ({ desistiu: false }));
+  await novo.detalhes();
+  assert.deepEqual(novo.avisos, []);
+  const recusado = pedidoDeQuemVolta(() => ({ desistiu: true }), { resposta: { ok: false, motivo: 'telefone_dia' } });
+  await assert.rejects(recusado.detalhes(), e => e.status === 409);
+  assert.deepEqual(recusado.avisos, []);
+  assert.ok(!recusado.chamadas.some(c => c[0] === 'vendas_desistiu_antes'), 'sem pedido, nem pergunta');
+});
+
+test('pedido de quem já desistiu: falha na leitura ou no envio não muda o pedido e vai para o log, sem dado pessoal', async t => {
+  const linhas = [];
+  t.mock.method(console, 'error', l => linhas.push(String(l)));
+  const leitura = pedidoDeQuemVolta(() => { throw Object.assign(new Error('telefone +5521987654321'), { codigo: '08006' }); });
+  assert.deepEqual(await leitura.detalhes(), { codigo: 'BZ-K7M3Q', status: 'confirmado' });
+  assert.deepEqual(leitura.avisos, []);
+  const envio = pedidoDeQuemVolta(() => ({ desistiu: true }), { avisarDoPedido: async () => { throw new Error('caiu'); } });
+  assert.deepEqual(await envio.detalhes(), { codigo: 'BZ-K7M3Q', status: 'confirmado' });
+  assert.equal(linhas.length, 2);
+  assert.match(linhas[0], /08006/);
+  assert.doesNotMatch(linhas.join(' '), /\+55|BZ-/);
+});
+
+test('o texto do aviso de quem já desistiu: fixo, só com o código do pedido', async () => {
+  const { textoDoAvisoDePagamento } = await import('../../api/_aviso.mjs');
+  const t = textoDoAvisoDePagamento({ codigo: 'BZ-ACDEF', evento: 'pedido_de_quem_desistiu' });
+  assert.match(t, /^Pedido BZ-ACDEF: o telefone digitado aparece num pedido com desistência\./);
+  assert.match(t, /O número não é verificado\./, 'qualquer um pode digitar o telefone de outra pessoa');
+  assert.doesNotMatch(t, /este contato|já desistiu/, 'o aviso não afirma que é a mesma pessoa');
+  assert.doesNotMatch(t.replace('BZ-ACDEF', ''), /[@\d]|\+55/);
+  assert.match(textoDoAvisoDePagamento({ codigo: 'Ana\r\nBcc: x@y.com', evento: 'pedido_de_quem_desistiu' }), /^Um pedido novo: o telefone digitado aparece/);
 });
 
 /* OS PASSOS DA VENDA (10/12): Pix gerado e ainda não pago, modelo escolhido, material enviado, ajustes pedidos e prévia aprovada

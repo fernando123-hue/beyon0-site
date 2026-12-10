@@ -71,9 +71,14 @@ export async function como(db, quem, fn, { manter = true } = {}) {
 
 /* o pedido CONFIRMADO de uma conversa, como o dono deixa no painel (PR 2a): sem ele, vendas_iniciar_geracao não gera
    (revisão final, B4). Para os testes de banco que montam o caminho até as direções à mão */
-export function pedidoConfirmado(db, conversaId) {
-  return db.query(`insert into app.pedidos (org_id, conversa_id, codigo, status, confirmado_em, expira_em)
-    select org_id, id, privado.novo_codigo_pedido(), 'confirmado', now(), now() + interval '72 hours' from app.conversas where id = $1`, [conversaId]);
+export async function pedidoConfirmado(db, conversaId) {
+  for (let tentativa = 1; tentativa <= 5; tentativa++) {   /* (o código é sorteado: repetiu, sorteia de novo, como a produção; conversa inexistente agora é erro) */
+    const r = await db.query(`insert into app.pedidos (org_id, conversa_id, codigo, status, confirmado_em, expira_em)
+      select org_id, id, privado.novo_codigo_pedido(), 'confirmado', now(), now() + interval '72 hours' from app.conversas where id = $1
+      on conflict (org_id, codigo) do nothing returning codigo`, [conversaId]);
+    if (r.rows.length) return r;
+  }
+  throw new Error('pedidoConfirmado: conversa não achada ou código repetido 5 vezes');
 }
 
 /* o erro do Postgres (código SQLSTATE e mensagem) de uma operação que deve falhar */
