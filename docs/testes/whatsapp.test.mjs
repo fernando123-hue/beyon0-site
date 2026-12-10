@@ -144,7 +144,7 @@ test('o transporte de produção aceita cada função app.* das migrations e cad
   for (const n of NOMES_DO_CODIGO) assert.ok(NOMES_DAS_MIGRATIONS.includes(n), n + ': o código chama e nenhuma migration cria');
   const zap = NOMES_DO_BANCO.filter(n => n.startsWith('whatsapp_'));
   assert.ok(zap.length >= 9, 'achou as chamadas do Zap: ' + zap.join(', '));
-  assert.deepEqual(NOMES_DO_BANCO.filter(n => n.startsWith('desistencia_')), ['desistencia_marcar', 'desistencia_pendentes', 'desistencia_preparar', 'desistencia_restante']);
+  assert.deepEqual(NOMES_DO_BANCO.filter(n => n.startsWith('desistencia_')), ['desistencia_desfazer', 'desistencia_envio', 'desistencia_marcar', 'desistencia_paradas', 'desistencia_pendentes', 'desistencia_preparar', 'desistencia_restante', 'desistencia_ver']);
   const nomes = NOMES_DO_BANCO;   /* (sem exceção: cada função que o banco tem e que o código chama atravessa o transporte) */
   const original = globalThis.fetch, urls = [];
   globalThis.fetch = async u => { urls.push(String(u)); return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } }); };
