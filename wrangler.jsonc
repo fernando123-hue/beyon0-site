@@ -38,7 +38,7 @@
     // o TESTE DO PIX DE R$ 0,01 do painel do dono (api/_pagamentos/teste-pix.mjs): rotas só com a chave do painel E com "1" aqui.
     // VAZIA por padrão (fechado). Para o teste do dono: trocar "" por "1" aqui (PR de uma linha, promovido) e desfazer depois; a Cloudflare pode
     // sobrescrever no próximo deploy qualquer valor posto no painel, e isso só fecha o teste (lado seguro)
-    "BZ_TESTE_PIX": "1",   // LIGADO só para o teste do dono em 09/12 (a CI derruba depois de 2026-12-11); depois do teste: voltar para ""
+    "BZ_TESTE_PIX": "",
     // o WHATSAPP da Beyon pela API oficial da Meta (docs/specs/2026-12-02-whatsapp-canal-fechado.md): canal FECHADO. A rota /api/whatsapp existe, mas fica OCULTA (404)
     // enquanto esta variável não for a palavra exata "ligado" OU faltar qualquer segredo (META_APP_SEGREDO, META_VERIFICACAO, META_TOKEN, META_NUMERO_ID, WHATSAPP_RESUMO_SEGREDO,
     // todos só como segredo do Worker, nunca aqui). Ligar é decisão do dono, em PR próprio de uma linha
