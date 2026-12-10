@@ -179,3 +179,39 @@ test('material: sem direção legível o pacote sai assim mesmo, com direcao nul
   assert.equal(r.status, 200, JSON.stringify(r.corpo));
   assert.equal(r.corpo.direcao, null);
 });
+
+test('material: ajuste desfeito não entra, vale a hora de aplicar (não a de criar), e ajuste apagado pela privacidade deixa a direção nula', async () => {
+  const { n, c } = await ateEntregaCriada(cen, local);
+  await enviarMaterial(local, n, c);
+  await naoSaude(c);
+  const codigo = await codigoDe(n, c);
+  const p = await proposta(c);
+  const escolhida = (await local.db.query('select conteudo from app.direcoes where id = $1', [p.direcao_id])).rows[0].conteudo;
+  const baixar = async () => (await cen.painelGet('?material=' + codigo)).corpo;
+
+  await ajuste(c, p, p.direcao_id, marcada(escolhida, 'Aplicado por ultimo'), antesDe(p.respondida_em, 30));
+  await ajuste(c, p, p.direcao_id, marcada(escolhida, 'Aplicado antes'), antesDe(p.respondida_em, 60));
+  await ajuste(c, p, p.direcao_id, marcada(escolhida, 'Desfeito'), antesDe(p.respondida_em, 10));
+  await local.db.query("update app.alteracoes set status = 'desfeita' where conversa_id = $1 and resultado #>> '{navegacao,marca}' = 'Desfeito'", [c]);
+  assert.equal((await baixar()).direcao.navegacao.marca, 'Aplicado por ultimo');
+
+  await local.db.query("update app.alteracoes set pedido = '[apagado]', mudancas = '[]', resultado = null where conversa_id = $1", [c]);
+  assert.equal((await baixar()).direcao, null, 'voltar à escolhida entregaria o texto sem o que foi combinado');
+});
+
+test('material: texto escondido ou endereço dentro do modelo ganha o selo, e o escondido não vai para o arquivo', async () => {
+  const { n, c } = await ateEntregaCriada(cen, local);
+  await enviarMaterial(local, n, c);
+  await naoSaude(c);
+  const codigo = await codigoDe(n, c);
+  const p = await proposta(c);
+  const escolhida = (await local.db.query('select conteudo from app.direcoes where id = $1', [p.direcao_id])).rows[0].conteudo;
+  const escondido = String.fromCodePoint(0xE0072, 0xE006D);
+  await ajuste(c, p, p.direcao_id, marcada(escolhida, 'Loja' + escondido), antesDe(p.respondida_em, 30));
+  const a = (await cen.painelGet('?material=' + codigo)).corpo;
+  assert.deepEqual(a.suspeitos, ['direcao']);
+  assert.equal(a.direcao.navegacao.marca, 'Loja');
+
+  await ajuste(c, p, p.direcao_id, marcada(escolhida, 'visite exemplo.com.br/x'), antesDe(p.respondida_em, 20));
+  assert.deepEqual((await cen.painelGet('?material=' + codigo)).corpo.suspeitos, ['direcao']);
+});

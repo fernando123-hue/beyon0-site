@@ -130,3 +130,16 @@ test('baixar grava o modelo aprovado em pedido-site/direcao.json (nunca em mater
   await baixar({ base: BASE, chave: CHAVE, buscar: nula, codigo: 'BZ-K7M3Q', destino: outra });
   assert.deepEqual(fs.readdirSync(path.join(outra, 'pedido-site')).sort(), ['formulario.json', 'pedido.json']);
 });
+
+test('baixar: os próximos passos citam o modelo como dado; sem modelo, avisam', async () => {
+  const a = [{ nome: 'logo.png', tipo_real: 'png', bytes: png() }];
+  const w = mundo(a);
+  const roda = direcao => baixar({ base: BASE, chave: CHAVE, codigo: 'BZ-K7M3Q', destino: fs.mkdtempSync(path.join(os.tmpdir(), 'entregas-')),
+    buscar: async (url, o) => (String(url).startsWith(BASE + '/api/painel?material=') ? Response.json(pacote(a, { direcao })) : w.buscar(url, o)) });
+  const com = (await roda({ nome_conceito: 'Vitrine' })).comandos.join('\n');
+  assert.match(com, /pedido-site\/direcao\.json/);
+  assert.match(com, /DADO/);
+  const sem = (await roda(null)).comandos.join('\n');
+  assert.match(sem, /sem o modelo aprovado/);
+  assert.doesNotMatch(sem, /direcao\.json/);
+});

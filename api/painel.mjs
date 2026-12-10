@@ -51,7 +51,7 @@ import { ehUuid } from './_valida-app.mjs';
 import { ORG } from './_vendas/org.mjs';
 import { higienizar } from './_vendas/direcao.mjs';
 import { varrer } from './_vendas/varredura.mjs';
-import { pareceInjecao } from './_vendas/seguranca.mjs';
+import { pareceInjecao, semInvisiveis } from './_vendas/seguranca.mjs';
 import { ipDe } from './_freio.mjs';
 import { PEDIDOS } from './_vendas/pedido.mjs';
 import { novoCodigoRetomada, hashDaRetomada, DIAS_RETOMADA } from './_vendas/retomada.mjs';
@@ -456,8 +456,10 @@ async function materialParaBaixar(env, busca) {
   const suspeitos = campos.filter(([, v]) => pareceInjecao(typeof v === 'string' ? v : JSON.stringify(v))).map(([k]) => k);
   /* o modelo que o cliente aprovou (a produção monta o site a partir dele): relido pelo higienizar; ilegível ou apagado = null */
   const lida = r.direcao ? higienizar(r.direcao, r.direcao.estrategia) : null;
-  const direcao = (lida && lida.direcao) || null;
-  if (direcao && pareceInjecao(JSON.stringify(direcao))) suspeitos.push('direcao');
+  const crua = (lida && lida.direcao) || null;
+  /* o arquivo é lido por um agente no PC do dono: os dois filtros marcam, e o texto invisível não segue */
+  if (crua && (varrer(crua).length || pareceInjecao(JSON.stringify(crua)))) suspeitos.push('direcao');
+  const direcao = crua && JSON.parse(JSON.stringify(crua, (chave, v) => (typeof v === 'string' ? semInvisiveis(v) : v)));
   return json({ pedido, formulario, arquivos, suspeitos, direcao });
 }
 

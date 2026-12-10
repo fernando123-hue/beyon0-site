@@ -21,7 +21,7 @@ begin
      and coalesce(a.aplicada_em, a.created_at) <= pr.respondida_em
    order by a.aplicada_em desc nulls last, a.created_at desc limit 1;
   if found then v_direcao := ult.resultado;
-  else select d.conteudo into v_direcao from app.direcoes d where d.org_id = e.org_id and d.id = pr.direcao_id;
+  else select d.conteudo into v_direcao from app.direcoes d where d.org_id = e.org_id and d.conversa_id = e.conversa_id and d.id = pr.direcao_id;
   end if;
   return jsonb_build_object(
     'codigo', v_codigo,
