@@ -1,7 +1,8 @@
 /* ==========================================================================
    O AVISO AO DONO. Um só lugar para quem manda: os avisos de "pedido novo na fila", "recado novo", "fila cheia" e os do
    atendente (api/_vendas, api/atendente.mjs), o e-mail do vigia (avisarDonoLinhas, api/_vigia/rondar.mjs) e o da entrada
-   paga, do estorno, da contestação e do restante pago (avisarDonoPagamento, api/_pagamentos/servico.mjs).
+   paga, do estorno, da contestação e do restante pago (avisarDonoPagamento, api/_pagamentos/servico.mjs) e os dos passos da venda
+   (modelo escolhido, Pix gerado, material, ajustes e prévia aprovada: o mesmo avisarDonoPagamento, chamado por api/_vendas/fluxo.mjs).
    CANAL HOJE: e-mail pelo binding send_email da Cloudflare (AVISO_EMAIL), de avisos@ do domínio para AVISO_PARA (wrangler.jsonc,
    só produção). Dono, 10/11/2026: "Primeiro e mail até termos o APP, depois disso exclua o email e mantenha apenas no
    APP" — quando o app do dono com push existir, este canal SAI (e o binding também).
@@ -112,10 +113,23 @@ const ACONTECEU = Object.freeze({
   estorno_parcial: { entrada: 'foi estornada em parte', restante: 'foi estornado em parte' },
   contestacao: { entrada: 'foi contestada ou entrou em disputa no Mercado Pago', restante: 'foi contestado ou entrou em disputa no Mercado Pago' }
 });
+/* OS PASSOS DA VENDA (10/12): o que o CLIENTE fez, para o dono acompanhar sem abrir o painel o tempo todo. Quem dispara é o orçamento
+   (api/_vendas/fluxo*.mjs), uma vez por acontecimento. Mesmo molde dos de cima: texto fixo, só com o código do pedido */
+const PASSOS = Object.freeze({
+  modelo_escolhido: 'o cliente escolheu um modelo.',
+  material_enviado: 'o cliente enviou o material.',
+  ajuste_modelo: 'o cliente ajustou o modelo pelas opções da tela.',
+  pedido_livre: 'o cliente pediu um ajuste no modelo. Leia no painel.',
+  ajustes_previa: 'o cliente pediu ajustes na prévia. Leia no painel.',
+  previa_aprovada: 'o cliente aprovou a prévia.'
+});
 export function textoDoAvisoDePagamento(alerta) {
   const evento = alerta && alerta.evento, parcela = Object.hasOwn(PARCELAS, String(alerta && alerta.parcela)) ? alerta.parcela : 'entrada';
   const codigo = typeof (alerta && alerta.codigo) === 'string' && CODIGO_PEDIDO.test(alerta.codigo) ? alerta.codigo : null;
   const pedido = codigo ? 'pedido ' + codigo : 'um pedido';
+  const abertura = (codigo ? 'Pedido ' + codigo : 'Um pedido') + ': ';
+  if (Object.hasOwn(PASSOS, String(evento))) return abertura + PASSOS[evento];
+  if (evento === 'pix_gerado') return abertura + 'o cliente gerou o Pix ' + (parcela === 'restante' ? 'do restante' : 'da entrada') + ' e ainda não pagou.';
   /* (08/12) a entrada paga: só com a parcela dita pelo banco; o padrão "entrada" da linha de cima não vale aqui */
   if (evento === 'entrada_paga') return alerta.parcela !== 'entrada' ? null : codigo ? 'Pedido ' + codigo + ': a entrada foi paga.' : 'Uma entrada foi paga.';
   if (evento === 'restante_pago_bloqueada') return 'URGENTE: ' + pedido + ': o restante foi pago, mas a entrega está bloqueada. O site não vai ao ar até você resolver: veja o Mercado Pago e o painel.';

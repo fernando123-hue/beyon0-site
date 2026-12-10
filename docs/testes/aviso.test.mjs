@@ -5,6 +5,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { avisarDono, AVISOS } from '../../api/_aviso.mjs';
 import { criarAcoesDoRecado } from '../../api/_vendas/fluxo-recado.mjs';
+import { montarLocal } from '../banco-local.mjs';
+import { criarCenario, BASE } from './_ajustes.mjs';
+import { enviarMaterial } from './_entrega.mjs';
+import { forcarEntrega, PREVIA, CLIENTE } from './_previa.mjs';
+import { receber } from '../../api/pagamentos.mjs';
+import { criarServicoPagamentos } from '../../api/_pagamentos/servico.mjs';
+import { configPagamentos } from '../../api/_pagamentos/config.mjs';
 
 test('aviso: os textos são fixos e não carregam dado de ninguém', () => {
   for (const t of Object.values(AVISOS)) assert.ok(!/[@\d]|BZ-|\+55/.test(t.replace(/\./g, '')), t);
@@ -161,4 +168,161 @@ test('pedido: o que ENCHE a fila avisa "fila_cheia" (com a fila no teto a págin
   const r = await pedidoCom({ ok: true, codigo: 'BZ-K7M3Q', status: 'confirmado', fila_cheia: true }, (e, t) => { tipos.push(t); }).detalhes({ request: req, corpo: corpoPedido() });
   assert.deepEqual(r, { codigo: 'BZ-K7M3Q', status: 'confirmado' }, 'a resposta ao cliente não muda nem vaza o estado da fila');
   assert.deepEqual(tipos, ['fila_cheia']);
+});
+
+/* OS PASSOS DA VENDA (10/12): Pix gerado e ainda não pago, modelo escolhido, material enviado, ajustes pedidos e prévia aprovada
+   avisam só o dono, uma vez cada, em segundo plano; o que o cliente recebe não muda. Banco real (PGlite), pela API. */
+let cenarioReal = null;
+const cenario = () => (cenarioReal ||= montarLocal({ base: BASE }).then(local => ({ local, cen: criarCenario(local) })));
+const PAGADOR = { nome: 'Ana', sobrenome: 'Souza', email: 'ana@exemplo.com', documento: '52998224725' };
+
+/* um cliente com o aviso espiado: as dependências de sempre da API, mais quem recebe o aviso e o segundo plano */
+async function clienteEspiado({ avisarDoPasso, semModelo = false } = {}) {
+  const { local, cen } = await cenario();
+  const avisos = [], fundo = [];
+  const avisar = avisarDoPasso || ((env, alerta) => { avisos.push(alerta); return true; });
+  const segundoPlano = p => { fundo.push(p); };
+  const pagamentos = criarServicoPagamentos({ banco: local.rpc, cfg: configPagamentos({}), avisar: alerta => avisar({}, alerta), segundoPlano });
+  const extra = { pagamentos, armazem: local.armazem, env: { BZ_ENTREGA: 'ligada' }, avisarDoPasso: avisar, segundoPlano };
+  const { n, c, dirs } = await cen.ateEscolher(extra);
+  const codigo = (await local.db.query('select codigo from app.pedidos where conversa_id = $1', [c])).rows[0].codigo;
+  const chegaram = async () => { await Promise.all(fundo); return avisos.filter(a => a.evento !== 'entrada_paga').map(a => ({ ...a })); };
+  const aceitar = async () => {
+    const esc = await n.chamar('POST', 'escopo', { conversa_id: c });
+    assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true })).status, 200);
+  };
+  const pix = () => n.chamar('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: PAGADOR });
+  const pagarEntrada = async tentativa_id => {
+    await receber(new Request(BASE + '/api/pagamentos?acao=simular', { method: 'POST', body: JSON.stringify({ tentativa_id }), headers: { 'content-type': 'application/json' } }), {}, { banco: local.rpc });
+  };
+  return { local, cen, n, c, dirs, codigo, avisos, chegaram, aceitar, pix, pagarEntrada };
+}
+const eventos = lista => lista.map(a => a.evento);
+
+test('modelo escolhido: UM aviso com o código; escolher de novo (o mesmo ou outro) não repete', async () => {
+  const k = await clienteEspiado();
+  assert.deepEqual(await k.chegaram(), [{ codigo: k.codigo, evento: 'modelo_escolhido' }]);
+  for (const numero of [1, 2]) {
+    assert.equal((await k.n.chamar('POST', 'escolher', { conversa_id: k.c, direcao_id: k.dirs.find(d => d.numero === numero).id })).status, 200);
+  }
+  assert.deepEqual(eventos(await k.chegaram()), ['modelo_escolhido']);
+});
+
+test('Pix da entrada gerado e não pago: UM aviso; pedir o mesmo Pix de novo não repete', async () => {
+  const k = await clienteEspiado();
+  await k.aceitar();
+  const um = await k.pix(), dois = await k.pix();
+  assert.equal(um.status, 200, JSON.stringify(um.corpo));
+  assert.equal(um.corpo.tentativa.status, 'aguardando');
+  assert.equal(dois.corpo.tentativa.id, um.corpo.tentativa.id, 'o mesmo QR');
+  const lista = await k.chegaram();
+  assert.deepEqual(eventos(lista), ['modelo_escolhido', 'pix_gerado']);
+  assert.deepEqual(lista[1], { codigo: k.codigo, evento: 'pix_gerado', parcela: 'entrada' });
+});
+
+test('material enviado: UM aviso; enviar de novo é recusado e não repete', async () => {
+  const k = await clienteEspiado();
+  await k.aceitar();
+  await k.pagarEntrada((await k.pix()).corpo.tentativa.id);
+  assert.deepEqual(eventos(await k.chegaram()), ['modelo_escolhido', 'pix_gerado']);
+  await enviarMaterial(k.local, k.n, k.c);
+  assert.equal((await k.n.chamar('POST', 'material-enviar', { conversa_id: k.c })).status, 409);
+  const lista = await k.chegaram();
+  assert.deepEqual(eventos(lista), ['modelo_escolhido', 'pix_gerado', 'material_enviado']);
+  assert.deepEqual(lista[2], { codigo: k.codigo, evento: 'material_enviado' });
+});
+
+const naPrevia = async () => {
+  const k = await clienteEspiado();
+  await k.aceitar();
+  await k.pagarEntrada((await k.pix()).corpo.tentativa.id);
+  const agora = new Date().toISOString();
+  await forcarEntrega(k.local.db, { conversa_id: k.c }, { passo: 'previa', cliente_captacao: CLIENTE, entrega_ate: '2026-12-01', previa_url: PREVIA, previa_em: agora,
+    prazo: JSON.stringify({ entrada_em: agora, numero_em: agora, conta_desde: agora, pausas: [{ desde: agora, ate: null }] }) });
+  await k.local.db.query("update app.materiais m set status = 'enviado', enviado_em = now() from app.entregas e where e.id = m.entrega_id and e.conversa_id = $1", [k.c]);
+  k.avisos.length = 0;   /* (só o que vier da prévia em diante) */
+  return k;
+};
+
+test('ajustes na prévia: UM aviso, sem o texto da pessoa; mandar a mesma lista de novo é recusado e não repete', async () => {
+  const k = await naPrevia();
+  const lista = { conversa_id: k.c, rodada_base: 0, texto: 'Trocar a foto da capa.' };
+  assert.equal((await k.n.chamar('POST', 'previa-ajustes', lista)).status, 200);
+  assert.equal((await k.n.chamar('POST', 'previa-ajustes', lista)).status, 409);
+  assert.deepEqual(await k.chegaram(), [{ codigo: k.codigo, evento: 'ajustes_previa' }]);
+});
+
+test('prévia aprovada: UM aviso (repetir é recusado); o Pix do restante gerado depois avisa como restante', async () => {
+  const k = await naPrevia();
+  assert.equal((await k.n.chamar('POST', 'previa-aprovar', { conversa_id: k.c, rodada_base: 0 })).status, 200);
+  assert.equal((await k.n.chamar('POST', 'previa-aprovar', { conversa_id: k.c, rodada_base: 0 })).status, 409);
+  assert.deepEqual(await k.chegaram(), [{ codigo: k.codigo, evento: 'previa_aprovada' }]);
+  const resto = await k.pix();
+  assert.equal(resto.status, 200, JSON.stringify(resto.corpo));
+  assert.deepEqual((await k.chegaram()).slice(1), [{ codigo: k.codigo, evento: 'pix_gerado', parcela: 'restante' }]);
+});
+
+test('ajuste pedido em texto no modelo: UM aviso enquanto houver pedido esperando o dono, sem o texto da pessoa', async () => {
+  const k = await clienteEspiado();
+  for (const texto of ['Quero o mapa no rodapé', 'Quero o mapa no rodapé']) {
+    assert.equal((await k.n.chamar('POST', 'pedido-livre', { conversa_id: k.c, texto })).status, 200);
+  }
+  assert.deepEqual((await k.chegaram()).slice(1), [{ codigo: k.codigo, evento: 'pedido_livre' }]);
+});
+
+test('ajuste pelas opções da tela no modelo: UM aviso no primeiro; outro ajuste, e desfazer e refazer, não repetem', async () => {
+  const k = await clienteEspiado();
+  const ajustar = opcao => k.n.chamar('POST', 'ajustar', { conversa_id: k.c, opcao });
+  assert.equal((await ajustar({ operacao: 'usar_paleta_de', direcao: 2 })).status, 200);
+  assert.equal((await ajustar({ operacao: 'usar_tipografia_de', direcao: 2 })).status, 200);
+  assert.equal((await k.n.chamar('POST', 'desfazer', { conversa_id: k.c })).status, 200);
+  assert.equal((await ajustar({ operacao: 'usar_tipografia_de', direcao: 2 })).status, 200);
+  assert.deepEqual((await k.chegaram()).slice(1), [{ codigo: k.codigo, evento: 'ajuste_modelo' }]);
+});
+
+test('Pix que venceu e foi gerado de novo é o mesmo acontecimento: não repete o aviso', async () => {
+  const k = await clienteEspiado();
+  await k.aceitar();
+  const um = await k.pix();
+  await k.local.db.query("update app.tentativas_pagamento set status = 'expirada' where id = $1", [um.corpo.tentativa.id]);
+  const dois = await k.pix();
+  assert.equal(dois.status, 200, JSON.stringify(dois.corpo));
+  assert.notEqual(dois.corpo.tentativa.id, um.corpo.tentativa.id, 'um QR novo');
+  assert.deepEqual(eventos(await k.chegaram()), ['modelo_escolhido', 'pix_gerado']);
+});
+
+test('o aviso de um passo vai em segundo plano: lento ou quebrado, a resposta ao cliente é a mesma e o log não leva dado', async t => {
+  const linhas = [];
+  t.mock.method(console, 'error', l => linhas.push(String(l)));
+  const parado = await clienteEspiado({ avisarDoPasso: () => new Promise(() => {}) });   /* (o escolher do cenário já respondeu 200 sem esperar) */
+  await parado.aceitar();
+  assert.equal((await parado.pix()).status, 200);
+  const quebrado = await clienteEspiado({ avisarDoPasso: () => { throw new Error('telefone +5521987654321'); } });
+  assert.equal((await quebrado.n.chamar('POST', 'pedido-livre', { conversa_id: quebrado.c, texto: 'Quero o mapa no rodapé' })).status, 200);
+  await quebrado.aceitar();
+  assert.equal((await quebrado.pix()).status, 200);
+  await new Promise(r => setImmediate(r));
+  assert.ok(linhas.length >= 1, 'a falha aparece no log');
+  assert.doesNotMatch(linhas.join(' '), /\+55|BZ-/);
+});
+
+test('os textos dos passos da venda: fixos, só com o código do pedido, e o assunto diz o passo', async () => {
+  const { textoDoAvisoDePagamento } = await import('../../api/_aviso.mjs');
+  const casos = [
+    ['modelo_escolhido', undefined, /o cliente escolheu um modelo/],
+    ['pix_gerado', 'entrada', /gerou o Pix da entrada e ainda não pagou/],
+    ['pix_gerado', 'restante', /gerou o Pix do restante e ainda não pagou/],
+    ['material_enviado', undefined, /o cliente enviou o material/],
+    ['ajuste_modelo', undefined, /o cliente ajustou o modelo pelas opções da tela/],
+    ['pedido_livre', undefined, /o cliente pediu um ajuste no modelo/],
+    ['ajustes_previa', undefined, /o cliente pediu ajustes na prévia/],
+    ['previa_aprovada', undefined, /o cliente aprovou a prévia/]
+  ];
+  for (const [evento, parcela, esperado] of casos) {
+    const t = textoDoAvisoDePagamento({ codigo: 'BZ-ACDEF', evento, parcela });
+    assert.match(t, /^Pedido BZ-ACDEF: /, evento);
+    assert.match(t, esperado, evento);
+    assert.doesNotMatch(t.replace('BZ-ACDEF', ''), /[@\d]|\+55/, evento);
+    assert.match(textoDoAvisoDePagamento({ codigo: 'Ana\r\nBcc: x@y.com', evento, parcela }), /^Um pedido: /, evento);
+  }
 });

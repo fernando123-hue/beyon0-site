@@ -405,7 +405,7 @@ export const SABOTAGENS = [
   { nome: 'a API grava o texto da lista sem redigir (telefone e e-mail passam)', fonte: 'api/_vendas/fluxo-previa.mjs', testes: ['docs/testes/previa-api.test.mjs'],
     de: 'const texto = cortar(redigir(unirQuebras(limpo)).trim(), MAX_LISTA).trim();', para: 'const texto = cortar(unirQuebras(limpo), MAX_LISTA).trim();' },
   { nome: 'aprovar ignora a recusa { ok: false } do banco e responde 200', fonte: 'api/_vendas/fluxo-previa.mjs', testes: ['docs/testes/previa-api.test.mjs'],
-    de: "      if (!r || r.ok !== true) throw new Recusa(409, FRASES.passo, { recado: true });\n      return { ok: true };", para: "      return { ok: true };" },
+    de: "      if (!r || r.ok !== true) throw new Recusa(409, FRASES.passo, { recado: true });\n      avisarPasso('previa_aprovada', codigo);", para: "      avisarPasso('previa_aprovada', codigo);" },
   { nome: 'aprovar aceita a prévia que a pessoa não viu (o servidor ignora a rodada_base) (3b-3c, B1)', fonte: 'api/_vendas/fluxo-previa.mjs', testes: ['docs/testes/previa-api.test.mjs'],
     de: 'if (corpo.rodada_base !== e.rodadas.usadas) throw new Recusa(409, FRASES.mudou);', para: '/* sem a conferência da rodada */' },
   { nome: 'a tela aprova sem dizer qual prévia viu (não manda a rodada_base) (3b-3c, B1)', fonte: 'js/orcamento-api.js', testes: ['docs/testes/orcamento-previa.test.mjs'],
