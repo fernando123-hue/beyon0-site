@@ -31,7 +31,7 @@
   var PRONTO = 'Pronto', NAO_SEI = 'Não sei, escolha por mim', PULAR_EQUIPE = 'Prefiro não dizer', OUTRO_MAX = 60, FALTA_ESCOLHER = 'Escolha ao menos uma opção.';
   var ESPERA_RESUMO_MS = 1200;   /* (o respiro entre o resumo fixo e o valor, o mesmo do cartão da planta) */
 
-  var s = { iniciado: false, consultor: true, passo: null, respostas: { objetivos: [] }, situacao: [], entregue: false, liberado: false, aEnviar: null };
+  var s = { iniciado: false, consultor: true, limpo: false, desenho: null, passo: null, respostas: { objetivos: [] }, situacao: [], entregue: false, liberado: false, aEnviar: null };
   var ultimoE = null, nFala = 0, ultimaFala = null, porTeclado = false, focoPendente = false, mudanca = null;
 
   /* ---------- a caixa da conversa ---------- */
@@ -373,6 +373,18 @@
     focarSaida();
     if (!s.consultor && s.liberado) document.dispatchEvent(new CustomEvent('bz:valor-liberado'));
   }
+  /* (chat limpo) as respostas do desenho, conferidas de novo contra as listas fechadas da tela (o que não está nelas some) */
+  function temCodigo(lista, v) { return typeof v === 'string' && Object.prototype.hasOwnProperty.call(lista, v); }
+  function desenhoValido(r) {
+    var o = {};
+    if (temCodigo(R.RAMOS, r.ramo)) o.ramo = r.ramo;
+    if (o.ramo === 'outro' && typeof r.outro === 'string' && r.outro) o.outro = r.outro.slice(0, OUTRO_MAX);
+    if (Array.isArray(r.objetivos)) { var l = r.objetivos.filter(function (x) { return temCodigo(R.OBJETIVOS, x); }); if (l.length) o.objetivos = l; }
+    if (temCodigo(R.SITE_ATUAL, r.site_atual)) o.site_atual = r.site_atual;
+    if (temCodigo(R.MATERIAL, r.material)) o.material = r.material;
+    if (temCodigo(R.EQUIPE, r.equipe)) o.equipe = r.equipe;
+    return o;
+  }
   var soMudanca = function (r) { var o = {}; ['ramo', 'outro', 'objetivos', 'site_atual', 'material'].forEach(function (k) { if (r[k] !== undefined && r[k] !== '') o[k] = r[k]; }); return o; };
 
   /* ---------- utilidades sem mutação ---------- */
@@ -398,7 +410,11 @@
       passoRamo();
     },
     /* a configuração do servidor chegou (há consultor?): vale também para a conversa retomada, em que os toques não começam */
-    configurar: function (o) { if (!s.iniciado && o && typeof o.consultor === 'boolean') s.consultor = o.consultor; },
+    configurar: function (o) {
+      if (!s.iniciado && o && typeof o.consultor === 'boolean') s.consultor = o.consultor;
+      /* (orçamento no chat, parte 1) o chat limpo: a página não começa os toques; o desenho vem do estado (respostas_desenho) */
+      if (!s.iniciado && o && o.chatLimpo === true) s.limpo = true;
+    },
     /* o que segue junto da próxima mensagem (null: nada). Na 1ª, os toques (e, no passo da dor, responde: 'dor' e as sugestões tocadas) */
     pendentes: function () {
       if (s.aEnviar) return s.aEnviar.respostas;
@@ -421,6 +437,16 @@
       ultimoE = E || null;
       if (s.iniciado || !E || !E.conversa) return;
       var b = E.conversa.briefing || {}, t = b.fluxo_toques;
+      /* (chat limpo) o que o Zero registrou, já fundido pelo servidor com o que ela tocou, vem antes de fluxo_toques; o desenho só repinta quando muda */
+      if (s.limpo && E.respostas_desenho && typeof E.respostas_desenho === 'object') {
+        if (b.fluxo_conversa === true && E.mensagens && E.mensagens.length) s.entregue = true;
+        var d = desenhoValido(E.respostas_desenho), chave = JSON.stringify(d);
+        if (chave === s.desenho) return;
+        s.desenho = chave;
+        s.respostas = d;
+        avisarRespostas();
+        return;
+      }
       if (t && typeof t === 'object') {
         s.respostas = soMudanca(copiar(t));
         /* (revisão técnica 28/11) a faixa tocada volta para a cena; fica fora do "Mudar" (pendentes() já é null: a conversa está entregue) */
@@ -470,6 +496,14 @@
     semConsultor: function () {
       if (!s.consultor) return;
       s.consultor = false;
+      /* (chat limpo) os toques não começaram: sem ramo, recomeça do ramo; com o ramo que o Zero registrou, a conta roda e vem o resumo fixo */
+      if (s.limpo && !s.iniciado) {
+        s.iniciado = true;
+        if (!s.respostas.ramo) { passoRamo(); return; }
+        contar();
+        resumoSemConsultor();
+        return;
+      }
       if (!s.iniciado && !s.entregue) { s.iniciado = true; passoRamo(); return; }
       if (s.liberado) return;
       fecharAbertos();

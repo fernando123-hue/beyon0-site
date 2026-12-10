@@ -344,3 +344,20 @@ test('chat limpo: com a chave desligada, no Zap, ou depois da 1ª mensagem, nada
   await n2.chamar('POST', 'mensagem', { conversa_id: c2, texto: 'Pelo Instagram', respostas: TOQUES });
   assert.deepEqual((await briefingDe(c2)).fluxo_toques, TOQUES);
 });
+
+test('chat limpo: o estado traz respostas_desenho (o desenho de cima nasce do briefing) só com a chave e o fluxo novo', async () => {
+  const n = navegador(LIMPO), c = await n.iniciar();
+  await n.chamar('POST', 'mensagem', { conversa_id: c, texto: CASO_DE_HOJE });
+  const { respostasDoBriefing } = await import('../../api/_vendas/catalogo.mjs');
+  const esperado = respostasDoBriefing(await briefingDe(c));
+  assert.ok(esperado, 'o dublê registrou o caso');
+  assert.deepEqual((await estadoDe(n, c)).respostas_desenho, esperado);
+  /* a mesma conversa com a chave desligada: a resposta de hoje */
+  n.trocarEnv({});
+  assert.equal('respostas_desenho' in (await estadoDe(n, c)), false);
+  /* chave ligada, conversa do fluxo de hoje (marcada antes da chave): nada */
+  const n2 = navegador(), c2 = await n2.iniciar();
+  await n2.chamar('POST', 'mensagem', { conversa_id: c2, texto: CASO_DE_HOJE });
+  n2.trocarEnv(LIMPO);
+  assert.equal('respostas_desenho' in (await estadoDe(n2, c2)), false);
+});
