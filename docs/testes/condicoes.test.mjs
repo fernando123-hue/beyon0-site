@@ -54,7 +54,7 @@ test('condições: o bloco "Nossa garantia" com as duas frases (sem o atraso, 21
   const i = html.indexOf('<h2>Nossa garantia</h2>');
   assert.ok(i > 0, 'o bloco Nossa garantia');
   const bloco = limpo(html.slice(i, html.indexOf('<h2>', i + 1)));
-  assert.equal(bloco.trim(), 'Nossa garantia Você vê o site pronto antes de pagar o restante. Se não gostar, não paga o restante, e o site não vai ao ar. Até 7 dias depois de aceitar, você pode desistir por qualquer motivo e recebe a entrada de volta.');
+  assert.equal(bloco.trim(), 'Nossa garantia Você vê o site pronto antes de pagar o restante. Se não gostar, não paga o restante, e o site não vai ao ar. Até 7 dias depois de aceitar, você pode desistir por qualquer motivo e recebe de volta tudo o que pagou.');
   assert.ok(html.indexOf('O preço é o do seu orçamento') < i && i < html.indexOf('<h2>Pagamento</h2>'), 'a garantia vem antes do pagamento');
 });
 
