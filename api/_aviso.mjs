@@ -1,7 +1,7 @@
 /* ==========================================================================
    O AVISO AO DONO. Um só lugar para quem manda: os avisos de "pedido novo na fila", "recado novo", "fila cheia" e os do
    atendente (api/_vendas, api/atendente.mjs), o e-mail do vigia (avisarDonoLinhas, api/_vigia/rondar.mjs) e o da entrada
-   paga, do estorno, da contestação e do restante pago (avisarDonoPagamento, api/_pagamentos/servico.mjs).
+   paga, do estorno, da contestação e do restante pago (avisarDonoPagamento, api/_pagamentos/servico.mjs), além do pedido de quem já desistiu antes.
    CANAL HOJE: e-mail pelo binding send_email da Cloudflare (AVISO_EMAIL), de avisos@ do domínio para AVISO_PARA (wrangler.jsonc,
    só produção). Dono, 10/11/2026: "Primeiro e mail até termos o APP, depois disso exclua o email e mantenha apenas no
    APP" — quando o app do dono com push existir, este canal SAI (e o binding também).
@@ -127,6 +127,8 @@ export function textoDoAvisoDePagamento(alerta) {
   if (evento === 'desistencia_nao_encerrada') return 'URGENTE: ' + pedido + ': a entrada foi devolvida na desistência do cliente, mas o pedido não encerrou sozinho. Encerre pelo terminal, com o motivo desistência (encerrar ' + (codigo || 'BZ-XXXXX') + ' desistencia).';
   /* (07/12) o Pix do restante caiu num pedido que o dono já tinha encerrado: o banco não dá o pedido como pago, o dinheiro volta à mão */
   if (evento === 'restante_apos_encerrar') return 'URGENTE: ' + pedido + ': Pix do restante num pedido encerrado. Devolva esse Pix no Mercado Pago: o pedido continua encerrado e o site não vai ao ar.';
+  /* o pedido novo de um contato que já desistiu (api/_vendas/fluxo-pedido.mjs): não é de pagamento, mas leva o código do pedido pelo mesmo caminho */
+  if (evento === 'pedido_de_quem_desistiu') return (codigo ? 'Pedido ' + codigo : 'Um pedido novo') + ': este contato já desistiu de um pedido antes. É só um aviso: o pedido segue normal. Veja o painel.';
   if (!Object.hasOwn(ACONTECEU, String(evento))) return null;
   /* (09/12) o site que já está no ar não sai sozinho; em disputa ele fica até resolver (decisão do dono, 08/12) */
   const noAr = evento === 'contestacao'
