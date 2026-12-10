@@ -1,8 +1,8 @@
-/* O CANAL DO WHATSAPP ESTÁ FECHADO (02/12, docs/specs/2026-12-02-whatsapp-canal-fechado.md): o fornecedor intermediário saiu
-   do repositório (porta de entrada, conferência da assinatura e envio) e o canal volta mais tarde pela API oficial direta da
-   Meta. Provas: /api/whatsapp é uma rota que não existe (404 em todo método, com qualquer variável ou segredo que tenha
-   ficado no Worker), nada que o Worker carrega chega à conversa do Zap, não há remetente no código e o responder não nasce
-   sem um. A conversa e o banco ficam guardados e testados nos outros whatsapp-*.test.mjs. npm run testar */
+/* O CANAL DO WHATSAPP FICA FECHADO ATÉ O DONO LIGAR (02/12, docs/specs/2026-12-02-whatsapp-canal-fechado.md; a porta nova da API oficial da Meta
+   é de 09/12 e está em api/whatsapp.mjs, provada em whatsapp-porta.test.mjs). O fornecedor intermediário continua fora do repositório.
+   Provas aqui: desligada ou com os segredos antigos esquecidos no Worker, /api/whatsapp dá 404 em todo método, igual a rota que não existe;
+   só a porta liga a conversa ao Worker e só o responder envia; o responder não nasce sem remetente. A conversa e o banco ficam guardados e
+   testados nos outros whatsapp-*.test.mjs. npm run testar */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -61,10 +61,11 @@ test('/api/whatsapp dá 404 igual a rota que não existe: todo método, todo amb
   assert.deepEqual(urls, []);
 });
 
-test('a porta, a conferência da assinatura e o envio do fornecedor antigo saíram do repositório; a rota saiu da tabela', () => {
-  for (const f of ['api/whatsapp.mjs', 'api/_whatsapp/kapso.mjs', 'api/_whatsapp/entrada.mjs']) assert.equal(existe(f), false, f);
-  assert.equal(Object.hasOwn(ROTAS, 'whatsapp'), false);
-  for (const f of ['api/_whatsapp/responder.mjs', 'api/_whatsapp/saida.mjs']) assert.equal(existe(f), true, f + ' fica para a API direta da Meta');
+test('o fornecedor antigo continua fora do repositório; a rota nova (API direta da Meta) está na tabela, oculta enquanto desligada', () => {
+  for (const f of ['api/_whatsapp/kapso.mjs', 'api/_whatsapp/entrada.mjs']) assert.equal(existe(f), false, f);
+  assert.equal(Object.hasOwn(ROTAS, 'whatsapp'), true);
+  assert.equal(typeof ROTAS.whatsapp.oculta, 'function', 'sem o interruptor de rota oculta, a rota desligada daria 405 com allow');
+  for (const f of ['api/whatsapp.mjs', 'api/_whatsapp/responder.mjs', 'api/_whatsapp/saida.mjs', 'api/_whatsapp/meta-entrada.mjs', 'api/_whatsapp/meta-envio.mjs']) assert.equal(existe(f), true, f);
 });
 
 /* segue os import relativos a partir da entrada do Worker: é o que vai no pacote publicado */
@@ -78,14 +79,22 @@ function alcancaveis(entrada) {
   }
   return [...vistos].map(h => fileURLToPath(h).replaceAll('\\', '/'));
 }
-test('nenhum envio é possível: o Worker não carrega a conversa do Zap, nenhum código a importa e não existe remetente nem endereço de envio', () => {
+test('o canal só RESPONDE: um único ponto liga a conversa da Meta ao Worker (api/whatsapp.mjs), um único remetente, um único endereço de envio e nenhuma rotina, cron ou outra rota envia', () => {
   const noPacote = alcancaveis('cloudflare/worker.mjs');
   assert.ok(noPacote.some(f => f.endsWith('/api/vendas.mjs')) && noPacote.some(f => f.endsWith('/api/rotinas.mjs')), 'o caminhante segue os import de verdade');
-  assert.deepEqual(noPacote.filter(f => f.includes('/api/_whatsapp/')), []);
-  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /(?:\bfrom\s*|\bimport\s*\(\s*)['"][^'"]*_whatsapp\/responder\.mjs['"]/.test(ler(f))), [], 'ninguém faz o responder nascer');
-  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /\.enviarTexto\s*\(/.test(ler(f))), ['api/_whatsapp/responder.mjs'], 'só o responder pede envio, e quem envia é injetado');
-  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /\benviarTexto\s*\([^)]*\)\s*\{/.test(ler(f))), [], 'nenhum remetente implementado');
-  assert.deepEqual(CODIGO_DO_SERVIDOR.filter(f => /graph\.facebook\.com|\/meta\/whatsapp\/|messaging_product/.test(ler(f))), [], 'nenhum endereço nem corpo de envio do WhatsApp');
+  assert.ok(noPacote.some(f => f.endsWith('/api/whatsapp.mjs')), 'a rota nova está no pacote');
+  /* quem importa o responder e os arquivos da Meta: só a porta */
+  const importa = re => CODIGO_DO_SERVIDOR.filter(f => re.test(ler(f)));
+  /* casa pelo NOME do arquivo, com qualquer caminho (inclusive './responder.mjs' de um irmão em api/_whatsapp/), import estático, dinâmico, sem 'from' ou require */
+  const IMPORTA = nome => new RegExp('(?:\\bfrom\\s*|\\bimport\\s*\\(\\s*|\\bimport\\s+|\\brequire\\s*\\(\\s*)[\'"][^\'"]*' + nome + '\\.mjs[\'"]');
+  assert.deepEqual(importa(IMPORTA('responder')), ['api/whatsapp.mjs'], 'só a porta faz o responder nascer');
+  assert.ok(IMPORTA('responder').test("import './responder.mjs'") && IMPORTA('responder').test("await import('../_whatsapp/responder.mjs')") && IMPORTA('responder').test("import { x } from './responder.mjs'"), 'a regex enxerga irmão, dinâmico e import sem from');
+  assert.deepEqual(importa(IMPORTA('meta-(?:envio|entrada)')).sort(),['api/_whatsapp/meta-envio.mjs', 'api/whatsapp.mjs'], 'a entrada e o envio da Meta: só a porta (e o envio, que reaproveita os formatos da entrada)');
+  assert.deepEqual(importa(/\.enviarTexto\s*\(/), ['api/_whatsapp/responder.mjs'], 'só o responder pede envio, e quem envia é injetado');
+  assert.deepEqual(importa(/\benviarTexto\s*\([^)]*\)\s*\{/), ['api/_whatsapp/meta-envio.mjs'], 'o único remetente é o da Meta');
+  assert.deepEqual(importa(/graph\.facebook\.com|\/meta\/whatsapp\/|messaging_product/).sort(), ['api/_whatsapp/meta-envio.mjs', 'api/whatsapp.mjs'], 'o endereço de envio só no remetente (e a porta só o monta com a versão)');
+  assert.deepEqual(importa(/criarEnvioMeta/).sort(), ['api/_whatsapp/meta-envio.mjs', 'api/whatsapp.mjs']);
+  for (const f of ['api/rotinas.mjs', 'api/vendas.mjs', 'api/pagamentos.mjs', 'api/leads.mjs', 'api/painel.mjs', 'api/atendente.mjs', 'api/evento.mjs']) assert.doesNotMatch(ler(f), /_whatsapp\/(?:meta-envio|responder)/, f);
 });
 
 test('o responder falha fechado: sem remetente ele nem nasce (antes de tocar no banco, no Zero ou na sessão)', () => {

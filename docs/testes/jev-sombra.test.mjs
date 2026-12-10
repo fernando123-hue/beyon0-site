@@ -307,7 +307,7 @@ test('rotas: o ctx do Worker chega só à rota que o pede (ctx: true); as outras
   assert.equal(recebidos.quer_ctx, ctx);
   assert.equal(recebidos.outra, 2, 'rotinas e as outras leem o 3º argumento como dependências: nunca o ctx');
   /* (08/12) pagamentos também: o e-mail ao dono vai depois da resposta ao Mercado Pago; a rota dela passa o ctx no 4º argumento */
-  const comCtx = ['vendas', 'pagamentos'];
+  const comCtx = ['vendas', 'pagamentos', 'whatsapp'];   /* (09/12) whatsapp: o Zero responde no waitUntil depois do 200 à Meta */
   for (const [nome, rota] of Object.entries(ROTAS)) assert.equal(rota.ctx === true, comCtx.includes(nome), nome);
 });
 
