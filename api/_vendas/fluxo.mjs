@@ -51,7 +51,7 @@ import { coerenciaDaConversa } from './coerencia.mjs';
 import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
 import { avisosHabilitados } from '../_entrega/avisos-automaticos.mjs';
 import { plantaLigada, semChavesDaPlanta, montarPlanta, leituraParaTela } from './planta.mjs';
-import { avisarDono } from '../_aviso.mjs';
+import { avisarDono, avisarDonoPagamento } from '../_aviso.mjs';
 import { respostasParciais, situacaoDeCodigos, ehFalaDoMudar, MOLDE_MUDAR } from './respostas.mjs';
 import { respostasParaBriefingParcial } from './catalogo.mjs';
 import { valorLiberado } from './agente.mjs';
@@ -239,7 +239,14 @@ const publicaRec = rec => ({ formato: rec.formato, alternativa: rec.alternativa,
 /* o segundo plano padrão (servidor local, testes): a promessa segue sozinha; no Worker, vendas.mjs entrega o ctx.waitUntil */
 const soltar = p => { Promise.resolve(p).catch(() => {}); };
 
-export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoFreio, requestId, direcoes, env, limitesPedido = PEDIDOS, armazem, sombra = null, segundoPlano = soltar, avisar = avisarDono, canal }) {
+/* Estes dois passos são decididos pelo estado lido ANTES de gravar: dois toques ao mesmo tempo, ou uma leitura que falhou, não podem virar dois e-mails.
+   Memória da instância do Worker (melhor esforço, como o ULTIMO_AVISO do api/_aviso.mjs), com teto */
+const SO_UMA_VEZ = new Set(['modelo_escolhido', 'pix_gerado']);
+const PASSOS_JA_AVISADOS = new Set();
+const MAX_PASSOS_NA_MEMORIA = 500;
+export const esquecerAvisosDePassos = () => PASSOS_JA_AVISADOS.clear();
+
+export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoFreio, requestId, direcoes, env, limitesPedido = PEDIDOS, armazem, sombra = null, segundoPlano = soltar, avisar = avisarDono, avisarDoPasso = avisarDonoPagamento, canal }) {
   /* as direções: geradas pela API na hora (a produção desde 2026-11-15), ou na FILA MANUAL (o dono produz no Claude Code,
      em até 24 horas úteis; a produção de 2026-10-08 a 2026-11-15, e hoje o staging). Os testes passam o modo; o site lê BZ_DIRECOES */
   const modo = direcoes === 'manual' || direcoes === 'api' ? direcoes : 'manual';
@@ -505,15 +512,28 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
   /* (spec 2026-11-15 §9) o pedido de saúde ou advocacia: o aviso ao dono diz o ramo (ciência, não aprovação: nada espera o dono) */
   const regulado = async (vid, conversaId) => { const est = await estado(vid, conversaId); return !!nichoReguladoDaSessao({ briefing: est.conversa?.briefing, mensagens: est.mensagens }); };
   const acoesDoPedido = criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limites: limitesPedido, requestId, segundoPlano, regulado, canal, estado });
+  /* os PASSOS DA VENDA (10/12): aviso só ao dono, só com o código do pedido, em segundo plano. Quem chama só chama depois de o passo estar gravado e uma vez por
+     acontecimento; nada daqui chega ao cliente, e a falha do aviso (lançando, rejeitando ou o segundo plano recusando) só vai para o log, sem dado */
+  function avisarPasso(passo, codigo, parcela) {
+    if (codigo && SO_UMA_VEZ.has(passo)) {
+      const chave = [passo, codigo, parcela || ''].join(':');
+      if (PASSOS_JA_AVISADOS.has(chave)) return;
+      if (PASSOS_JA_AVISADOS.size >= MAX_PASSOS_NA_MEMORIA) PASSOS_JA_AVISADOS.clear();
+      PASSOS_JA_AVISADOS.add(chave);
+    }
+    const falhou = e => console.error(JSON.stringify({ origem: 'vendas', nivel: 'erro', request_id: requestId || null, evento: 'aviso de passo não saiu', passo, erro: (e && e.name) || 'erro' }));
+    try { segundoPlano(Promise.resolve().then(() => avisarDoPasso(env, { codigo, evento: passo, ...(parcela ? { parcela } : {}) })).catch(falhou)); }
+    catch (e) { falhou(e); }
+  }
 
   return {
     ...acoesDoPedido,
     ...criarAcoesDaRetomada({ banco, visitantes }),
-    ...criarAcoesDosAjustes({ banco, visitante, estado, exigirNaoDescartado }),
+    ...criarAcoesDosAjustes({ banco, visitante, estado, exigirNaoDescartado, avisarPasso }),
     ...criarAcoesDosExtras({ banco, visitante, estado, donoDaConversa, cartao }),
-    ...criarAcoesDoMaterial({ banco, visitante, estado, armazem, segredoFreio, requestId, env }),
+    ...criarAcoesDoMaterial({ banco, visitante, estado, armazem, segredoFreio, requestId, env, avisarPasso }),
     ...criarAcoesDoLink({ banco, visitante, visitantes, segredoFreio, env }),
-    ...criarAcoesDaPrevia({ banco, visitante, estado, env }),
+    ...criarAcoesDaPrevia({ banco, visitante, estado, env, avisarPasso }),
     ...criarAcoesDoRecado({ banco, visitantes, segredoFreio, env, segundoPlano }),
     ...criarAcoesDaReacao({ ia, env, custoDoDia: () => banco('vendas_custo_dia', { org_slug: ORG }).then(d => d.custo_usd), visitante, donoDaConversa, etapas: CONVERSA_ABERTA, gravarChamadas, somarCusto, segundoPlano, requestId, regras: () => regrasAtivas(banco, CACHE) }),
 
@@ -768,8 +788,11 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     async escolher({ request, corpo }) {
       const vid = await visitante(request);
       exigir(ehUuid(corpo?.conversa_id) && ehUuid(corpo?.direcao_id), 400, 'Dados inválidos.');
-      exigirNaoDescartado(await estado(vid, corpo.conversa_id));
-      return banco('vendas_escolher', { conversa_id: corpo.conversa_id, visitante_id: vid, direcao_id: corpo.direcao_id });
+      const est = await estado(vid, corpo.conversa_id);
+      exigirNaoDescartado(est);
+      const r = await banco('vendas_escolher', { conversa_id: corpo.conversa_id, visitante_id: vid, direcao_id: corpo.direcao_id });
+      if (!est.escolha) avisarPasso('modelo_escolhido', est.pedido?.codigo);   /* (trocar de modelo, tocar de novo ou escolher numa geração nova não é outro acontecimento) */
+      return r;
     },
 
     /* o escopo final (montado pelo código; o preço é o da última estimativa, conferido pelo banco) */
@@ -812,14 +835,25 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       exigirNaoDescartado(est);
       exigirRestanteAberto(est, corpo, env);
       if (!est.conversa.tem_contato) throw new Recusa(409, 'Antes de pagar, precisamos do seu contato de novo: deixe um recado por aqui: ele chega junto com o seu pedido.', { recado: true });
+      /* como estava a parcela ANTES (só no Pix): é o que diz se já houve um QR, para o aviso ao dono não repetir. Falhar aqui não impede pagar */
+      const antes = corpo?.metodo === 'pix'
+        ? await Promise.resolve().then(() => pagamentos.estado({ conversa_id: corpo.conversa_id, visitante_id: vid })).catch(() => null) : null;
+      let r;
       try {
-        return await pagamentos.iniciar({ conversa_id: corpo.conversa_id, visitante_id: vid, metodo: corpo?.metodo, pagador: corpo?.pagador, cartao: corpo?.cartao });
+        r = await pagamentos.iniciar({ conversa_id: corpo.conversa_id, visitante_id: vid, metodo: corpo?.metodo, pagador: corpo?.pagador, cartao: corpo?.cartao });
       } catch (e) {
         /* o restante, recusado pelo banco (55000: a entrada estornada ou contestada, o pagamento já feito, em verificação…). Decide o CÓDIGO, nunca a mensagem: no transporte de
            produção ela é só "rpc nome: HTTP status". A equipe resolve; a pessoa lê uma frase e sai pelo recado */
         if (est.conversa.etapa === 'em_producao' && e instanceof ErroBanco && e.codigo === '55000') throw new Recusa(409, RESTANTE_TRAVADO, { recado: true });
         throw e;
       }
+      /* o Pix gerado e ainda não pago: o mesmo QR de novo, ou um novo no lugar de um vencido, não avisa outra vez. Prova de que o anterior chegou a ter QR: `expira_em`,
+         ou o status `aguardando` (o QR achado pela consulta ao provedor não traz `expira_em`). Se o QR surgir só pela atualização da tela, o aviso não sai: aceito */
+      const nova = r?.tentativa, anterior = antes?.tentativa;
+      if (nova?.metodo === 'pix' && nova.status === 'aguardando' && !(anterior?.metodo === 'pix' && (anterior.expira_em || anterior.status === 'aguardando'))) {
+        avisarPasso('pix_gerado', est.pedido?.codigo, r.parcela === 'saldo' ? 'restante' : 'entrada');
+      }
+      return r;
     },
 
     /* (20/11) a desistência pelo cliente, dentro dos 7 dias (CDC art. 49): a entrada volta inteira pelo Pix. O corpo só traz a conversa e o "confirmo" do SEGUNDO clique
