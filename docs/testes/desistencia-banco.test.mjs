@@ -269,7 +269,7 @@ test('a leitura do cliente não vaza o que o banco usou para decidir: só dois b
 /* ---------- só o servidor ---------- */
 test('as funções novas são só do servidor (service_role): anon e authenticated não executam; a tabela não tem política', async () => {
   const { como } = await import('./_banco.mjs');
-  for (const fn of ['desistencia_preparar', 'desistencia_marcar']) {
+  for (const fn of ['desistencia_preparar', 'desistencia_marcar', 'desistencia_ver', 'desistencia_desfazer', 'desistencia_paradas', 'desistencia_envio', 'desistencia_preparar_antes_falha', 'vendas_estado_antes_falha', 'desistencia_pendentes_antes_falha']) {
     for (const quem of ['anon', '00000000-0000-4000-8000-000000000042']) {
       if (quem !== 'anon') await db.query('insert into auth.users (id) values ($1) on conflict do nothing', [quem]);
       const erro = await erroDe(como(db, quem, q => q(`select app.${fn}('{}'::jsonb)`), { manter: false }));
@@ -291,17 +291,17 @@ test('retomada: uma desistência que FALHOU só pode ser retomada pela pessoa em
   assert.equal((await preparar(c)).ok, true, 'dentro de 24 horas do pedido: segue');
   await marcar(id, 'falhou', { detalhe: 'indisponivel' });
   await recuarPedida(c, '2 hours');
-  assert.deepEqual(await preparar(c), { ok: false, motivo: 'prazo' });
+  assert.deepEqual(await preparar(c), { ok: false, motivo: 'devolucao' });
   await recuar(c, '40 days');
   await recuarPedida(c, '40 days');
-  assert.deepEqual(await preparar(c), { ok: false, motivo: 'prazo' }, 'a janela de 7 dias não reabre por causa de uma falha antiga');
+  assert.deepEqual(await preparar(c), { ok: false, motivo: 'devolucao' }, 'a janela de 7 dias não reabre por causa de uma falha antiga');
 });
 
 test('depois de 3 falhas o banco para de liberar (a equipe resolve): nenhuma consulta nova ao Mercado Pago por cliente insistente', async () => {
   const c = await entregaEm(db, 'producao');
   const { desistencia_id: id } = await preparar(c);
   for (let i = 0; i < 3; i++) { await marcar(id, 'falhou', { detalhe: 'x' }); if (i < 2) assert.equal((await preparar(c)).ok, true); }
-  assert.deepEqual(await preparar(c), { ok: false, motivo: 'prazo' });
+  assert.deepEqual(await preparar(c), { ok: false, motivo: 'devolucao' });
 });
 
 test('a entrada já devolvida e o dono encerrou o pedido à mão: a desistência se dá por concluída (não fica presa em "estornada")', async () => {
@@ -424,4 +424,126 @@ test('encerrado por OUTRO motivo continua sem desistência pela tela', async () 
   await rpc('vendas_encerrar', { org_slug: 'beyon-zero', codigo: await codigoDe(db, c), motivo: 'outro' });
   assert.equal((await rpc('vendas_estado', base(c))).entrega.pode_desistir, false);
   assert.notEqual(await erroDe(preparar(c)), null);
+});
+
+/* ---------- a devolução que não saiu não trava o pedido (09/12) ---------- */
+const ORG_SLUG = 'beyon-zero';
+const podeDe = async c => (await rpc('vendas_estado', base(c))).entrega.pode_desistir;
+const ver = async c => rpc('desistencia_ver', { org_slug: ORG_SLUG, codigo: await codigoDe(db, c) });
+const paradas = async () => (await rpc('desistencia_paradas', { org_slug: ORG_SLUG })).itens.map(i => i.codigo);
+const desfazer = async (c, extra = {}) => { const d = await ver(c); return rpc('desistencia_desfazer', { org_slug: ORG_SLUG, desistencia_id: d.desistencia_id, tentativas: d.tentativas, ...extra }); };
+
+test('devolução que falhou: o link continua enquanto a nova tentativa vale; some com a tentativa em curso, depois de 24 horas e na 3ª falha', async () => {
+  const c = await entregaEm(db, 'producao');
+  const { desistencia_id: id } = await preparar(c);
+  assert.equal(await podeDe(c), false, 'em curso (trava viva)');
+  await marcar(id, 'falhou', { detalhe: 'x' });
+  assert.equal(await podeDe(c), true, 'falhou e pode tentar de novo');
+  await recuarPedida(c, '25 hours');
+  assert.equal(await podeDe(c), false, 'passadas as 24 horas');
+  const d = await entregaEm(db, 'producao');
+  const { desistencia_id: outro } = await preparar(d);
+  for (let i = 0; i < 3; i++) { await marcar(outro, 'falhou', { detalhe: 'x' }); if (i < 2) { assert.equal(await podeDe(d), true, 'falha ' + (i + 1)); await preparar(d); } }
+  assert.equal(await podeDe(d), false, '3 falhas');
+});
+
+test('a terceira tentativa vem marcada como a última (o servidor não pode dizer "tente de novo" depois dela)', async () => {
+  const c = await entregaEm(db, 'producao');
+  let p = await preparar(c);
+  for (let i = 0; i < 2; i++) { assert.ok(!p.ultima, 'tentativa ' + (i + 1)); await marcar(p.desistencia_id, 'falhou', { detalhe: 'x' }); p = await preparar(c); }
+  assert.equal(p.ultima, true);
+});
+
+test('o dono desfaz a desistência parada: a linha sai, fica o rastro, a cobrança do restante volta a abrir e o link reaparece', async () => {
+  const c = await entregaEm(db, 'aprovada');
+  const { desistencia_id: id } = await preparar(c);
+  await marcar(id, 'falhou', { detalhe: 'indisponivel' });
+  const codigo = await codigoDe(db, c);
+  assert.ok((await paradas()).includes(codigo));
+  assert.deepEqual(await rpc('vendas_restante_cobrado', { org_slug: ORG_SLUG, codigo }), { ok: false, motivo: 'desistencia' });
+  assert.deepEqual(await desfazer(c), { ok: true });
+  assert.equal(await linhaDe(c), undefined);
+  assert.ok(!(await paradas()).includes(codigo));
+  const rastro = await um("select dados from app.eventos_funil where conversa_id = $1 and dados ->> 'momento' = 'desistencia_desfeita'", [c.conversa_id]);
+  assert.equal(rastro.dados.falhas, 1); assert.ok(rastro.dados.pedida_em, 'quando o cliente pediu fica registrado');
+  assert.equal(await podeDe(c), true);
+  assert.deepEqual(await rpc('vendas_restante_cobrado', { org_slug: ORG_SLUG, codigo }), { ok: true });
+  await iniciarRestante(db, c);
+});
+
+test('o banco não desfaz: tentativa em curso, versão velha, outra organização, entrada já devolvida', async () => {
+  const c = await entregaEm(db, 'producao');
+  const { desistencia_id: id } = await preparar(c);
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'em_andamento' });
+  assert.ok(!(await paradas()).includes(await codigoDe(db, c)), 'em curso não aparece como parada');
+  await marcar(id, 'falhou', { detalhe: 'x' });
+  assert.deepEqual(await desfazer(c, { tentativas: 9 }), { ok: false, motivo: 'mudou' });
+  assert.deepEqual(await desfazer(c, { org_slug: 'outra' }), { ok: false, motivo: 'mudou' });
+  await marcar(id, 'estornada');
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'mudou' });
+  assert.equal((await linhaDe(c)).status, 'estornada');
+});
+
+test('devolução enviada e sem confirmação: o banco só desfaz 24 horas depois; a recusa definitiva desconta só o envio recusado', async () => {
+  const c = await entregaEm(db, 'producao');
+  const { desistencia_id: id } = await preparar(c);
+  const envio = (extra = {}) => rpc('desistencia_envio', { desistencia_id: id, ...extra });
+  const enviadaHa = intervalo => db.query('update app.desistencias set enviada_em = now() - $2::interval where id = $1', [id, intervalo]);
+  await envio();
+  await marcar(id, 'liberada');
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'a_confirmar' });
+  await envio(); await envio({ recusado: true });   /* uma segunda tentativa recusada não apaga a primeira, ainda sem resposta */
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'a_confirmar' });
+  await enviadaHa('25 hours');
+  assert.deepEqual(await desfazer(c), { ok: true });
+  const d = await entregaEm(db, 'producao');
+  const { desistencia_id: outro } = await preparar(d);
+  await rpc('desistencia_envio', { desistencia_id: outro }); await rpc('desistencia_envio', { desistencia_id: outro, recusado: true });
+  await marcar(outro, 'falhou', { detalhe: 'invalido' });
+  assert.deepEqual(await desfazer(d), { ok: true }, 'recusado pelo provedor: nada está a caminho');
+});
+
+/* ---------- os achados das revisões (09/12) ---------- */
+const entradaEstornada = c => db.query("update app.pagamentos set status = 'estornado' where proposta_id = $1 and parcela = 'sinal'", [c.proposta]);
+const itemParado = async c => { const codigo = await codigoDe(db, c); return (await rpc('desistencia_paradas', { org_slug: ORG_SLUG })).itens.find(i => i.codigo === codigo); };
+const falhou = async c => { const p = await preparar(c); await marcar(p.desistencia_id, 'falhou', { detalhe: 'x' }); return p; };
+
+test('pedido já encerrado por restante: o banco não desfaz; o painel recebe a marca e perde o cartão quando a entrada já voltou', async () => {
+  const c = await encerradoPorRestante();
+  await falhou(c);
+  assert.equal((await itemParado(c)).encerrado, true);
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'encerrado' });
+  assert.equal((await linhaDe(c)).status, 'pedida');
+  await entradaEstornada(c);
+  assert.equal(await itemParado(c), undefined);
+});
+
+test('o banco não desfaz se a entrada já não consta paga (o estorno chegou entre a consulta e o pedido de desfazer)', async () => {
+  const c = await entregaEm(db, 'producao');
+  await falhou(c);
+  assert.equal((await itemParado(c)).encerrado, false);
+  await entradaEstornada(c);
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'estado' });
+  assert.equal((await linhaDe(c)).status, 'pedida');
+});
+
+test('devolução enviada e sem confirmação: o link não volta e o painel sabe que foi enviada', async () => {
+  const c = await entregaEm(db, 'producao');
+  const { desistencia_id: id } = await preparar(c);
+  await rpc('desistencia_envio', { desistencia_id: id });
+  await marcar(id, 'liberada');
+  assert.equal(await podeDe(c), false);
+  assert.equal((await itemParado(c)).enviada, true);
+});
+
+test('devolução feita à mão depois de 3 dias: a reconciliação ainda pega a linha pedida cuja entrada consta estornada', async () => {
+  const c = await entregaEm(db, 'producao'), d = await entregaEm(db, 'producao');
+  const p = await falhou(c), q = await falhou(d);
+  await recuarPedida(c, '5 days'); await recuarPedida(d, '5 days');
+  await entradaEstornada(c);
+  const ids = (await rpc('desistencia_pendentes', {})).itens.map(i => i.desistencia_id);
+  assert.ok(ids.includes(p.desistencia_id), 'a estornada volta à reconciliação');
+  assert.ok(!ids.includes(q.desistencia_id), 'a que continua paga fica para o dono');
+  const outra = (await rpc('desistencia_pendentes', {})).itens.map(i => i.desistencia_id);
+  assert.ok(!outra.includes(p.desistencia_id), 'a trava foi reservada');
 });
