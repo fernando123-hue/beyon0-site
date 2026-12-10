@@ -1,6 +1,6 @@
 /* ==========================================================================
    O PACOTE VERSÃO 1 DA TROCA COM A CAPTAÇÃO (PR 3b-2; spec §6; captacao/docs/parte6/para-o-site.md §3 e revisao-pr3b.md I1/I3).
-   Duas pastas: `pedido-site/` (pedido.json e formulario.json) e `material/` (SÓ logo.* e foto-NN.*: um JSON a mais ali
+   Duas pastas: `pedido-site/` (pedido.json, formulario.json e direcao.json, o modelo aprovado, quando há) e `material/` (SÓ logo.* e foto-NN.*: um JSON a mais ali
    reprova o material inteiro na captação). Aqui só se MONTAM os dois JSON a partir dos dados do banco; quem grava as
    pastas é scripts/entregas.mjs, no PC do dono.
    Regras: lista vazia = campo omitido (nunca []); campo fora de CAMPOS nunca sai; `como_funciona` nunca sai;

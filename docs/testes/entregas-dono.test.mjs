@@ -114,3 +114,19 @@ test('listar: o próximo comando pronto e os alertas (30 dias sem material, praz
   const linhas = await listar({ base: BASE, chave: CHAVE, buscar, raiz: '/repo' });
   assert.ok(linhas.join('\n').includes('BZ-K7M3Q') && linhas.join('\n').includes('baixar BZ-K7M3Q'));
 });
+
+test('baixar grava o modelo aprovado em pedido-site/direcao.json (nunca em material/); sem ele, nada a mais', async () => {
+  const a = [{ nome: 'logo.png', tipo_real: 'png', bytes: png() }];
+  const w = mundo(a);
+  const com = async (url, o) => (String(url).startsWith(BASE + '/api/painel?material=') ? Response.json(pacote(a, { direcao: { nome_conceito: 'Vitrine' } })) : w.buscar(url, o));
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'entregas-'));
+  await baixar({ base: BASE, chave: CHAVE, buscar: com, codigo: 'BZ-K7M3Q', destino: pasta });
+  assert.deepEqual(fs.readdirSync(path.join(pasta, 'pedido-site')).sort(), ['direcao.json', 'formulario.json', 'pedido.json']);
+  assert.deepEqual(fs.readdirSync(path.join(pasta, 'material')), ['logo.png']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(pasta, 'pedido-site', 'direcao.json'), 'utf8')), { nome_conceito: 'Vitrine' });
+
+  const outra = fs.mkdtempSync(path.join(os.tmpdir(), 'entregas-'));
+  const nula = async (url, o) => (String(url).startsWith(BASE + '/api/painel?material=') ? Response.json(pacote(a, { direcao: null })) : w.buscar(url, o));
+  await baixar({ base: BASE, chave: CHAVE, buscar: nula, codigo: 'BZ-K7M3Q', destino: outra });
+  assert.deepEqual(fs.readdirSync(path.join(outra, 'pedido-site')).sort(), ['formulario.json', 'pedido.json']);
+});

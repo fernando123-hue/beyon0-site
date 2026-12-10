@@ -454,7 +454,11 @@ async function materialParaBaixar(env, busca) {
   /* B7 (spec §8, "Injeção no Claude"): o selo de texto suspeito POR CAMPO; o agente da produção lê o material como DADO, nunca como instrução */
   const campos = [...Object.entries(r.material.dados || {}), ...Object.entries(r.material.negocio || {}).map(([k, v]) => ['negocio.' + k, v])];
   const suspeitos = campos.filter(([, v]) => pareceInjecao(typeof v === 'string' ? v : JSON.stringify(v))).map(([k]) => k);
-  return json({ pedido, formulario, arquivos, suspeitos });
+  /* o modelo que o cliente aprovou (a produção monta o site a partir dele): relido pelo higienizar; ilegível ou apagado = null */
+  const lida = r.direcao ? higienizar(r.direcao, r.direcao.estrategia) : null;
+  const direcao = (lida && lida.direcao) || null;
+  if (direcao && pareceInjecao(JSON.stringify(direcao))) suspeitos.push('direcao');
+  return json({ pedido, formulario, arquivos, suspeitos, direcao });
 }
 
 async function materialImportado(bruto, env) {
