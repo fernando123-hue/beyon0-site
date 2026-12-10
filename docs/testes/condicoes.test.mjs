@@ -101,7 +101,7 @@ test('condições: só para quem recebe o link: noindex, fora do sitemap e fora 
 });
 
 test('condições: desistência diz os 7 dias (CDC art. 49), a devolução inteira e como pedir', () => {
-  assert.match(texto, /Até 7 dias depois de aceitar.*entrada inteira \(Código de Defesa do Consumidor, art\. 49\)/);
+  assert.match(texto, /Até 7 dias depois de aceitar.*tudo o que pagou \(Código de Defesa do Consumidor, art\. 49\)\. Se o site já estiver no ar, ele sai do ar/);
   /* depois dos 7 dias a entrada fica, comece ou não o trabalho (dono, 2026-10-14: "Caso ela cancele após o primeiro pagamento, ficará comigo") */
   assert.match(texto, /Depois dos 7 dias, a entrada paga o trabalho reservado para você e não é devolvida\. Se você desistir, não paga o restante, e o site não vai ao ar\./);
   assert.ok(!/se eu ainda não comecei|se eu já comecei/.test(texto), 'a regra antiga (depende de ter começado) sobrou');
@@ -123,7 +123,7 @@ test('condições (21/11): 24 horas para o restante, o encerramento sem ele, o r
   assert.match(secao('O que está incluso'), /1 ano de domínio grátis, registrado no seu nome \(no seu CPF ou CNPJ\) depois que o restante é pago\./);
   /* 23/11 (dono): nós registramos o domínio no nome do cliente; ele manda os dados e confirma 2 e-mails do Registro.br; o aceite autoriza */
   assert.match(secao('O que está incluso'), /Nós fazemos o registro: você manda o nome, o CPF e a data de nascimento de quem vai ser o dono \(ou o CNPJ\) e um e-mail, e confirma 2 e-mails do Registro\.br\. Aceitar estas condições autoriza o registro no seu nome\./);
-  assert.ok(!/(?:3|três) dias[^.]{0,60}restante|restante[^.]{0,60}(?:3|três) dias|sai do ar/.test(texto), 'a regra antiga (o site no ar antes do restante, 3 dias e a saída do ar) não volta');
+  assert.ok(!/(?:3|três) dias[^.]{0,60}restante|restante[^.]{0,60}(?:3|três) dias|sai do ar/.test(texto.replace('Se o site já estiver no ar, ele sai do ar.', '')), 'a regra antiga (o site no ar antes do restante, 3 dias e a saída do ar) não volta; "sai do ar" só na desistência dos 7 dias (dono, 09/12)');
 });
 
 /* o Banco Central proibiu o nome "Pix Parcelado" (dez/2025); o pagamento à Beyon Zero continua só Pix (dono, 2026-10-14) */
