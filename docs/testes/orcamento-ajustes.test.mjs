@@ -142,6 +142,20 @@ test('o aviso do pedido escrito manda não escrever nome nem contato, e há um l
   assert.match(html, /id="o-livre-fora"[^>]*hidden[\s\S]*?data-recado-abrir[\s\S]*?<\/p>/, 'a frase do recado no lugar do formulário');
 });
 
+test('"Está bom assim: ver o resumo" também no começo da lista de ajustes: mesmo texto e mesma ação, botão secundário (no celular a lista é longa)', () => {
+  const html = fs.readFileSync(new URL('../../orcamento.html', import.meta.url), 'utf8');
+  const secao = html.slice(html.indexOf('id="o-ajustes"'), html.indexOf('</section>', html.indexOf('id="o-ajustes"')));
+  const botoes = [...secao.matchAll(/<button([^>]*)>Está bom assim: ver o resumo<\/button>/g)];
+  assert.equal(botoes.length, 2);
+  const [topo, fim] = botoes;
+  assert.ok(topo.index < secao.indexOf('id="o-aj-opcoes"'), 'o primeiro vem antes das opções');
+  assert.ok(fim.index > secao.indexOf('id="o-livre-form"'), 'o de sempre continua no fim');
+  assert.match(topo[1], /class="btn btn--ghost[ "]/); assert.doesNotMatch(topo[1], /btn--primary/);
+  assert.match(topo[1], /type="button"/); assert.match(topo[1], /data-acao/); assert.match(topo[1], /id="o-fechar-escopo-topo"/);
+  const js = fs.readFileSync(new URL('../../js/orcamento.js', import.meta.url), 'utf8');
+  assert.match(js, /\$\('o-fechar-escopo-topo'\)\.addEventListener\('click', fecharEscopo\)/);
+});
+
 test('a palavra é "modelo": nenhum texto da tela diz "direção"', () => {
   const textos = (fonte.match(/'[^'\n]*'/g) || []).filter(s => /dire[cç][aã]o/i.test(s));
   assert.deepEqual(textos, []);
