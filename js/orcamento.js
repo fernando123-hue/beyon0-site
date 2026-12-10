@@ -791,6 +791,7 @@
     });
   }
   $('o-fechar-escopo').addEventListener('click', fecharEscopo);
+  $('o-fechar-escopo-topo').addEventListener('click', fecharEscopo);   /* (o mesmo botão no começo da lista: no celular o do fim fica longe) */
 
   /* ---------- escopo e confirmação ---------- */
   $('o-esc-form').addEventListener('submit', async function (ev) {
@@ -1058,6 +1059,7 @@
     if (!API.temSessao()) { iniciarPerguntas(); return; }   /* (primeira visita: os toques; a sessão nasce no 1º toque) */
     try {
       retomando = true;
+      if (telaPagamento) telaPagamento.chegarNoPix(rolarAte);   /* (com o Pix pendente, a chegada vai até ele quando o código aparecer) */
       try { await recarregar(); } finally { retomando = false; }   /* (o render desenha a conversa salva) */
       /* o pacote já gravado (a estimativa no servidor) e o pedido por fazer: os passos do pedido reabrem, como o formulário de antes aparecia
          (nada digitado ficou guardado; sem consultor o "Quero" já saiu de cena) */

@@ -12,6 +12,10 @@ export async function passoDosAjustes(page, { ok, espera, foto, semRolagemLatera
   ok(await page.evaluate(() => document.getElementById('o-livre-fora').hidden), 'pedido livre: com o pedido confirmado, o formulário vale (a frase do WhatsApp fica escondida)');
   await aj.scrollIntoViewIfNeeded();
   await foto(page, '8-ajustes-topo');
+  /* o "ver o resumo" também no começo da lista: no celular o do fim fica várias telas abaixo */
+  ok(await page.evaluate(() => { const t = document.getElementById('o-fechar-escopo-topo'), f = document.getElementById('o-fechar-escopo'), l = document.getElementById('o-aj-opcoes');
+    return !!t && t.getClientRects().length > 0 && t.textContent === f.textContent && t.getBoundingClientRect().bottom <= l.getBoundingClientRect().top && !t.classList.contains('btn--primary') && t.getBoundingClientRect().height >= 44; }),
+    'ajustes: o "ver o resumo" também no começo da lista, secundário e com 44 px ou mais');
   await cores1.click();
   const aviso = page.locator('#o-aj-aviso');
   ok(await aviso.isVisible() && (await aviso.textContent()).includes('Depois disso, não dá para trocar de modelo. Continuar?'), 'ajustes: o 1º ajuste pergunta antes');

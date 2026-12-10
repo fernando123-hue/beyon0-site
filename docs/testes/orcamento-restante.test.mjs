@@ -515,3 +515,91 @@ test('o link da prévia não aparece quando a tela não fala dela (pago, confer�
     assert.equal(t.E('o-noar-previa').href, '', 'nenhum href');
   }
 });
+
+/* ---------- a jornada no celular: voltar com o Pix pendente e a espera ao gerar ---------- */
+const PIX_ABERTO = { pagamento: { status: 'pendente', valor: 1200, parcela: 'sinal' }, tentativa: { id: 't1', metodo: 'pix', status: 'aguardando', pix_qr: '00020126PIX', pix_qr_base64: null, expira_em: new Date(Date.now() + 1800e3).toISOString() } };
+function montarChegada(estados) {
+  const doc = montarDoc(), win = { BZPix: janela.BZPix, ouvintes: {}, addEventListener(t, f) { (this.ouvintes[t] ||= []).push(f); } };
+  new Function('window', 'document', PAGAMENTO)(win, doc);
+  const API = { pagamentoConfig: async () => CFG({ metodos: ['pix'] }), pagamento: async () => estados.shift() || PIX_ABERTO, pagar: async () => ({}) };
+  const tela = win.BZPagamentoTela.criar({ API, dinheiro, aoPagar() {} });
+  const rolados = [];
+  const gesto = t => (win.ouvintes[t] || []).forEach(f => f({ type: t }));
+  return { tela, rolados, gesto, chegar: () => tela.chegarNoPix(el => rolados.push(el.id)), E: doc.getElementById.bind(doc) };
+}
+
+test('quem volta com o Pix pendente é levado ao bloco do Pix, uma vez só (a consulta seguinte não puxa de novo)', async () => {
+  const t = montarChegada([PIX_ABERTO, PIX_ABERTO]);
+  try {
+    t.chegar(); await t.tela.mostrar(1200, 40);
+    assert.deepEqual(t.rolados, ['o-pix']);
+    await t.tela.mostrar(1200, 40);
+    assert.deepEqual(t.rolados, ['o-pix']);
+  } finally { t.tela.parar(); }
+});
+
+test('sem Pix pendente nada muda: nem na chegada, nem quando o Pix é gerado depois; o Pix sem código (em conferência) também não puxa', async () => {
+  const semPix = montarChegada([{ pagamento: null }]);
+  try {
+    semPix.chegar(); await semPix.tela.mostrar(1200, 40);
+    await semPix.tela.mostrar(1200, 40);   /* (agora com o Pix aberto) */
+    assert.deepEqual(semPix.rolados, []);
+  } finally { semPix.tela.parar(); }
+  const semCodigo = montarChegada([{ ...PIX_ABERTO, tentativa: { ...PIX_ABERTO.tentativa, pix_qr: null } }]);
+  try { semCodigo.chegar(); await semCodigo.tela.mostrar(1200, 40); assert.deepEqual(semCodigo.rolados, []); }
+  finally { semCodigo.tela.parar(); }
+});
+
+test('quem já começou a rolar ou tocar não é puxado para o Pix', async () => {
+  for (const g of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click']) {
+    const t = montarChegada([PIX_ABERTO]);
+    try { t.chegar(); t.gesto(g); await t.tela.mostrar(1200, 40); assert.deepEqual(t.rolados, [], g); }
+    finally { t.tela.parar(); }
+  }
+});
+
+test('o orcamento.js arma a chegada ao Pix ANTES de reler o pedido salvo, com a rolagem que espera a passagem', () => {
+  const orc = semComentario(ler('js/orcamento.js'));
+  const retomar = orc.slice(orc.indexOf('async function retomar()'));
+  const arma = retomar.indexOf('telaPagamento.chegarNoPix(rolarAte)');
+  assert.ok(arma > 0 && arma < retomar.indexOf('await recarregar()'), 'retomar() chama telaPagamento.chegarNoPix(rolarAte) antes do recarregar');
+});
+
+async function gerando(resposta) {
+  const doc = montarDoc(), win = { BZPix: janela.BZPix }; new Function('window', 'document', PAGAMENTO)(win, doc);
+  let soltar, falhar; const pendente = new Promise((ok, no) => { soltar = ok; falhar = no; });
+  const API = { pagamentoConfig: async () => CFG({ metodos: ['pix'] }), pagamento: async () => ({ pagamento: null }), pagar: () => pendente };
+  const tela = win.BZPagamentoTela.criar({ API, dinheiro, aoPagar() {} });
+  const E = doc.getElementById.bind(doc);
+  await tela.mostrar(1200, 40);
+  E('o-pag-nome').value = 'Ana'; E('o-pag-sobrenome').value = 'Souza'; E('o-pag-email').value = 'ana@exemplo.com'; E('o-pag-doc').value = '529.982.247-25';
+  const antes = E('o-pag-enviar').textContent;
+  const envio = E('o-pag-form').disparar('submit');
+  const durante = { botao: E('o-pag-enviar').textContent, status: E('o-pag-status').textContent, escondido: E('o-pag-status').classes.has('sr-only') };
+  if (resposta.erro) falhar(resposta.erro); else soltar(resposta.estado);
+  await envio;
+  return { antes, durante, E, tela };
+}
+
+test('ao gerar o Pix, o aviso de espera aparece no próprio botão tocado; o status segue anunciando, sem aparecer em dobro', async () => {
+  const t = await gerando({ estado: PIX_ABERTO });
+  try {
+    assert.equal(t.durante.botao, 'Gerando o Pix…');
+    assert.equal(t.durante.status, 'Gerando o Pix…'); assert.equal(t.durante.escondido, true);
+    assert.equal(t.E('o-pag-enviar').textContent, t.antes, 'o botão volta ao rótulo de antes');
+    assert.equal(t.E('o-pag-status').classes.has('sr-only'), false, 'o status volta a aparecer');
+  } finally { t.tela.parar(); }
+});
+
+test('se o Pix falha ou o servidor pede para aguardar, o botão volta ao rótulo e a frase aparece à vista', async () => {
+  const falhou = await gerando({ erro: Object.assign(new Error('Tente de novo.'), { status: 502 }) });
+  try {
+    assert.equal(falhou.E('o-pag-enviar').textContent, falhou.antes);
+    assert.equal(falhou.E('o-pag-erro').textContent, 'Tente de novo.'); assert.equal(falhou.E('o-pag-status').classes.has('sr-only'), false);
+  } finally { falhou.tela.parar(); }
+  const aguarde = await gerando({ erro: Object.assign(new Error('Aguarde um instante.'), { status: 503, dados: { aguarde: true } }) });
+  try {
+    assert.equal(aguarde.E('o-pag-enviar').textContent, aguarde.antes);
+    assert.equal(aguarde.E('o-pag-status').textContent, 'Aguarde um instante.'); assert.equal(aguarde.E('o-pag-status').classes.has('sr-only'), false);
+  } finally { aguarde.tela.parar(); }
+});

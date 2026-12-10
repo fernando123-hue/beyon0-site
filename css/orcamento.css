@@ -202,6 +202,7 @@ html.orc-retomando .orc-lead, html.orc-retomando .orc-etapas, html.orc-retomando
 .orc-mudancas li.is-ok::before { content: "✓"; color: var(--ac); }
 .orc-mudancas li.is-nao::before { content: "—"; color: var(--t3); }
 .orc-seguir { margin-top: 1.4rem; }
+.orc-seguir-topo { margin-bottom: 1.2rem; text-wrap: balance; }   /* (a 320 px a frase quebrava em "ver o / resumo") */
 .orc-aj-resposta:not(:empty) { margin: 0 0 1rem; color: var(--t1); padding-left: .8rem; border-left: 1px solid var(--line-hi); }
 /* os ajustes sem IA (PR 3a, js/orcamento-ajustes.js): grupos de botões que quebram linha no celular; texto de 16px;
    nada mais largo que a tela; sem sombra nem desfoque */
