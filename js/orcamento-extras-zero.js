@@ -22,7 +22,7 @@
   var ERRO_MS = 50;
   var DETALHES = 'Ver como o valor é formado';
 
-  var s = { li: null, grupo: null, total: null, erro: null, cartoes: {}, versao: null, assinatura: null, carregando: false, emVoo: false, travado: false, pensando: false, geracao: 0, E: null, detalhes: null, casaMais: null };
+  var s = { li: null, grupo: null, total: null, erro: null, cartoes: {}, versao: null, assinatura: null, carregando: false, emVoo: false, travado: false, pensando: false, geracao: 0, E: null, detalhes: null, casa: null };
   var ganchos = { reler: function () { return Promise.resolve(); } };
   /* (orçamento no chat, parte 1) com o chat limpo (a página diz, ganchos.limpo), o bloco é o lugar do total, da entrada, do "Quero" e dos detalhes do preço */
   function limpo() { return !!(ganchos.limpo && ganchos.limpo()); }
@@ -115,28 +115,34 @@
   function semLista() {
     var e = s.E && s.E.estimativa;
     if (!e || e.valor_total == null) return;
+    /* já havia cartões (a pessoa pode ter incluído algum): ficam; só o total e a entrada acompanham */
+    if (Object.keys(s.cartoes).length) {
+      mostrarTotal(dinheiro(e.valor_total));
+      s.total.querySelector('.orc-xz__total-entrada').textContent = e.sinal != null ? 'Entrada para destravar: ' + dinheiro(e.sinal) : '';
+      return;
+    }
     desenhar({ versao: s.versao, extras: [], total: e.valor_total, entrada: e.sinal != null ? e.sinal : null });
   }
-  /* (chat limpo) "Ver como o valor é formado" vira um details no bloco, com os detalhes do preço (#o-est-mais); sem o chat limpo eles voltam ao fim do
-     cartão do investimento (#o-est-cheio, onde moram) fechados, como o botão do radar os deixa */
+  /* (chat limpo) "Ver como o valor é formado" vira um details no bloco, com o cartão do preço inteiro (#o-est-cheio: formato, itens, prazo e os
+     detalhes #o-est-mais); a coluna do preço fica vazia e sai pelo CSS. Sem o chat limpo, o cartão volta para a coluna, com os detalhes fechados */
   function arrumarDetalhes() {
-    var mais = doc.getElementById('o-est-mais');
-    if (!mais || !s.li) return;
+    var cheio = doc.getElementById('o-est-cheio'), mais = doc.getElementById('o-est-mais');
+    if (!cheio || !mais || !s.li) return;
     if (limpo()) {
       if (!s.detalhes) {
         s.detalhes = K.el('details', 'orc-xz__detalhes');
         s.detalhes.appendChild(K.el('summary', 'orc-xz__detalhes-t', DETALHES));
         s.li.insertBefore(s.detalhes, s.quero);
       }
-      if (!s.casaMais) s.casaMais = mais.parentNode;
+      if (!s.casa) s.casa = cheio.parentNode;
       s.detalhes.hidden = false;
-      if (mais.parentNode !== s.detalhes) s.detalhes.appendChild(mais);
+      if (cheio.parentNode !== s.detalhes) s.detalhes.appendChild(cheio);
       mais.hidden = false;
       return;
     }
-    if (!s.detalhes || mais.parentNode !== s.detalhes) return;
+    if (!s.detalhes || cheio.parentNode !== s.detalhes) return;
     mais.hidden = true;
-    if (s.casaMais) s.casaMais.appendChild(mais);
+    if (s.casa) s.casa.appendChild(cheio);
     s.detalhes.hidden = true;
   }
   /* o número novo assenta com um passo curto (só transform/opacity, desligado com movimento reduzido, css/orcamento-extras-zero.css) */

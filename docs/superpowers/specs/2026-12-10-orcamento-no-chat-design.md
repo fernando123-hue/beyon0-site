@@ -28,6 +28,7 @@ ajustes, o resumo e o Pix/cartão aparecem como cartões dentro da conversa, na 
 - Preço só da tabela, aceite com versão e hash, valor do pagamento vindo do banco, CPF/CNPJ validado no servidor.
 - Nome, e-mail, CPF/CNPJ e cartão nunca viram mensagem nem vão ao modelo.
 - **Sem IA** (sem chave, falha, limite): o caminho por botões continua inteiro. Nada de beco sem saída.
+- A trava do mínimo vale para a **conversa**. As rotas dos botões (`simular`, `confirmar-pacote`) seguem como hoje: são o caminho de reserva e o preço delas vem da mesma tabela.
 - Celular primeiro (390 e 320 px), sem blur, CSP sem script/estilo inline, "movimento é acréscimo".
 - Aviso de que é IA continua visível.
 

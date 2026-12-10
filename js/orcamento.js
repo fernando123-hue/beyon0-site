@@ -52,14 +52,28 @@
      A classe fica enquanto houver consultor; "Seguir tocando" a tira e devolve tudo */
   var chatLimpo = false;
   var configPronta = API.sessaoConfig().then(function (cfg) { temConsultor = !!(cfg && cfg.consultor); chatLimpo = temConsultor && !!(cfg && cfg.chat_limpo === true); }, function () { temConsultor = false; chatLimpo = false; })
-    .then(function () { Toques.configurar({ consultor: temConsultor, chatLimpo: chatLimpo }); verConversa(); });
+    .then(function () {
+      Toques.configurar({ consultor: temConsultor, chatLimpo: chatLimpo });
+      verConversa();
+      /* a conversa retomada pode ter chegado antes desta resposta: o desenho de cima e o bloco do total entram agora */
+      if (chatLimpo && E) { Toques.atualizar(E); extrasNaConversa(); }
+    });
   function limpoAtivo() { return chatLimpo && Toques.comConsultor(); }
   /* a classe (css/orcamento-chat-limpo.css esconde botões, barra e radar), o recado de "sem valor automático" no fim da conversa e os detalhes do
      preço no bloco do total (js/orcamento-extras-zero.js). Sem o chat limpo, tudo volta ao lugar */
   var diagNaConversa = null;
+  /* a dica da caixa começa em "Ou conte" porque há opções acima; no chat limpo não há, então o "Ou" sai */
+  var dicaComOpcoes = $('o-texto').getAttribute('placeholder') || '';
+  /* a dica da caixa num lugar só: a da etapa (dúvida no resumo e no pagamento) vence; no chat limpo, sem o "Ou" */
+  function arrumarDica() {
+    var et = E && E.conversa && E.conversa.etapa;
+    $('o-texto').placeholder = Object.prototype.hasOwnProperty.call(DICA_DUVIDA, et) ? DICA_DUVIDA[et] : limpoAtivo() ? dicaComOpcoes.replace(/^Ou conte/, 'Conte') : dicaComOpcoes;
+  }
   function arrumarChatLimpo() {
+    if (!chatLimpo) return;   /* (chave desligada: a tela de hoje, sem tocar em nada) */
     var limpo = limpoAtivo(), diag = $('o-diagnostico');
     document.documentElement.classList.toggle('is-chat-limpo', limpo);
+    if (chatLimpo) arrumarDica();
     if (chatLimpo && !limpo && Toques.ativo()) $('o-atalhos').hidden = true;   /* ("Seguir tocando": os atalhos de exemplo dão lugar às opções, como no começo dos toques) */
     if (limpo && !diag.hidden && !diagNaConversa) {
       diagNaConversa = el('li', 'orc-diag-conversa');
@@ -67,7 +81,7 @@
       diagNaConversa.setAttribute('data-toque-tardio', '');   /* (volta depois das falas quando a conversa é redesenhada) */
       $('o-log').insertBefore(diagNaConversa, ficaNoFim());
       diagNaConversa.appendChild(diag);
-    } else if (!limpo && diagNaConversa) {
+    } else if ((!limpo || diag.hidden) && diagNaConversa) {
       $('o-est').parentNode.insertBefore(diag, $('o-est'));
       diagNaConversa.remove();
       diagNaConversa = null;
@@ -487,6 +501,7 @@
     anunciar((r.resposta || 'Entendi.') + (valorNovo ? ' Investimento estimado: ' + valorNovo + '.' : ''));
     if (r.sugestoes_ia && r.sugestoes_ia.length) sugestao(r.sugestoes_ia[0]);
     if (r.diagnostico) { mostrar('o-diagnostico', true); arrumarChatLimpo(); }
+    else if (chatLimpo && r.estimativa) { mostrar('o-diagnostico', false); arrumarChatLimpo(); }   /* (veio preço: o "sem valor automático" deixa de valer) */
     /* (a coreografia escuta a planta ANTES da releitura: é o render dela que desenha a planta, e o aviso de pronta não pode passar antes do ouvido) */
     var armar = reter ? coreografiaDoValor() : null;
     try { await recarregar(); } catch (e) { /* o turno já está gravado; a espera ou a próxima ação atualizam */ }
@@ -526,7 +541,7 @@
     anunciar('');
     avisar(mensagemDe(e), repetivel(e) || respondendo ? function () { reenviar(texto); } : null);
     /* a IA está fora (recado, limite do dia, freio por IP): a 3ª saída, seguir só por toques (spec §4) */
-    if ((Toques.ativo() || limpoAtivo()) && Toques.comConsultor() && ((e.dados && e.dados.recado) || e.status === 429 || e.status === 503)) mostrar('o-seguir-tocando', true);
+    if ((Toques.ativo() || (limpoAtivo() && !(E && E.estimativa))) && Toques.comConsultor() && ((e.dados && e.dados.recado) || e.status === 429 || e.status === 503)) mostrar('o-seguir-tocando', true);
     return gravada;
   }
   /* "Tentar de novo": o enviar() acima já confere se o turno anterior chegou nesse meio-tempo (senão entraria duas vezes), com uma releitura só */
@@ -551,7 +566,6 @@
     b.addEventListener('click', function () { enviar(b.getAttribute('data-atalho')); });
   });
   /* "Pergunte ao consultor" no escopo e no sinal: leva à caixa da conversa, que fica lá em cima */
-  var dicaPadrao = $('o-texto').placeholder;
   [].forEach.call(document.querySelectorAll('[data-perguntar]'), function (a) {
     a.addEventListener('click', function (ev) {
       ev.preventDefault();
@@ -1010,7 +1024,7 @@
     if (E.estimativa && !Toques.reterValor(E)) { investimento(E.estimativa, false); jaVemNoPacote(E.estimativa); }
     var aberta = CONVERSA_ABERTA.indexOf(et) >= 0;
     mostrar('o-form', aberta && temConsultor && Toques.comConsultor());
-    $('o-texto').placeholder = Object.prototype.hasOwnProperty.call(DICA_DUVIDA, et) ? DICA_DUVIDA[et] : dicaPadrao;
+    arrumarDica();
     mostrar('o-conversa-fechada', !aberta);
     if (!aberta) $('o-atalhos').hidden = true;
     arrumarParaOPasso();

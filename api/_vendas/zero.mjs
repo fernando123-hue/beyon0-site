@@ -415,6 +415,7 @@ export function comMarcadores(texto, e, { completo = null } = {}) {
    não apareceu), há estimativa válida e a resposta que vai para a tela não traz nenhum "R$", o CÓDIGO acrescenta uma linha fixa
    com os números do motor (os mesmos do cartão). Não depende de o modelo lembrar dos marcadores, e nunca diz onde o valor "está". */
 const PEDE_VALOR = [
+  /\b(?:quanto custaria|quanto (?:(?:voces|vcs|vc) )?cobram|quero saber o (?:preco|valor)|qual (?:e )?o orcamento|qual seria o (?:valor|preco|orcamento)|me (?:da|passa) um orcamento)\b|^e o (?:preco|valor)\W*$/,
   /\b(?:q(?:uan|n)to\s+(?:e|fica|custa|sai|seria|vai ficar|ficou)|qual\s+(?:e\s+)?o\s+(?:valor|preco|total)|(?:fala|diz|manda|me passa|passa)\s+(?:o\s+)?(?:valor|preco|numero)|valor\s+(?:em\s+)?reais|em\s+reais)\b/,
   /\bcolchetes?\b|\bnao\s+(?:\w+\s+){0,2}(?:apareceu|aparece|aparecem|vi|vejo|consigo ver)\s+(?:\w+\s+){0,2}(?:valor|preco|numero|nada)\b|\bsem\s+(?:o\s+)?valor\b/
 ];

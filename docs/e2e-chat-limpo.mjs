@@ -39,7 +39,8 @@ async function capturar(page, nome, alvo) {
 }
 
 async function abrir(nav, largura) {
-  const ctx = await nav.newContext({ viewport: { width: largura, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const celular = largura < 900;
+  const ctx = await nav.newContext({ viewport: { width: largura, height: 844 }, deviceScaleFactor: celular ? 2 : 1, isMobile: celular, hasTouch: celular });
   const page = await ctx.newPage();
   const erros = [];
   page.on('pageerror', e => erros.push(String(e && e.message)));
@@ -65,13 +66,16 @@ async function caminhoComZero(nav, largura) {
   ok(!(await visivel(page, '#o-etapas')), t + 'sem a barra de etapas');
   ok(!(await visivel(page, '#o-atalhos')), t + 'sem os atalhos');
   ok(await visivel(page, '#o-texto'), t + 'a caixa de texto à vista');
+  ok((await page.getAttribute('#o-texto', 'placeholder')).startsWith('Conte do seu jeito'), t + 'a dica da caixa sem o "Ou" (não há opções acima)');
   ok(!(await visivel(page, '#o-nasce')), t + 'o desenho ainda não nasceu');
+  ok(!(await visivel(page, '#o-est')), t + 'sem o quadro vazio do preço');
   ok(await semRolagemLateral(page), t + 'sem rolagem lateral no começo');
   await capturar(page, 'chat-limpo-' + largura + '-1-comeco');
 
   ok(await escrever(page, CASO), t + 'o Zero responde ao caso escrito');
   ok(await espera(page, () => { const n = document.getElementById('o-nasce'); return n && !n.hidden; }, 10000), t + 'escrever faz o desenho de cima nascer');
   ok(!(await visivel(page, '.orc-xz')) && !(await visivel(page, '#o-est-cheio')), t + 'o valor espera o caso');
+  ok((await page.getAttribute('#o-texto', 'placeholder')).startsWith('Conte do seu jeito'), t + 'a dica continua sem o "Ou" depois da primeira resposta');
   ok(await escrever(page, DOR), t + 'o Zero responde à dor');
   /* o turno seguinte é o do valor; se o dublê ainda não liberou, pedir o preço duas vezes libera (a regra de hoje) */
   let veio = await espera(page, () => !!document.querySelector('.orc-xz .orc-xz__total-valor') && document.querySelector('.orc-xz .orc-xz__total-valor').textContent.trim() !== '', 3000);
@@ -83,7 +87,8 @@ async function caminhoComZero(nav, largura) {
   ok(/R\$/.test(await page.locator('.orc-xz__total').first().textContent()), t + 'o total em reais');
   ok(await visivel(page, '.orc-xz__detalhes summary'), t + '"Ver como o valor é formado" dentro do bloco');
   await page.click('.orc-xz__detalhes summary');
-  ok(await visivel(page, '.orc-xz__detalhes #o-est-mais'), t + 'abrir mostra os detalhes do preço');
+  ok(await visivel(page, '.orc-xz__detalhes #o-est-cheio') && await visivel(page, '.orc-xz__detalhes #o-est-mais'), t + 'abrir mostra o cartão e os detalhes do preço');
+  ok(!(await visivel(page, '.orc-painel > #o-est')), t + 'o preço não se repete num quadro fora da conversa');
   ok(await visivel(page, '.orc-xz__quero'), t + 'o "Quero os três modelos" à vista');
   ok(!(await visivel(page, '#o-rde')) && !(await visivel(page, '#o-est-acoes')), t + 'o radar e os controles de fora continuam escondidos');
   ok(!(await visivel(page, '.rde-barra__ver')), t + 'a barra do topo sem o "Ver radar" (o radar está escondido)');
@@ -124,6 +129,7 @@ try {
     await caminhoComZero(nav, largura);
     await caminhoSemIa(nav, largura);
   }
+  await caminhoComZero(nav, 1280);
 } catch (e) {
   ok(false, 'o teste quebrou: ' + (e && e.message));
 } finally {

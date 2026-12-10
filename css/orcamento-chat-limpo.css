@@ -13,14 +13,26 @@
 .is-chat-limpo .orc-etapas[data-n="1"],
 .is-chat-limpo .rde-barra__ver { display: none; }   /* (a barra do topo segue com o progresso e o valor; o "Ver radar" levaria a um radar escondido) */
 
+/* o quadro do preço só fica na coluna quando o cartão está nele (etapas depois da conversa, sem o bloco do total); vazio ou levado para a conversa, sai */
+.is-chat-limpo .orc-painel > .orc-est:not(:has(#o-est-cheio:not([hidden]))) { display: none; }
+.is-chat-limpo .orc-painel.is-1o-preco { min-height: 0; }
+/* no computador, uma coluna só, no centro: não há radar para ocupar a segunda */
+@media (min-width: 900px) {
+  .is-chat-limpo .orc-mesa { grid-template-columns: minmax(0, 1fr); max-width: 760px; margin-inline: auto; }
+  .is-chat-limpo .orc-painel { position: static; margin-top: 0; }
+}
+
 /* "Ver como o valor é formado" dentro do bloco do total: uma linha que abre os detalhes, no mesmo recuo do total */
 .orc-xz__detalhes { margin: 2px 16px 0; }
 .orc-xz__detalhes[hidden] { display: none; }
-.orc-xz__detalhes-t { cursor: pointer; font-size: .9375rem; color: var(--t2); }
+.orc-xz__detalhes-t { cursor: pointer; padding-block: .75rem; font-size: .9375rem; color: var(--t2); }   /* (área de toque de 44px) */
 .orc-xz__detalhes-t:hover { color: var(--t1); }
-.orc-xz__detalhes > .orc-est__mais { margin-top: .6rem; }
+.orc-xz__detalhes > [id="o-est-cheio"] { margin-top: .2rem; }
 .orc-xz__fala[hidden], .orc-xz__ops[hidden] { display: none; }
 
 /* o recado de "sem valor automático" no fim da conversa: o mesmo cartão, na largura da conversa */
 .orc-log__lista > .orc-diag-conversa { align-self: stretch; }
 .orc-diag-conversa:not(:has(> :not([hidden]))) { display: none; }
+
+/* (a coluna mais larga revelou o limite de largura de parágrafo: o total vai até a borda dos cartões) */
+.is-chat-limpo .orc-xz__total { max-width: none; }

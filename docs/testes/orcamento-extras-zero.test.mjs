@@ -251,7 +251,9 @@ function comDetalhes(m) {
   const cheio = m.p.doc.createElement('div'); cheio.id = 'o-est-cheio';
   const mais = m.p.doc.createElement('div'); mais.id = 'o-est-mais'; mais.hidden = true;
   cheio.appendChild(mais);
-  return { cheio, mais };
+  const est = m.p.doc.createElement('div'); est.id = 'o-est';
+  est.appendChild(cheio);
+  return { est, cheio, mais };
 }
 const comLimpo = (m, limpo) => E => m.X.atualizar(E, { reler: () => Promise.resolve(), limpo: () => limpo.sim });
 
@@ -274,20 +276,34 @@ test('chat limpo: se a lista de extras falha, o bloco nasce mesmo assim com o to
   assert.equal(h.caixa(), null);
 });
 
+test('chat limpo: se a lista recarrega e falha, os extras que já estavam na tela ficam (a pessoa pode ter incluído algum)', async () => {
+  let n = 0;
+  const m = montar({ listar: async () => { n += 1; if (n === 1) return { versao: 'v7', extras: [{ chave: 'a', nome: 'Extra A', valor: 250, incluido: true }], total: 8150, entrada: 3260 }; throw new Error('fora'); } });
+  const limpo = { sim: true };
+  comLimpo(m, limpo)(ESTADO_VALOR());
+  await tique(); await tique();
+  comLimpo(m, limpo)(ESTADO({ estimativa: { valor_total: 8150, sinal: 3260, fatores: { ...FATORES, outro: 1 } } }));
+  await tique(); await tique();
+  assert.equal(n, 2, 'a lista foi pedida de novo');
+  assert.equal(m.caixa().querySelector('.orc-xz__ops').children.length, 1, 'o cartão do extra continua');
+  assert.match(m.total(), /8\.150/);
+});
+
 test('chat limpo: "Ver como o valor é formado" vira um details dentro do bloco, com os detalhes do preço; sem o chat limpo, eles voltam ao lugar', async () => {
   const m = montar();
-  const { cheio, mais } = comDetalhes(m);
+  const { est, cheio, mais } = comDetalhes(m);
   const limpo = { sim: true };
   comLimpo(m, limpo)(ESTADO_VALOR());
   await tique(); await tique();
   const det = m.caixa().querySelector('.orc-xz__detalhes');
   assert.ok(det && det.tagName === 'details', 'o details no bloco');
   assert.equal(det.querySelector('summary').textContent, 'Ver como o valor é formado');
-  assert.equal(mais.parentNode, det);
+  assert.equal(cheio.parentNode, det, 'o cartão do preço inteiro (prazo, itens, formato) vai junto');
   assert.equal(mais.hidden, false, 'aberto o details, os detalhes aparecem');
   limpo.sim = false;
   m.X.arrumar();
-  assert.equal(mais.parentNode, cheio, 'de volta ao cartão do investimento');
+  assert.equal(cheio.parentNode, est, 'de volta à coluna do preço');
+  assert.equal(mais.parentNode, cheio);
   assert.equal(mais.hidden, true, 'fechado, como o botão do radar o deixa');
   assert.ok(det.hidden, 'o details vazio sai de cena');
   /* sem o chat limpo desde o começo: nada muda (sem details) */
@@ -302,6 +318,7 @@ test('chat limpo: a página liga o CSS e ele esconde botões, barra e radar só 
   const html = fs.readFileSync(new URL('../../orcamento.html', import.meta.url), 'utf8');
   assert.match(html, /<link rel="stylesheet" href="css\/orcamento-chat-limpo\.css" \/>/);
   const css = fs.readFileSync(new URL('../../css/orcamento-chat-limpo.css', import.meta.url), 'utf8');
+  assert.match(css, /\.is-chat-limpo \.orc-painel > \.orc-est:not\(:has\(#o-est-cheio:not\(\[hidden\]\)\)\)/, 'o quadro do preço vazio (ou já levado à conversa) sai da coluna');
   for (const sel of ['#o-rde', '#o-est-acoes', '#o-est-vazio', '#o-sugestao', '#o-peca', '#o-atalhos', '.orc-etapas[data-n="1"]']) {
     assert.ok(css.includes('.is-chat-limpo ' + sel), sel);
   }

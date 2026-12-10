@@ -499,7 +499,13 @@
       /* (chat limpo) os toques não começaram: sem ramo, recomeça do ramo; com o ramo que o Zero registrou, a conta roda e vem o resumo fixo */
       if (s.limpo && !s.iniciado) {
         s.iniciado = true;
-        if (!s.respostas.ramo) { passoRamo(); return; }
+        /* o preço do Zero já saiu: só sai o consultor. Recalcular por toques trocaria o valor por outro, sem o que ele considerou */
+        if (s.liberado || (ultimoE && ultimoE.estimativa)) return;
+        if (!s.respostas.ramo) {
+          if (ultimoE && ultimoE.mensagens && ultimoE.mensagens.length) fala('Que tipo de negócio é o seu?');   /* (longe da abertura, os botões não voltam soltos) */
+          passoRamo();
+          return;
+        }
         contar();
         resumoSemConsultor();
         return;

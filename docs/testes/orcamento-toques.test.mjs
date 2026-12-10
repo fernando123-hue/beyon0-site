@@ -321,6 +321,7 @@ test('chat limpo: "Seguir tocando" sem ramo recomeça do ramo; com ramo, a conta
   p.T.configurar({ consultor: true, chatLimpo: true });
   p.T.atualizar(ESTADO_LIMPO(null));
   p.T.semConsultor();
+  assert.equal(p.falas().at(-1), 'Que tipo de negócio é o seu?', 'no meio da conversa os botões não voltam soltos');
   assert.ok(p.botao('Saúde'), 'os botões do ramo voltam');
   await ate(p, 'Saúde', 'Agendamentos', 'Pronto', 'Só o Instagram', 'Tenho', 'Só eu');
   assert.ok(p.botao('Não sei, escolha por mim'), 'a dor por toques, sem consultor');
@@ -333,4 +334,18 @@ test('chat limpo: "Seguir tocando" sem ramo recomeça do ramo; com ramo, a conta
   assert.match(q.falas().at(-1), /^Pelo que você contou/);
   await new Promise(r => setTimeout(r, 1300));
   assert.ok(q.eventos.includes('bz:valor-liberado'));
+});
+
+test('chat limpo: com o preço do Zero já gravado, "Seguir tocando" só tira o consultor: não recalcula nem recomeça as perguntas', () => {
+  for (const d of [{ ramo: 'saude', objetivos: ['agendamentos'] }, null]) {
+    const p = montar();
+    p.T.configurar({ consultor: true, chatLimpo: true });
+    p.T.atualizar({ ...ESTADO_LIMPO(d), estimativa: { valor_total: 7900 } });
+    const falas = p.falas().length;
+    p.T.semConsultor();
+    assert.equal(p.T.comConsultor(), false);
+    assert.equal(p.definidos.length, 0, 'a conta por toques não passa por cima do preço');
+    assert.equal(p.abertos().length, 0, 'nenhum botão');
+    assert.equal(p.falas().length, falas);
+  }
 });
