@@ -15,7 +15,7 @@ import { criarMercadoPago, retratoDe, ErroProvedor } from './mercadopago.mjs';
 import { ATIVOS } from './estados.mjs';
 import { orcamentoDe, SemOrcamento, ORCAMENTO_SUBPEDIDOS } from '../_orcamento.mjs';
 import { confirmarEntradas, emailPermitido } from './confirmacao.mjs';
-import { criarDesistencia } from './desistencia.mjs';
+import { criarDesistencia, INCERTOS } from './desistencia.mjs';
 
 /* fins SEM dinheiro: só depois deles uma nova tentativa pode começar (aprovada, duplicada, estornada etc. mostram o estado) */
 const LIVRES = new Set(['recusada', 'cancelada', 'expirada']);
@@ -395,8 +395,14 @@ export function criarServicoPagamentos({ banco, cfg, provedor, agora = () => Dat
       let conflito = null;
       /* order com desistência do cliente usa a MESMA chave dela: o reembolso manual e a desistência nunca somam duas devoluções */
       const d = await banco('desistencia_ver', { order_id: String(orderId) });
+      const envio = recusado => banco('desistencia_envio', { desistencia_id: d.desistencia_id, ...(recusado ? { recusado: true } : {}) });
+      if (d.achou) await envio();   /* (como na desistência: anotado antes de mandar, descontado só na recusa certa) */
       try { await mp.reembolsarOrdem(orderId, d.achou ? 'dsc-' + d.tentativa_id : 'rf-' + orderId); }
-      catch (e) { if (!(e instanceof ErroProvedor)) throw e; await erroDoProvedor(e, t.tentativa_id, orderId, 'operacao'); if (e.tipo !== 'conflito') throw e; conflito = e.codigo; }
+      catch (e) {
+        if (!(e instanceof ErroProvedor)) throw e;
+        if (d.achou && !INCERTOS.has(e.tipo)) await envio(true).catch(x => console.error('[desistencia] a recusa do estorno não foi gravada:', (x && x.codigo) || 'erro'));
+        await erroDoProvedor(e, t.tentativa_id, orderId, 'operacao'); if (e.tipo !== 'conflito') throw e; conflito = e.codigo;
+      }
       const r = await aplicar(await mp.consultarOrdem(orderId), 'operacao');
       return conflito ? { ...r, conflito } : r;   /* (409 do MP: já reembolsado ou em reembolso; o estado consultado diz qual) */
     }

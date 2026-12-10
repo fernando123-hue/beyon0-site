@@ -76,6 +76,7 @@ const FRASES_RESTANTE = Object.freeze({
 /* desfazer a desistência parada: cada recusa diz que nada mudou e o que olhar */
 const FRASES_DESFAZER = Object.freeze({
   nao_ha: 'Este pedido não tem um cancelamento parado.',
+  encerrado: 'Este pedido já está encerrado: não há o que desfazer. Devolva a entrada no Mercado Pago.',
   devolvida: 'O Mercado Pago mostra a entrada como devolvida: o cancelamento não pode ser desfeito.',
   estado: 'O Mercado Pago não mostra a entrada paga e inteira (devolvida em parte, contestada ou diferente do pedido): nada foi desfeito. Confira lá.',
   sem_consulta: 'Não deu para consultar o Mercado Pago agora: nada foi desfeito. Tente de novo em alguns minutos.',

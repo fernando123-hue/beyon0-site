@@ -5,14 +5,19 @@
 --   2. esgotada a nova tentativa, o motivo é "devolucao" (antes "prazo": quem pediu dentro dos 7 dias não ouve que o prazo passou); a última vem marcada.
 --   3. o dono desfaz a desistência parada: o SERVIDOR consulta o Mercado Pago antes (api/_pagamentos/desistencia.mjs) e só chama o banco se nada voltou.
 --      A linha sai e o rastro (quando foi pedida, quantas falhas) fica nos eventos do pedido.
+--   6. pedido já encerrado não se desfaz (não há o que seguir); a entrada precisa constar paga no banco; e a devolução feita à mão fora do prazo da
+--      reconciliação volta para ela quando a entrada consta estornada.
 --   4. app.desistencia_ver: o que o servidor precisa para o item 3 e para o reembolso manual usar a mesma chave da desistência.
 --   5. um pedido de devolução aceito (ou sem resposta) pode ainda não aparecer no provedor: `envios` conta os que não foram recusados, e com algum
 --      assim o banco só desfaz 24 horas depois do último envio.
--- As camadas atuais de app.desistencia_preparar e app.vendas_estado são estas (embrulham as anteriores; uma futura embrulha estas).
+-- As camadas atuais de app.desistencia_preparar, app.desistencia_pendentes e app.vendas_estado são estas (embrulham as anteriores; uma futura embrulha estas).
 -- ==========================================================================
 
-alter table app.desistencias add column envios integer not null default 0 check (envios >= 0);
-alter table app.desistencias add column enviada_em timestamptz;
+-- (linha que já existe quando a migration entra conta como um envio feito agora: o código de antes não anotava)
+alter table app.desistencias add column envios integer not null default 1 check (envios >= 0);
+alter table app.desistencias alter column envios set default 0;
+alter table app.desistencias add column enviada_em timestamptz default now();
+alter table app.desistencias alter column enviada_em drop default;
 
 -- ---------- o servidor anota o pedido de devolução ANTES de mandar (caindo no meio, fica anotado) e desconta o que o provedor recusar ----------
 create function app.desistencia_envio(p jsonb) returns jsonb
@@ -67,7 +72,8 @@ begin
     select * into e from app.entregas where conversa_id = (r #>> '{conversa,id}')::uuid;
     if found and (r #>> '{conversa,etapa}' = 'em_producao' or privado.encerrada_por_restante(e))
        and exists (select 1 from app.desistencias d where d.proposta_id = e.proposta_id and privado.desistencia_parada(d, e)
-                     and d.falhas < 3 and now() <= d.pedida_em + privado.desistencia_retomada())
+                     and d.falhas < 3 and (d.falhas > 0 or d.envios = 0)   -- (devolução enviada e sem resposta ainda: a pessoa leu que não precisa fazer nada)
+                     and now() <= d.pedida_em + privado.desistencia_retomada())
        and privado.desistencia_motivo(e, true) is null then
       r := jsonb_set(r, '{entrega,pode_desistir}', 'true'::jsonb);
     end if;
@@ -113,6 +119,8 @@ begin
     return jsonb_build_object('ok', false, 'motivo', 'em_andamento');
   end if;
   if not privado.desistencia_parada(d, e) then return jsonb_build_object('ok', false, 'motivo', 'mudou'); end if;
+  if e.passo = 'encerrada' then return jsonb_build_object('ok', false, 'motivo', 'encerrado'); end if;
+  if not privado.sinal_pago(e.proposta_id) then return jsonb_build_object('ok', false, 'motivo', 'estado'); end if;   -- (o estorno pode ter chegado depois da consulta do servidor)
   if d.envios > 0 and now() - d.enviada_em < privado.desistencia_retomada() then return jsonb_build_object('ok', false, 'motivo', 'a_confirmar'); end if;
   perform privado.evento(d.org_id, d.conversa_id, 'aviso_registrado', jsonb_build_object('momento', 'desistencia_desfeita',
     'pedida_em', d.pedida_em, 'falhas', d.falhas, 'tentativas', d.tentativas, 'envios', d.envios, 'falha', d.falha));
@@ -129,15 +137,41 @@ declare v_org uuid; v_itens jsonb;
 begin
   select id into v_org from app.organizacoes where slug = p ->> 'org_slug';
   if not found then raise exception 'organização não encontrada' using errcode = 'P0002'; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('codigo', pd.codigo, 'pedida_em', d.pedida_em,
+  select coalesce(jsonb_agg(jsonb_build_object('codigo', pd.codigo, 'pedida_em', d.pedida_em, 'encerrado', e.passo = 'encerrada', 'enviada', d.envios > 0,
            'contato', jsonb_build_object('nome', l.nome, 'telefone', l.telefone)) order by d.pedida_em), '[]'::jsonb) into v_itens
     from app.desistencias d
     join app.entregas e on e.conversa_id = d.conversa_id
     join app.conversas c on c.id = d.conversa_id
     join app.pedidos pd on pd.conversa_id = d.conversa_id
     left join app.leads l on l.org_id = c.org_id and l.id = c.lead_id
-   where d.org_id = v_org and privado.desistencia_parada(d, e);
+   where d.org_id = v_org and privado.desistencia_parada(d, e)
+     and (e.passo <> 'encerrada' or privado.sinal_pago(e.proposta_id));   -- (encerrado e já sem entrada a devolver: nada a fazer)
   return jsonb_build_object('itens', v_itens);
 end $$;
 revoke all on function app.desistencia_paradas(jsonb) from public, anon, authenticated;
 grant execute on function app.desistencia_paradas(jsonb) to service_role;
+
+-- ---------- a devolução feita à mão depois de a reconciliação desistir da linha (3 dias) ----------
+alter function app.desistencia_pendentes(jsonb) rename to desistencia_pendentes_antes_falha;
+revoke all on function app.desistencia_pendentes_antes_falha(jsonb) from public, anon, authenticated, service_role;
+
+create function app.desistencia_pendentes(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb; d app.desistencias; v_codigo text; v_itens jsonb;
+begin
+  r := app.desistencia_pendentes_antes_falha(p);
+  v_itens := r -> 'itens';
+  for d in select x.* from app.desistencias x
+            where x.status = 'pedida' and (x.iniciada_em is null or now() - x.iniciada_em >= privado.desistencia_trava())
+              and now() - x.pedida_em >= interval '3 days'
+              and exists (select 1 from app.pagamentos pg where pg.proposta_id = x.proposta_id and pg.parcela = 'sinal' and pg.status = 'estornado')
+            order by x.pedida_em limit 3 for update skip locked loop
+    select codigo into v_codigo from app.pedidos where conversa_id = d.conversa_id;
+    if v_codigo is null then continue; end if;
+    update app.desistencias set iniciada_em = now() where id = d.id;
+    v_itens := v_itens || jsonb_build_object('desistencia_id', d.id, 'status', d.status, 'tentativa_id', d.tentativa_id, 'order_id', d.order_id, 'valor', d.valor::text, 'codigo', v_codigo);
+  end loop;
+  return jsonb_set(r, '{itens}', v_itens);
+end $$;
+revoke all on function app.desistencia_pendentes(jsonb) from public, anon, authenticated;
+grant execute on function app.desistencia_pendentes(jsonb) to service_role;

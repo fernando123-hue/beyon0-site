@@ -269,7 +269,7 @@ test('a leitura do cliente não vaza o que o banco usou para decidir: só dois b
 /* ---------- só o servidor ---------- */
 test('as funções novas são só do servidor (service_role): anon e authenticated não executam; a tabela não tem política', async () => {
   const { como } = await import('./_banco.mjs');
-  for (const fn of ['desistencia_preparar', 'desistencia_marcar', 'desistencia_ver', 'desistencia_desfazer', 'desistencia_paradas', 'desistencia_envio', 'desistencia_preparar_antes_falha', 'vendas_estado_antes_falha']) {
+  for (const fn of ['desistencia_preparar', 'desistencia_marcar', 'desistencia_ver', 'desistencia_desfazer', 'desistencia_paradas', 'desistencia_envio', 'desistencia_preparar_antes_falha', 'vendas_estado_antes_falha', 'desistencia_pendentes_antes_falha']) {
     for (const quem of ['anon', '00000000-0000-4000-8000-000000000042']) {
       if (quem !== 'anon') await db.query('insert into auth.users (id) values ($1) on conflict do nothing', [quem]);
       const erro = await erroDe(como(db, quem, q => q(`select app.${fn}('{}'::jsonb)`), { manter: false }));
@@ -501,4 +501,49 @@ test('devolução enviada e sem confirmação: o banco só desfaz 24 horas depoi
   await rpc('desistencia_envio', { desistencia_id: outro }); await rpc('desistencia_envio', { desistencia_id: outro, recusado: true });
   await marcar(outro, 'falhou', { detalhe: 'invalido' });
   assert.deepEqual(await desfazer(d), { ok: true }, 'recusado pelo provedor: nada está a caminho');
+});
+
+/* ---------- os achados das revisões (09/12) ---------- */
+const entradaEstornada = c => db.query("update app.pagamentos set status = 'estornado' where proposta_id = $1 and parcela = 'sinal'", [c.proposta]);
+const itemParado = async c => { const codigo = await codigoDe(db, c); return (await rpc('desistencia_paradas', { org_slug: ORG_SLUG })).itens.find(i => i.codigo === codigo); };
+const falhou = async c => { const p = await preparar(c); await marcar(p.desistencia_id, 'falhou', { detalhe: 'x' }); return p; };
+
+test('pedido já encerrado por restante: o banco não desfaz; o painel recebe a marca e perde o cartão quando a entrada já voltou', async () => {
+  const c = await encerradoPorRestante();
+  await falhou(c);
+  assert.equal((await itemParado(c)).encerrado, true);
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'encerrado' });
+  assert.equal((await linhaDe(c)).status, 'pedida');
+  await entradaEstornada(c);
+  assert.equal(await itemParado(c), undefined);
+});
+
+test('o banco não desfaz se a entrada já não consta paga (o estorno chegou entre a consulta e o pedido de desfazer)', async () => {
+  const c = await entregaEm(db, 'producao');
+  await falhou(c);
+  assert.equal((await itemParado(c)).encerrado, false);
+  await entradaEstornada(c);
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'estado' });
+  assert.equal((await linhaDe(c)).status, 'pedida');
+});
+
+test('devolução enviada e sem confirmação: o link não volta e o painel sabe que foi enviada', async () => {
+  const c = await entregaEm(db, 'producao');
+  const { desistencia_id: id } = await preparar(c);
+  await rpc('desistencia_envio', { desistencia_id: id });
+  await marcar(id, 'liberada');
+  assert.equal(await podeDe(c), false);
+  assert.equal((await itemParado(c)).enviada, true);
+});
+
+test('devolução feita à mão depois de 3 dias: a reconciliação ainda pega a linha pedida cuja entrada consta estornada', async () => {
+  const c = await entregaEm(db, 'producao'), d = await entregaEm(db, 'producao');
+  const p = await falhou(c), q = await falhou(d);
+  await recuarPedida(c, '5 days'); await recuarPedida(d, '5 days');
+  await entradaEstornada(c);
+  const ids = (await rpc('desistencia_pendentes', {})).itens.map(i => i.desistencia_id);
+  assert.ok(ids.includes(p.desistencia_id), 'a estornada volta à reconciliação');
+  assert.ok(!ids.includes(q.desistencia_id), 'a que continua paga fica para o dono');
+  const outra = (await rpc('desistencia_pendentes', {})).itens.map(i => i.desistencia_id);
+  assert.ok(!outra.includes(p.desistencia_id), 'a trava foi reservada');
 });

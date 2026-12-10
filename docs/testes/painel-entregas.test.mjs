@@ -381,3 +381,14 @@ test('restante no painel: o cancelamento parado aparece primeiro, conta no iníc
   assert.deepEqual(sim.chamadas.filter(c => c.metodo === 'POST').map(c => c.corpo), [{ desistencia_desfazer: 'BZ-00009' }]);
   assert.match(sim.ids['restante-estado'].textContent, /^Cancelamento de BZ-00009 desfeito\./);
 });
+
+test('restante no painel: cancelamento de pedido encerrado não oferece desfazer; devolução enviada manda conferir antes de repetir', async () => {
+  const comum = { pedida_em: '2026-12-03T12:00:00Z', contato: { nome: 'Bia', telefone: '+5567991234599' } };
+  const tela = montarRestante({ itens: [], parados: [{ ...comum, codigo: 'BZ-00009', encerrado: true, enviada: false }, { ...comum, codigo: 'BZ-00010', encerrado: false, enviada: true }] });
+  tela.ouvintes['bz-painel:entrou'](); await esperar();
+  const [encerrado, enviada] = tela.ids.restante.children;
+  assert.ok(temTexto(encerrado, /já encerrado: só devolva no Mercado Pago/));
+  assert.ok(!temTexto(encerrado, /Desfazer cancelamento/));
+  assert.ok(temTexto(enviada, /enviada e ainda não foi confirmada/) && temTexto(enviada, /antes de devolver de novo/));
+  assert.ok(temTexto(enviada, /Desfazer cancelamento/));
+});

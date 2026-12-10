@@ -28,7 +28,7 @@ const FRASES = Object.freeze({
 const centavos = v => { const n = Number(v); return Number.isFinite(n) ? n.toFixed(2) : null; };
 
 /* erros do POST do estorno em que NÃO se sabe se o estorno saiu (tempo, rede, provedor fora, 409, resposta ilegível): a order é consultada de novo antes de dizer qualquer coisa */
-const INCERTOS = new Set(['tempo', 'rede', 'indisponivel', 'conflito', 'resposta']);
+export const INCERTOS = new Set(['tempo', 'rede', 'indisponivel', 'conflito', 'resposta']);
 
 export function criarDesistencia({ banco, mp, cfg, nucleo }) {
   const { aplicar, avisarDono, erroDoProvedor, cancelarPixDoRestante } = nucleo;

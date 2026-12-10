@@ -701,9 +701,13 @@ test('o painel NÃO desfaz se algo foi devolvido, se o estado é desconhecido, s
 
 test('o reembolso manual de uma order com desistência usa a MESMA chave dela (nunca uma segunda devolução)', async () => {
   const { c, e } = await pedidoComFalha();
+  assert.equal((await linha(c)).envios, 0);
+  await assert.rejects(servicoCom({ provedor: provedorQueRecusa() }).servico.reembolsar({ orderId: e.ord }));
+  assert.equal((await linha(c)).envios, 0, 'recusado pelo provedor: nada está a caminho');
   const { servico } = servicoCom();
   await servico.reembolsar({ orderId: e.ord });
   assert.deepEqual(refundsDe(e.ord).map(x => x.chave), ['dsc-' + e.tentativa]);
+  assert.equal((await linha(c)).envios, 1, 'o envio fica anotado: o desfazer espera 24 horas');
   assert.equal((await linha(c)).status, 'pedida');
 });
 

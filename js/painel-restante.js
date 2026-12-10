@@ -65,10 +65,14 @@
     var texto = el('div', 'pn__fila-texto');
     texto.appendChild(el('p', 'pn__codigo', a.codigo));
     texto.appendChild(el('p', 'pn__fila-nome', (a.contato && a.contato.nome) || 'Sem nome'));
-    texto.appendChild(el('p', 'pn__fila-meta', 'Cancelamento parado: o cliente pediu em ' + P.data(a.pedida_em) + ' e a devolução não foi concluída.'));
+    texto.appendChild(el('p', 'pn__fila-meta', 'Cancelamento parado: o cliente pediu em ' + P.data(a.pedida_em) + (a.enviada
+      ? '. A devolução foi enviada e ainda não foi confirmada: confira no Mercado Pago antes de devolver de novo.'
+      : ' e a devolução não foi concluída.')));
+    if (a.encerrado) texto.appendChild(el('p', 'pn__fila-meta', 'Pedido já encerrado: só devolva no Mercado Pago.'));
     var fone = C.telefone(a.contato && a.contato.telefone);
     texto.appendChild(el('p', 'pn__dado', fone.charAt(0) === '+' ? 'WhatsApp ' + fone : fone));
     c.appendChild(texto);
+    if (a.encerrado) return c;
     var acoes = el('div', 'pn__fila-acoes');
     acoes.appendChild(botaoDe('Desfazer cancelamento', 'Desfazer o cancelamento de ' + a.codigo, function (b) {
       if (!window.confirm('Desfazer o cancelamento de ' + a.codigo + '? Faça isso só se o cliente disse que vai seguir com o pedido. O painel consulta o Mercado Pago antes: se algo foi devolvido, nada muda.')) return;
