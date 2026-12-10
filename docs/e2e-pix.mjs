@@ -46,7 +46,42 @@ async function semPercentual(page, ok, espera) {
   await page.waitForSelector('#o-pag-form:not([hidden])', { timeout: 15000 });
 }
 
-export async function passoDoPix(page, { ok, espera, foto, semRolagemLateral, forcar = () => {} }) {
+/* o toque em "Gerar o Pix" com o servidor lento: o aviso de espera aparece no próprio botão, na parte visível da tela */
+async function esperaAVista(page, ok) {
+  const ePagar = url => url.searchParams.get('acao') === 'pagar';
+  let soltar; const seguro = new Promise(r => { soltar = r; });
+  await page.route(ePagar, async rota => { await seguro; await rota.continue(); });
+  await page.click('#o-pag-enviar');
+  await page.waitForTimeout(500);
+  ok(await page.evaluate(() => { const b = document.getElementById('o-pag-enviar'), r = b.getBoundingClientRect(); return b.textContent === 'Gerando o Pix…' && r.top >= 0 && r.bottom <= innerHeight; }),
+    'gerando o Pix: o aviso de espera aparece no botão tocado, à vista');
+  soltar();
+  await page.unroute(ePagar, undefined);
+}
+
+/* o celular fecha a aba na ida ao banco: quem volta com o Pix pendente chega direto no bloco dele; quem já rolou não é puxado */
+async function voltaComPix(page, ok, espera) {
+  const aVista = () => { const r = document.getElementById('o-pix-copiar').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.reload({ waitUntil: 'load' });
+  ok(await espera(page, aVista, 15000), 'recarregar com o Pix pendente: chega no bloco do Pix, com o "Copiar o código Pix" à vista');
+  const ePagamento = url => url.pathname === '/api/vendas' && url.searchParams.get('acao') === 'pagamento';
+  let soltar; const seguro = new Promise(r => { soltar = r; });
+  await page.route(ePagamento, async rota => { await seguro; await rota.continue(); });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(2500);   /* (a rolagem até a etapa assenta) */
+  await page.mouse.wheel(0, -600);
+  await page.waitForTimeout(1200);
+  const antes = await page.evaluate(() => Math.round(scrollY));
+  soltar();
+  await page.waitForSelector('#o-pix:not([hidden])', { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  const depois = await page.evaluate(() => Math.round(scrollY));
+  ok(depois === antes, 'quem já rolou antes de o Pix chegar não é puxado (' + antes + ' -> ' + depois + ')');
+  await page.unroute(ePagamento, undefined);
+}
+
+export async function passoDoPix(page,{ ok, espera, foto, semRolagemLateral, forcar = () => {} }) {
   const cfg = await page.evaluate(() => window.BZOrcamento.pagamentoConfig());
   const comCartao = Array.isArray(cfg.metodos) && cfg.metodos.includes('cartao');
   console.log('[e2e-pix] formas de pagamento do servidor: ' + JSON.stringify(cfg.metodos));
@@ -91,7 +126,7 @@ export async function passoDoPix(page, { ok, espera, foto, semRolagemLateral, fo
   await page.fill('#o-pag-nome', PAGADOR.nome); await page.fill('#o-pag-sobrenome', PAGADOR.sobrenome);
   await page.fill('#o-pag-email', PAGADOR.email); await page.fill('#o-pag-doc', PAGADOR.documento);
   if (comCartao) await cartaoRecusado(page, ok); else await cartaoDesligado(page, ok, forcar);
-  await page.click('#o-pag-enviar');
+  await esperaAVista(page, ok);
   await page.waitForSelector('#o-pix:not([hidden])', { timeout: 15000 });
   if (!comCartao) ok(await page.locator('#o-pix-trocar').isHidden(), 'só Pix: sem "Prefiro pagar com cartão"');
   ok((await page.inputValue('#o-pix-codigo')).startsWith('000201'), 'Pix copia e cola');
@@ -146,6 +181,7 @@ export async function passoDoPix(page, { ok, espera, foto, semRolagemLateral, fo
   ok(configFalhou && /40% do total/.test(await page.textContent('#o-pix-valor')), 'configuração que falhou e voltou (configDeNovo): o percentual continua na linha do Pix');
   ok(await page.$eval('#o-pix-outro', d => d.open) && await page.locator('#o-pix-qr').isVisible(), '1024 px: o QR já vem aberto');
   await page.setViewportSize({ width: 390, height: 844 });
+  await voltaComPix(page, ok, espera);
   ok(await page.locator('#o-pronto').isHidden(), 'voltar para a página não confirma nada sozinho');
   await page.click('#o-pix-simular');
   await page.waitForSelector('#o-pronto:not([hidden])', { timeout: 20000 });

@@ -225,7 +225,12 @@
       marcarInvalido(null);
       /* (aria-disabled, não disabled: o botão desligado com foco jogava o foco no body, A3; o "enviando" já protege) */
       enviando = true; $('o-pag-enviar').setAttribute('aria-disabled', 'true'); $('o-pag-form').setAttribute('aria-busy', 'true');
-      $('o-pag-status').textContent = metodo === 'pix' ? 'Gerando o Pix…' : 'Enviando ao Mercado Pago…';
+      /* a espera aparece no próprio botão tocado: o status mora abaixo dos passos, fora da tela no celular. Ele segue
+         anunciando ao leitor de tela, só não aparece em dobro (.sr-only) */
+      var botao = $('o-pag-enviar'), rotulo = botao.textContent, aguarde = metodo === 'pix' ? 'Gerando o Pix…' : 'Enviando ao Mercado Pago…';
+      botao.textContent = aguarde;
+      $('o-pag-status').classList.add('sr-only');
+      $('o-pag-status').textContent = aguarde;
       try {
         var cartao = metodo === 'cartao' ? await tokenDoCartao(pagador) : undefined;
         desenhar(await o.API.pagar(metodo, pagador, cartao));
@@ -241,7 +246,11 @@
           erro.textContent = e && e.status === 500 ? 'Não consegui concluir agora.' + (e.dados && typeof e.dados.pedido === 'string' ? ' Código do erro: ' + e.dados.pedido.slice(0, 8) + '.' : '') + ' Tente de novo ou deixe um recado.'
             : (e && e.message) || 'Não foi possível concluir agora. Tente de novo.';
         }
-      } finally { enviando = false; $('o-pag-enviar').removeAttribute('aria-disabled'); $('o-pag-form').removeAttribute('aria-busy'); }
+      } finally {
+        enviando = false; botao.removeAttribute('aria-disabled'); $('o-pag-form').removeAttribute('aria-busy');
+        $('o-pag-status').classList.remove('sr-only');
+        if (botao.textContent === aguarde) botao.textContent = rotulo;   /* (quem trocou de meio durante a espera fica com o rótulo novo) */
+      }
     });
 
     /* ---------- o estado (vem do servidor) ---------- */
@@ -294,10 +303,13 @@
       else if (!$('o-pag-form').hidden) $('o-pag-enviar').focus();
       else { var h = $('o-pag-titulo'); h.setAttribute('tabindex', '-1'); h.focus(); }
     }
+    /* a chegada ao Pix de quem volta (chegarNoPix): vale só para o 1º estado desenhado */
+    var chegada = null;
     function desenhar(e) {
       var estava = focoDentro();
       desenharEstado(e);
       devolverFoco(estava);
+      if (chegada) { var chegar = chegada; chegada = null; chegar(); }
     }
     function desenharEstado(e) {
       if (!e || !e.pagamento) { $('o-pag-status').textContent = ''; mostrar('o-pix', false); mostrar('o-pix-outro', false); mostrar('o-desafio', false); mostrar('o-pag-form', true); return; }
@@ -387,7 +399,15 @@
         if (!$('o-pag-enviar').textContent.trim() || $('o-pag-enviar').dataset.valor !== String(valor)) { $('o-pag-enviar').dataset.valor = String(valor); escolherMetodo(metodo); }
         try { desenhar(await o.API.pagamento()); } catch (e) { /* o formulário segue disponível */ }
       },
-      parar: function () { pararEspera(); clearTimeout(deNovo); naVolta = false; }
+      parar: function () { pararEspera(); clearTimeout(deNovo); naVolta = false; },
+      /* quem volta com o Pix pendente (o celular fecha a aba na ida ao banco) chega direto no bloco dele. Quem já rolou ou
+         tocou desde aqui não é puxado; sem Pix pendente nada muda */
+      chegarNoPix: function (rolarAte) {
+        var mexeu = false, marcar = function () { mexeu = true; };
+        ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click'].forEach(function (g) { window.addEventListener(g, marcar, { capture: true, passive: true, once: true }); });
+        var vale = function () { return !mexeu && !$('o-pix').hidden; };   /* (a rolagem confere de novo na hora: a passagem pode demorar) */
+        chegada = function () { if (vale()) rolarAte($('o-pix'), vale); };
+      }
     };
     return tela;
   }

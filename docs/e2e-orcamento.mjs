@@ -914,7 +914,7 @@ try {
   ok(await page.locator('#o-versao button').isVisible(), 'recarregar: a versão ajustada volta');
 
   ok((await page.textContent('#o-fechar-escopo')).trim() === 'Está bom assim: ver o resumo', 'ajustes: o botão diz "ver o resumo"');
-  await page.click('#o-fechar-escopo');
+  await page.click('#o-fechar-escopo-topo');   /* (o do começo da lista: a mesma ação do botão do fim) */
   await page.waitForSelector('#o-escopo:not([hidden])');
   ok((await page.textContent('#o-esc-titulo')).trim() === 'Resumo do que será feito', 'o título é "Resumo do que será feito"');
   ok((await page.textContent('#o-esc-texto')).includes('INVESTIMENTO'), 'resumo com investimento');

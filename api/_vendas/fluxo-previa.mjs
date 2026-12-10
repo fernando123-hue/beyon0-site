@@ -37,7 +37,7 @@ const limparLista = s => semInvisiveis(s.replace(CONTROLES, '')).trim();
 const unirQuebras = s => s.replace(/\s*\n\s*/g, '\n');   /* (o \s* de antes pega também o \r do fim de linha do Windows) */
 const cortar = (s, max) => [...s].slice(0, max).join('');   /* (por caractere inteiro, não no meio de um par de substitutos) */
 
-export function criarAcoesDaPrevia({ banco, visitante, estado, env }) {
+export function criarAcoesDaPrevia({ banco, visitante, estado, env, avisarPasso = () => {} }) {
   async function chamar(nome, p) {
     try { return await banco(nome, p); }
     catch (e) {
@@ -49,11 +49,11 @@ export function criarAcoesDaPrevia({ banco, visitante, estado, env }) {
   /* a entrega no passo "previa", ou a recusa; `prazo` com a pausa já fechada e a data que a regra da captação dá */
   async function entregaNaPrevia(request, conversaId) {
     const vid = await visitante(request);
-    const e = (await estado(vid, conversaId)).entrega;
+    const est = await estado(vid, conversaId), e = est.entrega;
     if (!e || e.passo !== 'previa') throw new Recusa(409, FRASES.passo, { recado: true });   /* (a frase manda deixar um recado: a saída vai junto, como no 55000 do banco) */
     const agora = new Date();
     const prazo = fecharPausa(e.prazo, isoNoFuso(agora));
-    return { vid, e, agora, prazo, entregaAte: calcularEntregarAte(prazo, { prazoDias: e.prazo_dias }, agora) || e.entrega_ate };
+    return { vid, e, agora, prazo, codigo: est.pedido?.codigo, entregaAte: calcularEntregarAte(prazo, { prazoDias: e.prazo_dias }, agora) || e.entrega_ate };
   }
 
   const acoes = {
@@ -74,11 +74,12 @@ export function criarAcoesDaPrevia({ banco, visitante, estado, env }) {
       if (limpo.length > MAX_LISTA) throw new Recusa(422, FRASES.texto);
       const texto = cortar(redigir(unirQuebras(limpo)).trim(), MAX_LISTA).trim();
       if (!texto && !temContato) throw new Recusa(422, FRASES.texto);   /* uma lista tem texto, contato do site, ou os dois */
-      const { vid, e, agora, prazo, entregaAte } = await entregaNaPrevia(request, corpo.conversa_id);
+      const { vid, e, agora, prazo, codigo, entregaAte } = await entregaNaPrevia(request, corpo.conversa_id);
       if (e.rodadas.max != null && e.rodadas.usadas >= e.rodadas.max) throw new Recusa(409, FRASES.rodadas, { recado: true });
       const r = await chamar('vendas_previa_ajustes', { conversa_id: corpo.conversa_id, visitante_id: vid, texto, whatsapp: contato.whatsapp, email: contato.email,
         autorizacao_versao: temContato ? ESQ.AUTORIZACAO.versao : null, rodada_base: corpo.rodada_base, versao: e.versao, agora: agora.toISOString(), prazo, entrega_ate: entregaAte });
       if (!r || r.ok !== true) throw new Recusa(409, r && r.motivo === 'rodadas' ? FRASES.rodadas : FRASES.passo, { recado: true });   /* (motivo que não conheço: a frase geral, nunca o motivo cru) */
+      avisarPasso('ajustes_previa', codigo);   /* (cada lista é um acontecimento; a mesma de novo é recusada acima) */
       return { ok: true, rodada: r.rodada, entrega_ate: entregaAte };
     },
 
@@ -86,13 +87,14 @@ export function criarAcoesDaPrevia({ banco, visitante, estado, env }) {
       /* (B1, revisão de segurança) a tela diz QUAL prévia a pessoa viu (`rodada_base`, o mesmo número da lista de ajustes). Sem ela a porta velha ficaria aberta: numa aba antiga
          o servidor aprovaria a prévia nova, que a pessoa nunca abriu (D5). Faltou ou veio torta: 400; não é a rodada da entrega lida: 409 "a prévia mudou" */
       if (!soCom(corpo, ['conversa_id', 'rodada_base']) || !ehUuid(corpo.conversa_id) || !Number.isInteger(corpo.rodada_base) || corpo.rodada_base < 0) throw new Recusa(400, FRASES.conversaInvalida);
-      const { vid, e, agora } = await entregaNaPrevia(request, corpo.conversa_id);
+      const { vid, e, agora, codigo } = await entregaNaPrevia(request, corpo.conversa_id);
       if (corpo.rodada_base !== e.rodadas.usadas) throw new Recusa(409, FRASES.mudou);
       /* (20/11, dono) a aprovação NÃO fecha a pausa: o prazo nosso fica parado (a bola está com o cliente) até o site ir ao ar; o restante pago é a única condição. A pausa já está aberta desde
          que a prévia saiu; abrirPausa é idempotente */
       const prazo = abrirPausa(e.prazo, isoNoFuso(agora));
       const r = await chamar('vendas_previa_aprovar', { conversa_id: corpo.conversa_id, visitante_id: vid, versao: e.versao, agora: agora.toISOString(), prazo });
       if (!r || r.ok !== true) throw new Recusa(409, FRASES.passo, { recado: true });
+      avisarPasso('previa_aprovada', codigo);
       return { ok: true };
     }
   };

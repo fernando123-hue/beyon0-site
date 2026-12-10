@@ -791,6 +791,7 @@
     });
   }
   $('o-fechar-escopo').addEventListener('click', fecharEscopo);
+  $('o-fechar-escopo-topo').addEventListener('click', fecharEscopo);   /* (o mesmo botão no começo da lista: no celular o do fim fica longe) */
 
   /* ---------- escopo e confirmação ---------- */
   $('o-esc-form').addEventListener('submit', async function (ev) {
@@ -1041,14 +1042,14 @@
 
   /* chegando pela passagem (js/passagem.js), <main> ainda está se movendo: o scrollIntoView mediria a caixa em
      movimento e a rolagem pararia fora do lugar. Rola quando ela assenta ('passagem:chegou') */
-  function rolarAte(el) {
-    var Bp = window.BEYON;
+  function rolarAte(el, aindaVale) {
+    var Bp = window.BEYON, rolar = function () { if (!aindaVale || aindaVale()) el.scrollIntoView({ block: 'start' }); };
     if (document.documentElement.classList.contains('passagem-chega') && Bp && Bp.on) {
       var feito = false;
-      var uma = function () { if (feito) return; feito = true; Bp.off('passagem:chegou', uma); el.scrollIntoView({ block: 'start' }); };
+      var uma = function () { if (feito) return; feito = true; Bp.off('passagem:chegou', uma); rolar(); };
       Bp.on('passagem:chegou', uma);
       setTimeout(uma, 3000);   /* a rede: o js/passagem.js não carregou (o evento não viria) */
-    } else el.scrollIntoView({ block: 'start' });
+    } else rolar();
   }
 
   /* ---------- começo: retoma a conversa salva neste aparelho ---------- */
@@ -1058,6 +1059,7 @@
     if (!API.temSessao()) { iniciarPerguntas(); return; }   /* (primeira visita: os toques; a sessão nasce no 1º toque) */
     try {
       retomando = true;
+      if (telaPagamento) telaPagamento.chegarNoPix(rolarAte);   /* (com o Pix pendente, a chegada vai até ele quando o código aparecer) */
       try { await recarregar(); } finally { retomando = false; }   /* (o render desenha a conversa salva) */
       /* o pacote já gravado (a estimativa no servidor) e o pedido por fazer: os passos do pedido reabrem, como o formulário de antes aparecia
          (nada digitado ficou guardado; sem consultor o "Quero" já saiu de cena) */
