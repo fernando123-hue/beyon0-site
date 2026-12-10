@@ -127,8 +127,8 @@ export function textoDoAvisoDePagamento(alerta) {
   if (evento === 'desistencia_nao_encerrada') return 'URGENTE: ' + pedido + ': a entrada foi devolvida na desistência do cliente, mas o pedido não encerrou sozinho. Encerre pelo terminal, com o motivo desistência (encerrar ' + (codigo || 'BZ-XXXXX') + ' desistencia).';
   /* (07/12) o Pix do restante caiu num pedido que o dono já tinha encerrado: o banco não dá o pedido como pago, o dinheiro volta à mão */
   if (evento === 'restante_apos_encerrar') return 'URGENTE: ' + pedido + ': Pix do restante num pedido encerrado. Devolva esse Pix no Mercado Pago: o pedido continua encerrado e o site não vai ao ar.';
-  /* o pedido novo de um contato que já desistiu (api/_vendas/fluxo-pedido.mjs): não é de pagamento, mas leva o código do pedido pelo mesmo caminho */
-  if (evento === 'pedido_de_quem_desistiu') return (codigo ? 'Pedido ' + codigo : 'Um pedido novo') + ': este contato já desistiu de um pedido antes. É só um aviso: o pedido segue normal. Veja o painel.';
+  /* o pedido novo com o telefone de uma desistência recente (api/_vendas/fluxo-pedido.mjs): não é de pagamento, mas leva o código pelo mesmo caminho. O número é digitado e não verificado: o texto não afirma que é a mesma pessoa */
+  if (evento === 'pedido_de_quem_desistiu') return (codigo ? 'Pedido ' + codigo : 'Um pedido novo') + ': o telefone digitado aparece num pedido com desistência. O número não é verificado. É só um aviso: o pedido segue normal. Veja o painel.';
   if (!Object.hasOwn(ACONTECEU, String(evento))) return null;
   /* (09/12) o site que já está no ar não sai sozinho; em disputa ele fica até resolver (decisão do dono, 08/12) */
   const noAr = evento === 'contestacao'

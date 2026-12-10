@@ -582,6 +582,47 @@ test('pedido novo: desistência que o dono desfez não conta', async () => {
   assert.equal(await jaDesistiu(await pedidoNovo(telefone)), false);
 });
 
+/* as marcas da desistência e do encerramento recuam no tempo (só aqui, sem os gatilhos) */
+async function envelhecer(c, { pedida, concluida, encerrada }) {
+  await db.exec('begin; set local session_replication_role = replica;');
+  try {
+    if (pedida) await db.query('update app.desistencias set pedida_em = now() - $2::interval where conversa_id = $1', [c.conversa_id, pedida]);
+    if (concluida) await db.query('update app.desistencias set concluida_em = now() - $2::interval where conversa_id = $1', [c.conversa_id, concluida]);
+    if (encerrada) await db.query('update app.entregas set encerrada_em = now() - $2::interval where conversa_id = $1', [c.conversa_id, encerrada]);
+    await db.exec('commit');
+  } catch (e) { await db.exec('rollback'); throw e; }
+}
+
+test('pedido novo: só conta a desistência dos últimos 90 dias (pedida, concluída e a encerrada pelo dono)', async () => {
+  const caso = async preparo => {
+    const telefone = telefoneE164DeTeste();
+    const antigo = await entregaEm(db, 'producao', { telefone });
+    await preparo(antigo);
+    return { antigo, novo: await pedidoNovo(telefone) };
+  };
+  /* pedida e ainda não concluída: conta, pela data do pedido */
+  const pedida = await caso(preparar);
+  await envelhecer(pedida.antigo, { pedida: '89 days' });
+  assert.equal(await jaDesistiu(pedida.novo), true, 'pedida há 89 dias');
+  await envelhecer(pedida.antigo, { pedida: '91 days' });
+  assert.equal(await jaDesistiu(pedida.novo), false, 'pedida há 91 dias');
+  /* concluída: vale a data da conclusão */
+  const concluida = await caso(async c => {
+    const { desistencia_id: id } = await preparar(c);
+    await marcar(id, 'estornada'); await marcar(id, 'concluida');
+  });
+  await envelhecer(concluida.antigo, { pedida: '100 days', concluida: '89 days' });
+  assert.equal(await jaDesistiu(concluida.novo), true, 'concluída há 89 dias');
+  await envelhecer(concluida.antigo, { concluida: '91 days' });
+  assert.equal(await jaDesistiu(concluida.novo), false, 'concluída há 91 dias');
+  /* encerrada pelo dono, sem pedido pela tela: vale a data do encerramento */
+  const encerrada = await caso(async c => rpc('vendas_encerrar', { org_slug: ORG_SLUG, codigo: await codigoDe(db, c), motivo: 'desistencia' }));
+  await envelhecer(encerrada.antigo, { encerrada: '89 days' });
+  assert.equal(await jaDesistiu(encerrada.novo), true, 'encerrada há 89 dias');
+  await envelhecer(encerrada.antigo, { encerrada: '91 days' });
+  assert.equal(await jaDesistiu(encerrada.novo), false, 'encerrada há 91 dias');
+});
+
 test('vendas_desistiu_antes: conversa de outro visitante não revela nada, e só o backend executa', async () => {
   const telefone = telefoneE164DeTeste();
   await preparar(await entregaEm(db, 'producao', { telefone }));

@@ -52,7 +52,7 @@ export function criarAcoesDoPedido({ banco, visitante, segredoFreio, env, limite
   /* (spec 2026-11-15 §9) saúde e advocacia: o aviso diz o ramo. A leitura roda no fundo, junto do aviso; uma falha nela vira o aviso comum */
   const tipoDoPedido = (vid, conversaId) => typeof regulado !== 'function' ? 'pedido'
     : Promise.resolve().then(() => regulado(vid, conversaId)).then(sim => (sim ? 'pedido_regulado' : 'pedido'), () => 'pedido');
-  /* um contato que já desistiu de um pedido antes: o dono fica sabendo. Só aviso, no fundo: o pedido segue igual e a pessoa não espera nem vê nada */
+  /* o telefone digitado aparece num pedido com desistência recente (o banco decide): o dono fica sabendo. Só aviso, no fundo: o pedido segue igual e a pessoa não espera nem vê nada */
   const avisarSeJaDesistiu = (vid, conversaId, codigo) => segundoPlano(Promise.resolve()
     .then(() => banco('vendas_desistiu_antes', { conversa_id: conversaId, visitante_id: vid }))
     .then(r => !!r && r.desistiu === true && avisarDoPedido(env, { codigo, evento: 'pedido_de_quem_desistiu' }))

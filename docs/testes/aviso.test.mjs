@@ -209,7 +209,9 @@ test('pedido de quem já desistiu: falha na leitura ou no envio não muda o pedi
 test('o texto do aviso de quem já desistiu: fixo, só com o código do pedido', async () => {
   const { textoDoAvisoDePagamento } = await import('../../api/_aviso.mjs');
   const t = textoDoAvisoDePagamento({ codigo: 'BZ-ACDEF', evento: 'pedido_de_quem_desistiu' });
-  assert.match(t, /^Pedido BZ-ACDEF: este contato já desistiu de um pedido antes\./);
+  assert.match(t, /^Pedido BZ-ACDEF: o telefone digitado aparece num pedido com desistência\./);
+  assert.match(t, /O número não é verificado\./, 'qualquer um pode digitar o telefone de outra pessoa');
+  assert.doesNotMatch(t, /este contato|já desistiu/, 'o aviso não afirma que é a mesma pessoa');
   assert.doesNotMatch(t.replace('BZ-ACDEF', ''), /[@\d]|\+55/);
-  assert.match(textoDoAvisoDePagamento({ codigo: 'Ana\r\nBcc: x@y.com', evento: 'pedido_de_quem_desistiu' }), /^Um pedido novo: este contato já desistiu/);
+  assert.match(textoDoAvisoDePagamento({ codigo: 'Ana\r\nBcc: x@y.com', evento: 'pedido_de_quem_desistiu' }), /^Um pedido novo: o telefone digitado aparece/);
 });
