@@ -405,7 +405,8 @@
       chegarNoPix: function (rolarAte) {
         var mexeu = false, marcar = function () { mexeu = true; };
         ['wheel', 'touchstart', 'pointerdown', 'keydown', 'click'].forEach(function (g) { window.addEventListener(g, marcar, { capture: true, passive: true, once: true }); });
-        chegada = function () { if (!mexeu && !$('o-pix').hidden) rolarAte($('o-pix')); };
+        var vale = function () { return !mexeu && !$('o-pix').hidden; };   /* (a rolagem confere de novo na hora: a passagem pode demorar) */
+        chegada = function () { if (vale()) rolarAte($('o-pix'), vale); };
       }
     };
     return tela;

@@ -48,6 +48,7 @@
   }
   function emit(ev, dados) {
     var l = ouvintes[ev]; if (!l) return;
+    l = l.slice();   /* quem se desinscreve dentro do próprio aviso não faz o vizinho ser pulado */
     for (var i = 0; i < l.length; i++) l[i](dados);
   }
 

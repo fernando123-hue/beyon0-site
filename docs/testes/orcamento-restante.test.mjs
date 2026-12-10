@@ -603,3 +603,40 @@ test('se o Pix falha ou o servidor pede para aguardar, o botão volta ao rótulo
     assert.equal(aguarde.E('o-pag-status').textContent, 'Aguarde um instante.'); assert.equal(aguarde.E('o-pag-status').classes.has('sr-only'), false);
   } finally { aguarde.tela.parar(); }
 });
+
+/* o rolarAte de verdade (js/orcamento.js) em cima dos eventos de verdade (js/core.js), com a passagem ainda andando */
+function chegandoPelaPassagem() {
+  const bus = ler('js/core.js').match(/var ouvintes = \{\};[\s\S]*?(?=\n {2}\/\* ---- o laço)/);
+  const fn = ler('js/orcamento.js').match(/function rolarAte\([\s\S]*?\n {2}\}\n/);
+  assert.ok(bus && fn, 'eventos do core.js e rolarAte do orcamento.js não achados');
+  const B = new Function(bus[0] + '\nreturn { on: on, off: off, emit: emit };')();
+  const doc = { documentElement: { classList: { contains: c => c === 'passagem-chega' } } };
+  const rolarAte = new Function('window', 'document', 'setTimeout', fn[0] + 'return rolarAte;')({ BEYON: B }, doc, () => {});
+  const rolados = [], el = id => ({ scrollIntoView: () => rolados.push(id) });
+  return { B, rolarAte, rolados, el };
+}
+test('chegando pela passagem, os dois pedidos de rolagem (o bloco e depois o Pix) rodam quando a tela assenta', () => {
+  const t = chegandoPelaPassagem();
+  t.rolarAte(t.el('o-pagamento')); t.rolarAte(t.el('o-pix'));
+  t.B.emit('passagem:chegou');
+  assert.deepEqual(t.rolados, ['o-pagamento', 'o-pix']);
+});
+test('quem mexe na tela enquanto a passagem ainda anda não é puxado: a condição vale na hora de rolar', () => {
+  const t = chegandoPelaPassagem(); let vale = true;
+  t.rolarAte(t.el('o-pix'), () => vale); vale = false;
+  t.B.emit('passagem:chegou');
+  assert.deepEqual(t.rolados, []);
+});
+test('a chegada ao Pix entrega à rolagem a condição que ela confere na hora: gesto depois do pedido cancela', async () => {
+  const doc = montarDoc(), win = { BZPix: janela.BZPix, ouvintes: {}, addEventListener(t, f) { (this.ouvintes[t] ||= []).push(f); } };
+  new Function('window', 'document', PAGAMENTO)(win, doc);
+  const API = { pagamentoConfig: async () => CFG({ metodos: ['pix'] }), pagamento: async () => PIX_ABERTO, pagar: async () => ({}) };
+  const tela = win.BZPagamentoTela.criar({ API, dinheiro, aoPagar() {} });
+  const condicoes = [];
+  try {
+    tela.chegarNoPix((el, aindaVale) => condicoes.push(aindaVale)); await tela.mostrar(1200, 40);
+    assert.equal(condicoes[0](), true);
+    (win.ouvintes.touchstart || []).forEach(f => f({ type: 'touchstart' }));
+    assert.equal(condicoes[0](), false);
+  } finally { tela.parar(); }
+});

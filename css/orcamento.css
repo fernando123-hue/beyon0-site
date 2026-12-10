@@ -106,6 +106,7 @@
 .orc-escrever:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) { .orc-escrever:hover { text-decoration-color: var(--ac); } }
 [aria-busy="true"] .btn[type="submit"], .btn[disabled], .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; }
+#o-pag-form[aria-busy="true"] .btn#o-pag-enviar { opacity: 1; }   /* o "Gerando o Pix…" é o único aviso visível da espera: legível, não apagado */
 
 /* ---------- o investimento (dado: o ciano é permitido aqui) ---------- */
 .orc-est__vazio { color: var(--t2); font-size: var(--fs-s); line-height: 1.6; }
