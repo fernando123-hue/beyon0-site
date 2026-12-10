@@ -401,7 +401,7 @@ await cenario('giro-reduz', CELULAR, async page => {
     ativa: [...document.querySelectorAll('.giro__frase')].findIndex(f => f.classList.contains('is-ativa')),
     camadas: document.querySelectorAll('.giro__camada').length
   }));
-  const nome = /heading "Um site à altura do seu negócio\."/.test(nomeNaTroca);
+  const nome = /heading "Tecnologia que traz o cliente e organiza o que vem depois."/.test(nomeNaTroca);
   return { ok: r.ativa === 0 && r.camadas === 0 && nome, info: `frase=${r.ativa + 1} camadas=${r.camadas} nome-na-troca=${nome}` };
 });
 
