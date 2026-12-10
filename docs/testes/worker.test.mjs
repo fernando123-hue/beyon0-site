@@ -452,3 +452,12 @@ test('wrangler.jsonc: BZ_DIRECOES = "api" só na produção; staging e prévias 
   assert.equal(c.env.previa.vars.BZ_DIRECOES, 'manual', 'o staging segue na fila manual');
   assert.equal(c.env.previa.previews.vars.BZ_DIRECOES, 'manual', 'as prévias de branch seguem na fila manual');
 });
+
+/* (orçamento no chat, parte 1, spec 2026-12-10) a chave do chat limpo nos dois ambientes, com a palavra exata que liga (api/_vendas/consultor.mjs) */
+test('wrangler.jsonc: BZ_CHAT_LIMPO = "ligado" na produção, no staging e nas prévias de branch', async () => {
+  const { chatLimpoLigado } = await import('../../api/_vendas/consultor.mjs');
+  const c = lerWrangler();
+  for (const [nome, vars] of [['produção', c.vars], ['staging', c.env.previa.vars], ['prévias', c.env.previa.previews.vars]]) {
+    assert.equal(chatLimpoLigado(vars), true, nome);
+  }
+});

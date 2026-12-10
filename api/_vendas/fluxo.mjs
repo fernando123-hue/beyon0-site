@@ -53,9 +53,9 @@ import { avisosHabilitados } from '../_entrega/avisos-automaticos.mjs';
 import { plantaLigada, semChavesDaPlanta, montarPlanta, leituraParaTela } from './planta.mjs';
 import { avisarDono, avisarDonoPagamento } from '../_aviso.mjs';
 import { respostasParciais, situacaoDeCodigos, ehFalaDoMudar, MOLDE_MUDAR } from './respostas.mjs';
-import { respostasParaBriefingParcial } from './catalogo.mjs';
+import { respostasParaBriefingParcial, respostasDoBriefing } from './catalogo.mjs';
 import { valorLiberado } from './agente.mjs';
-import { fluxoConversa } from './consultor.mjs';
+import { fluxoConversa, chatLimpoLigado } from './consultor.mjs';
 import { recomendar } from './recomendacao.mjs';
 
 import { ORG } from './org.mjs';
@@ -406,6 +406,19 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     if (disjuntor && disjuntor.disponivel === false) throw new Recusa(503, 'O consultor está fora do ar por alguns minutos. Seu briefing está salvo; tente de novo daqui a pouco ou deixe um recado.', { recado: true });
   }
 
+  /* (chat limpo) as respostas para o desenho de cima: só com a chave e no fluxo novo; sem nada respondido, nem a chave existe */
+  function desenhoDoBriefing(briefing) {
+    if (!chatLimpoLigado(env) || !fluxoConversa(briefing)) return {};
+    const r = respostasDoBriefing(briefing);
+    return r ? { respostas_desenho: r } : {};
+  }
+  /* a 1ª mensagem escrita da conversa nova, com a chave do chat limpo, entra no fluxo novo (a trava do preço). Desligada, no Zap, com toques junto, com mensagens
+     anteriores, depois do pacote ou com estimativa: nada muda */
+  function marcaFluxoEscrito(est, resp) {
+    return chatLimpoLigado(env) && canal !== 'zap' && !resp && !(est.mensagens || []).length && ETAPAS_PACOTE.includes(est.conversa.etapa) &&
+      precoAberto(est.conversa.etapa, est.pedido?.status) && !est.estimativa && !fluxoConversa(est.conversa.briefing);
+  }
+
   /* um turno com a trava da IA já reservada. O que se GRAVA é o texto redigido (sem telefone, e-mail,
      documento ou cartão), o mesmo que o modelo recebe */
   async function turno(vid, conversaId, est, regras, msg, { respondeDor = false, rascunho = null } = {}) {
@@ -597,7 +610,9 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       return { ...e, ...(recomendacao ? { recomendacao } : {}), ...(avisoNoCartao ? { aviso_conselho: avisoNoCartao } : {}), painel: montarPainel(e.conversa?.briefing, { regulado: !!nichoDaSessao({ briefing: e.conversa?.briefing, mensagens: e.mensagens }), fora }), ...(ehOPadraoDaTela(fora) ? {} : { fora_da_oferta: fora }), fila_cheia: Number(naFila) >= limitesPedido.fila_confirmados, modo_direcoes: modo, entrega_ligada: entregaLigada(env),
         ...(planta ? { ...(planta.planta ? { planta: planta.planta } : {}), ...(planta.leitura ? { leitura: planta.leitura } : {}), planta_editavel: planta.planta_editavel, ...(reacaoLigada(env) ? { reacao: true, ...coerenciaNoEstado(briefingBruto, e.mensagens) } : {}) } : {}),
         /* (fluxo novo, spec §2) a tela segura o valor até o caso ser entendido; fora do fluxo novo a chave não existe (a resposta é a de hoje) */
-        ...(fluxoConversa(briefingBruto) ? { valor_liberado: valorLiberado({ briefing: briefingBruto, estimativa: e.estimativa, mensagens: e.mensagens }) } : {}) };   /* (a tela troca "alguns minutos" por "até 24 horas úteis") */
+        ...(fluxoConversa(briefingBruto) ? { valor_liberado: valorLiberado({ briefing: briefingBruto, estimativa: e.estimativa, mensagens: e.mensagens }) } : {}),
+        /* (orçamento no chat, parte 1) sem os toques, o desenho de cima nasce do que o Zero registrou: as respostas da tela, só códigos das listas fechadas */
+        ...desenhoDoBriefing(briefingBruto) };   /* (a tela troca "alguns minutos" por "até 24 horas úteis") */
     },
 
     /* o catálogo público da tabela ativa (o "Quer ajustar?"): só com a sessão e a conversa deste visitante, antes do contato */
@@ -679,6 +694,9 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
         if (resp.injecao) await banco('vendas_registrar_evento', { conversa_id: corpo.conversa_id, visitante_id: vid, tipo: 'tentativa_bloqueada' }).catch(() => {});
         est = { ...est, conversa: { ...est.conversa, briefing: fusao.briefing } };
       }
+      /* (orçamento no chat, parte 1) sem os toques, a trava do preço não pode depender deles: com a chave, a 1ª mensagem ESCRITA da conversa nova marca o
+         fluxo novo (sem fluxo_toques: nada foi tocado) e vale o portão que já existe (valorLiberado). Nunca no Zap, nunca numa conversa que já andou */
+      if (marcaFluxoEscrito(est, resp)) est = { ...est, conversa: { ...est.conversa, briefing: { ...(est.conversa.briefing || {}), fluxo_conversa: true } } };
       const respondeDor = !!(resp && resp.dados.responde === 'dor');
       exigir(est.conversa.turnos < TETOS.turnos_por_conversa, 429, 'Esta conversa ficou longa. Deixe um recado: seu briefing já está salvo.');
       await dentroDoCusto(est);

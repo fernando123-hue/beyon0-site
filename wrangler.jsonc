@@ -35,6 +35,9 @@
     // desligar de novo: trocar "ligada" por "" aqui (PR de uma linha)
     "BZ_PLANTA": "ligada",
     "BZ_REACAO": "ligada",
+    // O CHAT LIMPO (orçamento no chat, parte 1; spec docs/superpowers/specs/2026-12-10-orcamento-no-chat-design.md): com o consultor, a tela do orçamento
+    // fica só com a conversa (sem botões, barra de etapas e radar). Só a palavra exata "ligado" liga. Para desligar: trocar por "" (PR de uma linha)
+    "BZ_CHAT_LIMPO": "ligado",
     // o TESTE DO PIX DE R$ 0,01 do painel do dono (api/_pagamentos/teste-pix.mjs): rotas só com a chave do painel E com "1" aqui.
     // VAZIA por padrão (fechado). Para o teste do dono: trocar "" por "1" aqui (PR de uma linha, promovido) e desfazer depois; a Cloudflare pode
     // sobrescrever no próximo deploy qualquer valor posto no painel, e isso só fecha o teste (lado seguro)
@@ -58,10 +61,10 @@
       // BZ_PLANTA: a planta viva e o mapa do caso ficam LIGADOS na prévia (dono, chat 20/11) para ele ver no celular e, desde 30/11, também na produção (dono: "pode ativar")
       // BZ_REACAO: a anotação curta da IA (mapa vivo 1b) também liga aqui na prévia, onde a IA é simulada; a produção a liga no bloco de cima (dono, 30/11)
       // WHATSAPP_LIGADO: "" (DESLIGADO) também no staging e nas prévias de branch, como na produção: o canal está fechado
-      "vars": { "BZ_AMBIENTE": "previa", "MP_AMBIENTE": "teste", "MP_METODOS": "pix", "BZ_DIRECOES": "manual", "MP_3DS": "", "METRICAS_HOSTS": "", "BZ_IA": "simulada", "BZ_VOZ": "1", "BZ_PLANTA": "ligada", "BZ_REACAO": "ligada", "WHATSAPP_LIGADO": "" },
+      "vars": { "BZ_AMBIENTE": "previa", "MP_AMBIENTE": "teste", "MP_METODOS": "pix", "BZ_DIRECOES": "manual", "MP_3DS": "", "METRICAS_HOSTS": "", "BZ_IA": "simulada", "BZ_VOZ": "1", "BZ_PLANTA": "ligada", "BZ_REACAO": "ligada", "BZ_CHAT_LIMPO": "ligado", "WHATSAPP_LIGADO": "" },
       // as prévias de branch NÃO herdam vars: sem este bloco elas rodariam como produção (2ª revisão, ALTO-2)
       "previews": {
-        "vars": { "BZ_AMBIENTE": "previa", "MP_AMBIENTE": "teste", "MP_METODOS": "pix", "BZ_DIRECOES": "manual", "MP_3DS": "", "METRICAS_HOSTS": "", "BZ_IA": "simulada", "BZ_VOZ": "1", "BZ_PLANTA": "ligada", "BZ_REACAO": "ligada", "WHATSAPP_LIGADO": "" }
+        "vars": { "BZ_AMBIENTE": "previa", "MP_AMBIENTE": "teste", "MP_METODOS": "pix", "BZ_DIRECOES": "manual", "MP_3DS": "", "METRICAS_HOSTS": "", "BZ_IA": "simulada", "BZ_VOZ": "1", "BZ_PLANTA": "ligada", "BZ_REACAO": "ligada", "BZ_CHAT_LIMPO": "ligado", "WHATSAPP_LIGADO": "" }
       }
     }
   }

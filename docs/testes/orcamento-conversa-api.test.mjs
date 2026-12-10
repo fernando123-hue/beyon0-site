@@ -3,7 +3,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { montarLocal } from '../banco-local.mjs';
-import { atender } from '../../api/vendas.mjs';
+import { atender, OPCOES_ZAP } from '../../api/vendas.mjs';
 import { criarSimulada } from '../../api/_ia/simulado.mjs';
 import { LIMITES_DE_TESTE } from './_pedido.mjs';
 
@@ -17,15 +17,16 @@ before(async () => {
   const ia = { ...sim, mensagem: p => { if (p.papel === 'conversa') contextos.push(String(p.contexto)); return sim.mensagem(p); } };
   deps = { banco: local.rpc, visitantes: local.auth, ia, direcoes: 'api', segredoFreio: 's'.repeat(32), limitesPedido: LIMITES_DE_TESTE };
 });
-function navegador() {
+function navegador(envInicial = {}, opcoes) {
+  let env = envInicial;
   const ip = '198.51.100.' + (120 + (++ipSeq));
   let token = null;
   const chamar = async (metodo, acao, corpo, query = '') => {
     const r = await atender(new Request(BASE + '/api/vendas?acao=' + acao + query, { method: metodo, body: corpo === undefined ? undefined : JSON.stringify(corpo),
-      headers: { 'x-forwarded-for': ip, ...(corpo !== undefined ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) } }), {}, metodo, deps);
+      headers: { 'x-forwarded-for': ip, ...(corpo !== undefined ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) } }), env, metodo, deps, undefined, acao === 'mensagem' ? opcoes : undefined);
     return { status: r.status, corpo: await r.json() };
   };
-  return { chamar, async iniciar() { const r = await chamar('POST', 'sessao', {}); token = r.corpo.token; return r.corpo.conversa_id; } };
+  return { chamar, trocarEnv(e) { env = e; }, async iniciar() { const r = await chamar('POST', 'sessao', {}); token = r.corpo.token; return r.corpo.conversa_id; } };
 }
 const TOQUES = { ramo: 'saude', objetivos: ['agendamentos'], site_atual: 'instagram', material: 'parte' };
 const estadoDe = async (n, c) => (await n.chamar('GET', 'estado', undefined, '&conversa=' + c)).corpo;
@@ -295,4 +296,68 @@ test('a equipe tocada vai ao briefing (negocio.equipe) e aos toques, junto com o
   assert.equal(b.negocio.segmento, 'saúde', 'o segmento continua');
   assert.equal(b.fluxo_toques.equipe, 'ate_5');
   assert.equal(b.fluxo_mudancas, undefined);
+});
+
+/* ---------- orçamento no chat, parte 1 (spec docs/superpowers/specs/2026-12-10-orcamento-no-chat-design.md): a chave BZ_CHAT_LIMPO ---------- */
+const LIMPO = { BZ_CHAT_LIMPO: 'ligado' };
+const CASO_DE_HOJE = 'Tenho uma clínica odontológica e quero um site institucional para agendamentos';
+const configDe = async (env, d) => (await (await atender(new Request(BASE + '/api/vendas?acao=sessao-config', { headers: { 'x-forwarded-for': '198.51.100.' + (200 + (++ipSeq)) } }), env, 'GET', d)).json());
+
+test('chat limpo: sessao-config diz chat_limpo só com a chave E o consultor; desligada, a resposta é a de hoje', async () => {
+  assert.equal((await configDe(LIMPO, deps)).chat_limpo, true);
+  assert.equal('chat_limpo' in (await configDe({}, deps)), false, 'chave desligada: nenhum campo novo');
+  assert.equal('chat_limpo' in (await configDe({ BZ_CHAT_LIMPO: 'ligada' }, deps)), false);
+  assert.equal('chat_limpo' in (await configDe(LIMPO, { ...deps, ia: null })), false, 'sem consultor, os botões continuam');
+});
+
+test('chat limpo: a 1ª mensagem escrita (sem toques) marca o fluxo novo e o valor espera o caso', async () => {
+  const n = navegador(LIMPO), c = await n.iniciar();
+  const t = await n.chamar('POST', 'mensagem', { conversa_id: c, texto: CASO_DE_HOJE });
+  assert.equal(t.status, 200, JSON.stringify(t.corpo));
+  assert.equal(t.corpo.estimativa, null, 'o valor espera o caso, também na conversa escrita');
+  const b = await briefingDe(c);
+  assert.equal(b.fluxo_conversa, true);
+  assert.equal(b.fluxo_toques, undefined, 'nada tocado: nenhum toque inventado');
+  assert.equal((await estadoDe(n, c)).valor_liberado !== undefined, true, 'o estado traz o portão do valor');
+  assert.ok(contextos.every(x => !x.includes('fluxo_conversa')), 'o modelo nunca vê a chave do código');
+});
+
+test('chat limpo: com a chave desligada, no Zap, ou depois da 1ª mensagem, nada muda', async () => {
+  /* desligada: igual ao teste "fluxo de hoje" */
+  const n0 = navegador(), c0 = await n0.iniciar();
+  assert.ok((await n0.chamar('POST', 'mensagem', { conversa_id: c0, texto: CASO_DE_HOJE })).corpo.estimativa, 'como hoje');
+  assert.equal((await briefingDe(c0)).fluxo_conversa, undefined);
+  /* ligada, mas a conversa já tinha mensagens (conversa de antes da chave): segue como era */
+  const n1 = navegador(), c1 = await n1.iniciar();
+  await n1.chamar('POST', 'mensagem', { conversa_id: c1, texto: 'Oi' });
+  n1.trocarEnv(LIMPO);
+  const t1 = await n1.chamar('POST', 'mensagem', { conversa_id: c1, texto: CASO_DE_HOJE });
+  assert.equal(t1.status, 200, JSON.stringify(t1.corpo));
+  assert.equal((await briefingDe(c1)).fluxo_conversa, undefined, 'só a 1ª mensagem marca');
+  /* ligada, no Zap: o Zap tem o caminho dele (nenhum campo novo) */
+  const n3 = navegador(LIMPO, OPCOES_ZAP), c3 = await n3.iniciar();
+  const t3 = await n3.chamar('POST', 'mensagem', { conversa_id: c3, texto: CASO_DE_HOJE });
+  assert.equal(t3.status, 200, JSON.stringify(t3.corpo));
+  assert.equal((await briefingDe(c3)).fluxo_conversa, undefined, 'no Zap nada muda');
+  /* ligada, com toques: o caminho de hoje (fluxo_toques gravado, como sempre) */
+  const n2 = navegador(LIMPO), c2 = await n2.iniciar();
+  await n2.chamar('POST', 'mensagem', { conversa_id: c2, texto: 'Pelo Instagram', respostas: TOQUES });
+  assert.deepEqual((await briefingDe(c2)).fluxo_toques, TOQUES);
+});
+
+test('chat limpo: o estado traz respostas_desenho (o desenho de cima nasce do briefing) só com a chave e o fluxo novo', async () => {
+  const n = navegador(LIMPO), c = await n.iniciar();
+  await n.chamar('POST', 'mensagem', { conversa_id: c, texto: CASO_DE_HOJE });
+  const { respostasDoBriefing } = await import('../../api/_vendas/catalogo.mjs');
+  const esperado = respostasDoBriefing(await briefingDe(c));
+  assert.ok(esperado, 'o dublê registrou o caso');
+  assert.deepEqual((await estadoDe(n, c)).respostas_desenho, esperado);
+  /* a mesma conversa com a chave desligada: a resposta de hoje */
+  n.trocarEnv({});
+  assert.equal('respostas_desenho' in (await estadoDe(n, c)), false);
+  /* chave ligada, conversa do fluxo de hoje (marcada antes da chave): nada */
+  const n2 = navegador(), c2 = await n2.iniciar();
+  await n2.chamar('POST', 'mensagem', { conversa_id: c2, texto: CASO_DE_HOJE });
+  n2.trocarEnv(LIMPO);
+  assert.equal('respostas_desenho' in (await estadoDe(n2, c2)), false);
 });
