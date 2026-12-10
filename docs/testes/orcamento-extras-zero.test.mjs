@@ -289,6 +289,18 @@ test('chat limpo: se a lista recarrega e falha, os extras que já estavam na tel
   assert.match(m.total(), /8\.150/);
 });
 
+test('chat limpo: com o bloco travado (dados já enviados), o total e a entrada acompanham o preço novo, que na coluna não aparece mais', async () => {
+  const m = montar();
+  comDetalhes(m);
+  const limpo = { sim: true };
+  comLimpo(m, limpo)(ESTADO_VALOR());
+  await tique(); await tique();
+  comLimpo(m, limpo)(ESTADO({ conversa: { etapa: 'contato', tem_contato: true, briefing: { fluxo_conversa: true } }, estimativa: { valor_total: 9100, sinal: 2730, fatores: FATORES } }));
+  assert.match(m.total(), /9\.100/);
+  assert.match(m.total(), /Entrada para destravar: R\$\s?2\.730/);
+  assert.ok(m.cartoes().every(b => b.disabled), 'segue travado');
+});
+
 test('chat limpo: "Ver como o valor é formado" vira um details dentro do bloco, com os detalhes do preço; sem o chat limpo, eles voltam ao lugar', async () => {
   const m = montar();
   const { est, cheio, mais } = comDetalhes(m);

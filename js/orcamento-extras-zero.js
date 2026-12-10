@@ -111,16 +111,19 @@
     s.total.hidden = r.total == null;
     arrumarDetalhes();
   }
+  /* o total e a entrada do bloco, direto da estimativa gravada (sem pedir a lista de novo) */
+  function sincronizarTotal() {
+    var e = s.E && s.E.estimativa;
+    if (!s.li || !e || e.valor_total == null) return;
+    mostrarTotal(dinheiro(e.valor_total));
+    s.total.querySelector('.orc-xz__total-entrada').textContent = e.sinal != null ? 'Entrada para destravar: ' + dinheiro(e.sinal) : '';
+  }
   /* (chat limpo) o preço que já está gravado, quando a lista de extras não veio: o bloco nasce mesmo assim (senão não há como pedir) */
   function semLista() {
     var e = s.E && s.E.estimativa;
     if (!e || e.valor_total == null) return;
     /* já havia cartões (a pessoa pode ter incluído algum): ficam; só o total e a entrada acompanham */
-    if (Object.keys(s.cartoes).length) {
-      mostrarTotal(dinheiro(e.valor_total));
-      s.total.querySelector('.orc-xz__total-entrada').textContent = e.sinal != null ? 'Entrada para destravar: ' + dinheiro(e.sinal) : '';
-      return;
-    }
+    if (Object.keys(s.cartoes).length) { sincronizarTotal(); return; }
     desenhar({ versao: s.versao, extras: [], total: e.valor_total, entrada: e.sinal != null ? e.sinal : null });
   }
   /* (chat limpo) "Ver como o valor é formado" vira um details no bloco, com o cartão do preço inteiro (#o-est-cheio: formato, itens, prazo e os
@@ -224,7 +227,8 @@
     atualizar: function (E, g) {
       if (g && typeof g.reler === 'function') ganchos = g;
       s.E = E || null;
-      if (fechado(E)) { travar(); return; }
+      /* (chat limpo) travado, o preço ainda pode mudar por um pedido no chat, e o bloco é o único lugar dele à vista */
+      if (fechado(E)) { if (limpo()) sincronizarTotal(); travar(); return; }
       if (!abertos(E)) return;
       if (s.travado) return;
       var a = assinaturaDe(E.estimativa.fatores);
