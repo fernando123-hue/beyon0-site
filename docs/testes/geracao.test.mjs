@@ -137,4 +137,5 @@ import './direcao-icones-ritmo.test.mjs';
 import './modelos-trilho.test.mjs';
 import './modelos-molde.test.mjs';
 import './modelos-passos.test.mjs';
+import './banco-ajudante-pedido.test.mjs';
 import './suite-completa.test.mjs';
