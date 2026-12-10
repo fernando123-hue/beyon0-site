@@ -55,7 +55,7 @@ import { avisarDono, avisarDonoPagamento } from '../_aviso.mjs';
 import { respostasParciais, situacaoDeCodigos, ehFalaDoMudar, MOLDE_MUDAR } from './respostas.mjs';
 import { respostasParaBriefingParcial } from './catalogo.mjs';
 import { valorLiberado } from './agente.mjs';
-import { fluxoConversa } from './consultor.mjs';
+import { fluxoConversa, chatLimpoLigado } from './consultor.mjs';
 import { recomendar } from './recomendacao.mjs';
 
 import { ORG } from './org.mjs';
@@ -406,6 +406,13 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     if (disjuntor && disjuntor.disponivel === false) throw new Recusa(503, 'O consultor está fora do ar por alguns minutos. Seu briefing está salvo; tente de novo daqui a pouco ou deixe um recado.', { recado: true });
   }
 
+  /* a 1ª mensagem escrita da conversa nova, com a chave do chat limpo, entra no fluxo novo (a trava do preço). Desligada, no Zap, com toques junto, com mensagens
+     anteriores, depois do pacote ou com estimativa: nada muda */
+  function marcaFluxoEscrito(est, resp) {
+    return chatLimpoLigado(env) && canal !== 'zap' && !resp && !(est.mensagens || []).length && ETAPAS_PACOTE.includes(est.conversa.etapa) &&
+      precoAberto(est.conversa.etapa, est.pedido?.status) && !est.estimativa && !fluxoConversa(est.conversa.briefing);
+  }
+
   /* um turno com a trava da IA já reservada. O que se GRAVA é o texto redigido (sem telefone, e-mail,
      documento ou cartão), o mesmo que o modelo recebe */
   async function turno(vid, conversaId, est, regras, msg, { respondeDor = false, rascunho = null } = {}) {
@@ -679,6 +686,9 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
         if (resp.injecao) await banco('vendas_registrar_evento', { conversa_id: corpo.conversa_id, visitante_id: vid, tipo: 'tentativa_bloqueada' }).catch(() => {});
         est = { ...est, conversa: { ...est.conversa, briefing: fusao.briefing } };
       }
+      /* (orçamento no chat, parte 1) sem os toques, a trava do preço não pode depender deles: com a chave, a 1ª mensagem ESCRITA da conversa nova marca o
+         fluxo novo (sem fluxo_toques: nada foi tocado) e vale o portão que já existe (valorLiberado). Nunca no Zap, nunca numa conversa que já andou */
+      if (marcaFluxoEscrito(est, resp)) est = { ...est, conversa: { ...est.conversa, briefing: { ...(est.conversa.briefing || {}), fluxo_conversa: true } } };
       const respondeDor = !!(resp && resp.dados.responde === 'dor');
       exigir(est.conversa.turnos < TETOS.turnos_por_conversa, 429, 'Esta conversa ficou longa. Deixe um recado: seu briefing já está salvo.');
       await dentroDoCusto(est);
