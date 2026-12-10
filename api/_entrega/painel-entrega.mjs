@@ -84,8 +84,8 @@ const FRASES_DESFAZER = Object.freeze({
   a_confirmar: 'Um pedido de devolução foi enviado ao Mercado Pago e ainda pode se concluir: nada foi desfeito. Confira lá e tente de novo 24 horas depois do último envio.',
   mudou: 'O cancelamento mudou enquanto você agia: atualize e confira.'
 });
-const LEMBRETE_DEVOLUCAO = 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações.';
-const LEMBRETE_RESTANTE = 'Guarde a sua cópia de trabalho (o site e o material), fora do Supabase, por 6 meses: o cliente pode voltar pagando só o restante.';
+const LEMBRETE_DEVOLUCAO = 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações. Se há prévia publicada deste pedido, apague-a.';
+const LEMBRETE_RESTANTE = 'Guarde a sua cópia de trabalho (o site e o material), fora do Supabase, por 6 meses: o cliente pode voltar pagando só o restante. Se há prévia publicada deste pedido, apague-a.';
 /* "ainda cedo" do dispensar e do aviso de material parado: os dois contam LIMITES.material_dias depois da entrada */
 const fraseDoDia30 = dias => 'Ainda não: só depois de ' + LIMITES.material_dias + ' dias da entrada (hoje são ' + dias + ').';
 const fraseCedo = dias => 'O aviso de material parado é a partir do dia ' + LIMITES.material_dias + ' depois da entrada (captação: o aviso só vale depois desse dia; hoje são ' + dias + ').';
