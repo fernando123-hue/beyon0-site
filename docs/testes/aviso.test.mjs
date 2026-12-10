@@ -12,6 +12,7 @@ import { forcarEntrega, PREVIA, CLIENTE } from './_previa.mjs';
 import { receber } from '../../api/pagamentos.mjs';
 import { criarServicoPagamentos } from '../../api/_pagamentos/servico.mjs';
 import { configPagamentos } from '../../api/_pagamentos/config.mjs';
+import { esquecerAvisosDePassos } from '../../api/_vendas/fluxo.mjs';
 
 test('aviso: os textos são fixos e não carregam dado de ninguém', () => {
   for (const t of Object.values(AVISOS)) assert.ok(!/[@\d]|BZ-|\+55/.test(t.replace(/\./g, '')), t);
@@ -177,14 +178,14 @@ const cenario = () => (cenarioReal ||= montarLocal({ base: BASE }).then(local =>
 const PAGADOR = { nome: 'Ana', sobrenome: 'Souza', email: 'ana@exemplo.com', documento: '52998224725' };
 
 /* um cliente com o aviso espiado: as dependências de sempre da API, mais quem recebe o aviso e o segundo plano */
-async function clienteEspiado({ avisarDoPasso, semModelo = false } = {}) {
+async function clienteEspiado({ avisarDoPasso, semEscolher = false } = {}) {
   const { local, cen } = await cenario();
   const avisos = [], fundo = [];
   const avisar = avisarDoPasso || ((env, alerta) => { avisos.push(alerta); return true; });
   const segundoPlano = p => { fundo.push(p); };
   const pagamentos = criarServicoPagamentos({ banco: local.rpc, cfg: configPagamentos({}), avisar: alerta => avisar({}, alerta), segundoPlano });
   const extra = { pagamentos, armazem: local.armazem, env: { BZ_ENTREGA: 'ligada' }, avisarDoPasso: avisar, segundoPlano };
-  const { n, c, dirs } = await cen.ateEscolher(extra);
+  const { n, c, dirs } = await cen.ateEscolher(extra, { escolher: !semEscolher });
   const codigo = (await local.db.query('select codigo from app.pedidos where conversa_id = $1', [c])).rows[0].codigo;
   const chegaram = async () => { await Promise.all(fundo); return avisos.filter(a => a.evento !== 'entrada_paga').map(a => ({ ...a })); };
   const aceitar = async () => {
@@ -218,6 +219,30 @@ test('Pix da entrada gerado e não pago: UM aviso; pedir o mesmo Pix de novo nã
   const lista = await k.chegaram();
   assert.deepEqual(eventos(lista), ['modelo_escolhido', 'pix_gerado']);
   assert.deepEqual(lista[1], { codigo: k.codigo, evento: 'pix_gerado', parcela: 'entrada' });
+});
+
+/* revisões do PR 427: o Pix achado pela consulta ao provedor fica sem `expira_em`; o status `aguardando` também prova que o QR já existiu */
+test('Pix aguardando sem expira_em (achado pela consulta): pedir de novo não repete o aviso', async () => {
+  const k = await clienteEspiado();
+  await k.aceitar();
+  const um = await k.pix();
+  await k.local.db.query('update app.tentativas_pagamento set expira_em = null where id = $1', [um.corpo.tentativa.id]);
+  esquecerAvisosDePassos();   /* (outra instância do Worker: sem a memória, só o banco segura a repetição) */
+  assert.equal((await k.pix()).status, 200);
+  assert.deepEqual(eventos(await k.chegaram()), ['modelo_escolhido', 'pix_gerado']);
+});
+
+test('toques ao mesmo tempo (escolher e Pix): um aviso de cada', async () => {
+  const k = await clienteEspiado();
+  const lista = await k.chegaram();
+  assert.deepEqual(eventos(lista), ['modelo_escolhido']);
+  /* a corrida da escolha: três pedidos juntos de um cliente novo */
+  const outro = await clienteEspiado({ semEscolher: true });
+  await Promise.all([1, 2, 3].map(() => outro.n.chamar('POST', 'escolher', { conversa_id: outro.c, direcao_id: outro.dirs[0].id })));
+  assert.deepEqual(eventos(await outro.chegaram()), ['modelo_escolhido']);
+  await outro.aceitar();
+  await Promise.all([outro.pix(), outro.pix()]);
+  assert.deepEqual(eventos(await outro.chegaram()), ['modelo_escolhido', 'pix_gerado']);
 });
 
 test('material enviado: UM aviso; enviar de novo é recusado e não repete', async () => {

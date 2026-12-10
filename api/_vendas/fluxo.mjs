@@ -239,6 +239,13 @@ const publicaRec = rec => ({ formato: rec.formato, alternativa: rec.alternativa,
 /* o segundo plano padrão (servidor local, testes): a promessa segue sozinha; no Worker, vendas.mjs entrega o ctx.waitUntil */
 const soltar = p => { Promise.resolve(p).catch(() => {}); };
 
+/* Estes dois passos são decididos pelo estado lido ANTES de gravar: dois toques ao mesmo tempo, ou uma leitura que falhou, não podem virar dois e-mails.
+   Memória da instância do Worker (melhor esforço, como o ULTIMO_AVISO do api/_aviso.mjs), com teto */
+const SO_UMA_VEZ = new Set(['modelo_escolhido', 'pix_gerado']);
+const PASSOS_JA_AVISADOS = new Set();
+const MAX_PASSOS_NA_MEMORIA = 500;
+export const esquecerAvisosDePassos = () => PASSOS_JA_AVISADOS.clear();
+
 export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoFreio, requestId, direcoes, env, limitesPedido = PEDIDOS, armazem, sombra = null, segundoPlano = soltar, avisar = avisarDono, avisarDoPasso = avisarDonoPagamento, canal }) {
   /* as direções: geradas pela API na hora (a produção desde 2026-11-15), ou na FILA MANUAL (o dono produz no Claude Code,
      em até 24 horas úteis; a produção de 2026-10-08 a 2026-11-15, e hoje o staging). Os testes passam o modo; o site lê BZ_DIRECOES */
@@ -508,6 +515,12 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
   /* os PASSOS DA VENDA (10/12): aviso só ao dono, só com o código do pedido, em segundo plano. Quem chama só chama depois de o passo estar gravado e uma vez por
      acontecimento; nada daqui chega ao cliente, e a falha do aviso (lançando, rejeitando ou o segundo plano recusando) só vai para o log, sem dado */
   function avisarPasso(passo, codigo, parcela) {
+    if (codigo && SO_UMA_VEZ.has(passo)) {
+      const chave = [passo, codigo, parcela || ''].join(':');
+      if (PASSOS_JA_AVISADOS.has(chave)) return;
+      if (PASSOS_JA_AVISADOS.size >= MAX_PASSOS_NA_MEMORIA) PASSOS_JA_AVISADOS.clear();
+      PASSOS_JA_AVISADOS.add(chave);
+    }
     const falhou = e => console.error(JSON.stringify({ origem: 'vendas', nivel: 'erro', request_id: requestId || null, evento: 'aviso de passo não saiu', passo, erro: (e && e.name) || 'erro' }));
     try { segundoPlano(Promise.resolve().then(() => avisarDoPasso(env, { codigo, evento: passo, ...(parcela ? { parcela } : {}) })).catch(falhou)); }
     catch (e) { falhou(e); }
@@ -778,7 +791,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       const est = await estado(vid, corpo.conversa_id);
       exigirNaoDescartado(est);
       const r = await banco('vendas_escolher', { conversa_id: corpo.conversa_id, visitante_id: vid, direcao_id: corpo.direcao_id });
-      if (!est.escolha) avisarPasso('modelo_escolhido', est.pedido?.codigo);   /* (trocar de modelo, ou tocar de novo, não é outro acontecimento) */
+      if (!est.escolha) avisarPasso('modelo_escolhido', est.pedido?.codigo);   /* (trocar de modelo, tocar de novo ou escolher numa geração nova não é outro acontecimento) */
       return r;
     },
 
@@ -834,9 +847,10 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
         if (est.conversa.etapa === 'em_producao' && e instanceof ErroBanco && e.codigo === '55000') throw new Recusa(409, RESTANTE_TRAVADO, { recado: true });
         throw e;
       }
-      /* o Pix gerado e ainda não pago: o mesmo QR de novo, ou um novo no lugar de um vencido, não avisa outra vez (`expira_em`: o anterior chegou a ter QR) */
+      /* o Pix gerado e ainda não pago: o mesmo QR de novo, ou um novo no lugar de um vencido, não avisa outra vez. Prova de que o anterior chegou a ter QR: `expira_em`,
+         ou o status `aguardando` (o QR achado pela consulta ao provedor não traz `expira_em`). Se o QR surgir só pela atualização da tela, o aviso não sai: aceito */
       const nova = r?.tentativa, anterior = antes?.tentativa;
-      if (nova?.metodo === 'pix' && nova.status === 'aguardando' && !(anterior?.metodo === 'pix' && anterior.expira_em)) {
+      if (nova?.metodo === 'pix' && nova.status === 'aguardando' && !(anterior?.metodo === 'pix' && (anterior.expira_em || anterior.status === 'aguardando'))) {
         avisarPasso('pix_gerado', est.pedido?.codigo, r.parcela === 'saldo' ? 'restante' : 'entrada');
       }
       return r;
