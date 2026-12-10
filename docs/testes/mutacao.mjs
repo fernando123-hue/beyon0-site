@@ -1156,6 +1156,17 @@ export const SABOTAGENS = [
   /* ---- as correções das revisões da desistência (20/11): o prazo na retomada, o restante antes de estornar, o estorno incerto, o que fica pela metade ---- */
   { nome: '(D7) a retomada de uma desistência que falhou ignora o prazo (40 dias depois ainda estorna)', arquivo: '20261207120000_encerrar_por_restante.sql', testes: ['docs/testes/desistencia-banco.test.mjs'],
     de: 'if d.falhas >= 3 or now() > d.pedida_em + privado.desistencia_retomada() then', para: 'if false then' },
+  /* ---- a devolução que não saiu não trava o pedido (09/12) ---- */
+  { nome: '(parada) o dono desfaz sem olhar o que o Mercado Pago mostra', fonte: 'api/_pagamentos/desistencia.mjs', testes: ['docs/testes/desistencia.test.mjs'],
+    de: "if (visto !== 'ok') return { ok: false,", para: "if (visto === 'nunca') return { ok: false," },
+  { nome: '(parada) o dono desfaz por cima de uma tentativa nova do cliente (a versão não é conferida)', arquivo: '20261210120000_desistencia_parada.sql', testes: ['docs/testes/desistencia-banco.test.mjs'],
+    de: " or d.tentativas is distinct from (p ->> 'tentativas')::integer then", para: ' then' },
+  { nome: '(parada) a retomada esgotada volta a dizer que o prazo passou', arquivo: '20261210120000_desistencia_parada.sql', testes: ['docs/testes/desistencia-banco.test.mjs'],
+    de: "if r ->> 'motivo' = 'prazo' then", para: 'if false then' },
+  { nome: '(parada) o link some depois da falha', arquivo: '20261210120000_desistencia_parada.sql', testes: ['docs/testes/desistencia-banco.test.mjs'],
+    de: "r := jsonb_set(r, '{entrega,pode_desistir}', 'true'::jsonb);", para: 'null;' },
+  { nome: '(parada) o reembolso manual volta a usar chave própria numa order com desistência', fonte: 'api/_pagamentos/servico.mjs', testes: ['docs/testes/desistencia.test.mjs'],
+    de: "d.achou ? 'dsc-' + d.tentativa_id : 'rf-' + orderId", para: "'rf-' + orderId" },
   { nome: '(D7) o restante pago no mesmo instante não impede o estorno da entrada (a conferência de antes some)', fonte: 'api/_pagamentos/desistencia.mjs', testes: ['docs/testes/desistencia.test.mjs'],
     de: 'if (preso) return falhar(prep, preso);', para: '/* sabotagem D7 restante */' },
   { nome: '(D7) o erro de tempo no POST do estorno vira falha sem reconsultar a order (a devolução que saiu é dada como não feita)', fonte: 'api/_pagamentos/desistencia.mjs', testes: ['docs/testes/desistencia.test.mjs'],

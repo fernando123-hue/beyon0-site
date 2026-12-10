@@ -280,7 +280,7 @@ test('avisos automáticos: o texto do e-mail (servidor) é o do painel, palavra 
 const RESTANTE = (i, extra = {}) => ({ conversa_id: 'c' + i, codigo: 'BZ-0000' + i, cobrado_em: null, encerrar_a_partir: null, pode_encerrar: false, pix_aberto: false, em_verificacao: false,
   contato: { nome: 'Ana ' + i, telefone: '+55679912345' + i + '0' }, ...extra });
 const COBRADO = { cobrado_em: '2026-12-01T12:00:00Z', encerrar_a_partir: '2026-12-02T12:00:00Z' };
-function montarRestante({ itens, aoPostar = ok({ ok: true }), confirma = true }) {
+function montarRestante({ itens, parados, aoPostar = ok({ ok: true }), confirma = true }) {
   const ids = {}, ouvintes = {}, chamadas = [], perguntas = [], avisos = [];
   for (const id of ['restante', 'restante-estado', 'bloco-restante', 't-restante', 'restante-atualizar']) ids[id] = no('x');
   ids['bloco-restante'].hidden = true;
@@ -289,7 +289,7 @@ function montarRestante({ itens, aoPostar = ok({ ok: true }), confirma = true })
     pedir(caminho, opcoes) {
       const corpo = opcoes && opcoes.body ? JSON.parse(opcoes.body) : null;
       chamadas.push({ caminho, metodo: opcoes && opcoes.method, corpo });
-      if (caminho === '?fila=restante') return Promise.resolve({ json: () => Promise.resolve({ itens: P.itens, total: P.itens.length }) });
+      if (caminho === '?fila=restante') return Promise.resolve({ json: () => Promise.resolve({ itens: P.itens, total: P.itens.length, parados }) });
       return aoPostar(corpo);
     },
     itens
@@ -361,4 +361,23 @@ test('restante no painel: a recusa do servidor aparece e o botão volta; sair es
   assert.equal(b.disabled, false);
   ouvintes['bz-painel:saiu']();
   assert.equal(ids.restante.children.length, 0); assert.equal(ids['bloco-restante'].hidden, true);
+});
+
+test('restante no painel: o cancelamento parado aparece primeiro, conta no início e só é desfeito com a confirmação', async () => {
+  const parados = [{ codigo: 'BZ-00009', pedida_em: '2026-12-03T12:00:00Z', contato: { nome: 'Bia', telefone: '+5567991234599' } }];
+  const nao = montarRestante({ itens: [], parados, confirma: false });
+  nao.ouvintes['bz-painel:entrou'](); await esperar();
+  const cartaoParado = nao.ids.restante.children[0];
+  assert.ok(temTexto(cartaoParado, /Cancelamento parado/) && temTexto(cartaoParado, /dia 2026-12-03/));
+  assert.equal(nao.avisos.at(-1)[1].n, 1);
+  assert.match(nao.ids['restante-estado'].textContent, /1 cancelamento parado/);
+  botaoDe(cartaoParado, 'Desfazer cancelamento').clicar(); await esperar();
+  assert.match(nao.perguntas[0], /BZ-00009.*seguir com o pedido.*Mercado Pago/);
+  assert.equal(nao.chamadas.filter(c => c.metodo === 'POST').length, 0);
+
+  const sim = montarRestante({ itens: [], parados });
+  sim.ouvintes['bz-painel:entrou'](); await esperar();
+  botaoDe(sim.ids.restante.children[0], 'Desfazer cancelamento').clicar(); await esperar();
+  assert.deepEqual(sim.chamadas.filter(c => c.metodo === 'POST').map(c => c.corpo), [{ desistencia_desfazer: 'BZ-00009' }]);
+  assert.match(sim.ids['restante-estado'].textContent, /^Cancelamento de BZ-00009 desfeito\./);
 });

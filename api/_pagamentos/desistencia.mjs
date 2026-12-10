@@ -8,7 +8,8 @@
      • depois, a order é consultada de novo e o estorno entra pelo caminho de sempre (app.pagamentos_aplicar: bloqueia a entrega, cancela o Pix do restante, avisa o dono);
        só então o pedido é encerrado pelo MESMO caminho do dono (app.vendas_encerrar, motivo desistência);
      • falha do provedor: nada é dado como devolvido, nada é encerrado, o dono é avisado e a pessoa lê uma frase humana. Falha DEPOIS de o estorno sair: não se marca nada
-       além do que se sabe; a nova tentativa consulta a order, vê que já está estornada e só conclui (nunca estorna duas vezes).
+       além do que se sabe; a nova tentativa consulta a order, vê que já está estornada e só conclui (nunca estorna duas vezes);
+     • devolução parada: o dono pode desfazer a desistência pelo painel, só depois de a order consultada mostrar a entrada paga e inteira (09/12).
    O aviso ao dono leva só o código do pedido (api/_aviso.mjs).
    ========================================================================== */
 import { retratoDe, ErroProvedor } from './mercadopago.mjs';
@@ -20,7 +21,8 @@ const FRASES = Object.freeze({
   prazo: 'O prazo para cancelar por aqui já passou. Deixe um recado: a gente olha o seu caso.',
   em_andamento: 'Já estamos cuidando do seu cancelamento. Aguarde alguns instantes, sem precisar tocar de novo.',
   ja_desistiu: 'Este pedido já foi cancelado.',
-  falha: 'Não consegui concluir agora. Nada foi alterado no seu pedido. Tente de novo em alguns minutos ou deixe um recado.',
+  falha: 'Não consegui concluir agora. O seu pedido de cancelamento ficou registrado. Tente de novo em alguns minutos ou deixe um recado.',
+  devolucao: 'Não conseguimos devolver a sua entrada por aqui. O seu pedido de cancelamento ficou registrado. Deixe um recado: a gente resolve com você.',
   aguardando: 'Recebemos o seu cancelamento e estamos confirmando com o Mercado Pago. Você não precisa fazer mais nada.'
 });
 const centavos = v => { const n = Number(v); return Number.isFinite(n) ? n.toFixed(2) : null; };
@@ -33,6 +35,7 @@ export function criarDesistencia({ banco, mp, cfg, nucleo }) {
   const marcar = (prep, status, detalhe) => banco('desistencia_marcar', { desistencia_id: prep.desistencia_id, status, ...(detalhe ? { detalhe } : {}) });
   const recusa = motivo => {
     if (motivo === 'prazo') return new ErroPagamento(409, FRASES.prazo, { recado: true });
+    if (motivo === 'devolucao') return new ErroPagamento(409, FRASES.devolucao, { recado: true });
     if (motivo === 'em_andamento') return new ErroPagamento(409, FRASES.em_andamento, { aguarde: true });
     if (motivo === 'ja_desistiu') return new ErroPagamento(409, FRASES.ja_desistiu);
     return new ErroPagamento(409, FALAR_COM_O_DONO, { recado: true });
@@ -57,7 +60,7 @@ export function criarDesistencia({ banco, mp, cfg, nucleo }) {
   async function falhar(prep, motivo) {
     await marcar(prep, 'falhou', motivo).catch(e => console.error('[desistencia] a falha não foi gravada:', (e && e.codigo) || 'erro'));
     await avisarDono({ codigo: prep.codigo, evento: 'desistencia_falhou', parcela: 'entrada' });
-    throw new ErroPagamento(503, FRASES.falha, { recado: true });
+    throw new ErroPagamento(503, prep.ultima ? FRASES.devolucao : FRASES.falha, { recado: true });
   }
   const consultar = async prep => {
     try { return await mp.consultarOrdem(prep.order_id); }
@@ -156,6 +159,20 @@ export function criarDesistencia({ banco, mp, cfg, nucleo }) {
     return encerrados;
   }
 
+  /* o dono desfaz uma desistência parada: só com o provedor mostrando a entrada paga, inteira e sem nenhuma devolução. Qualquer dúvida (consulta que
+     falhou, estado diferente) recusa; o banco confere de novo que ninguém tentou no meio (tentativas) */
+  async function desfazer({ codigo }) {
+    const d = await banco('desistencia_ver', { org_slug: ORG, codigo });
+    if (!d || d.achou !== true) return { ok: false, motivo: 'nao_ha' };
+    if (d.status !== 'pedida') return { ok: false, motivo: 'devolvida' };
+    const order = await consultar(d);
+    if (order.falhou) return { ok: false, motivo: 'sem_consulta' };
+    const visto = conferir(order, d);
+    if (visto !== 'ok') return { ok: false, motivo: visto === 'estornada' ? 'devolvida' : 'estado' };
+    return banco('desistencia_desfazer', { org_slug: ORG, desistencia_id: d.desistencia_id, tentativas: d.tentativas });
+  }
+
   desistir.concluirPendentes = concluirPendentes;
+  desistir.desfazer = desfazer;
   return desistir;
 }

@@ -384,6 +384,7 @@ export function criarServicoPagamentos({ banco, cfg, provedor, agora = () => Dat
 
     /* a desistência do cliente dentro dos 7 dias (api/_pagamentos/desistencia.mjs): só pela sessão dele, com a decisão no banco */
     desistir,
+    desfazerDesistencia: desistir.desfazer,
 
     /* reembolso (operação da equipe; não há rota pública). A chave de idempotência é fixa por order:
        dois pedidos de reembolso da mesma order nunca devolvem duas vezes */
@@ -392,7 +393,9 @@ export function criarServicoPagamentos({ banco, cfg, provedor, agora = () => Dat
       const t = await banco('pagamentos_tentativa', { provedor: PROV, provedor_order_id: String(orderId || '') });
       if (!['aprovada', 'duplicada', 'estornada_parcial', 'contestada'].includes(t.status)) throw new ErroPagamento(409, 'Esta order não tem pagamento a reembolsar.');
       let conflito = null;
-      try { await mp.reembolsarOrdem(orderId, 'rf-' + orderId); }
+      /* order com desistência do cliente usa a MESMA chave dela: o reembolso manual e a desistência nunca somam duas devoluções */
+      const d = await banco('desistencia_ver', { order_id: String(orderId) });
+      try { await mp.reembolsarOrdem(orderId, d.achou ? 'dsc-' + d.tentativa_id : 'rf-' + orderId); }
       catch (e) { if (!(e instanceof ErroProvedor)) throw e; await erroDoProvedor(e, t.tentativa_id, orderId, 'operacao'); if (e.tipo !== 'conflito') throw e; conflito = e.codigo; }
       const r = await aplicar(await mp.consultarOrdem(orderId), 'operacao');
       return conflito ? { ...r, conflito } : r;   /* (409 do MP: já reembolsado ou em reembolso; o estado consultado diz qual) */

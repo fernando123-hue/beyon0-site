@@ -635,3 +635,83 @@ test('PRODUÇÃO: a reconciliação conclui a desistência pela metade pelo tran
   assert.equal(await doBanco(c, 'passo'), 'encerrada'); assert.equal((await linha(c)).status, 'concluida');
   assert.equal(refundsDe(e.ord).length, 1, 'nenhum segundo estorno');
 });
+
+/* ---------- a devolução que falha não trava o pedido (09/12) ---------- */
+const provedorQueRecusa = () => provedorCom({ async reembolsarOrdem() { throw new ErroProvedor('invalido', 400); } });
+const codigoDo = async (n, c) => (await cen.estado(n, c)).pedido.codigo;
+const paradaNoPainel = async codigo => (await cen.painelGet('?fila=restante')).corpo.parados.find(i => i.codigo === codigo);
+/* um pedido cuja devolução o provedor recusou uma vez */
+async function pedidoComFalha(passo = 'producao') {
+  const { servico, avisos } = servicoCom({ provedor: provedorQueRecusa() });
+  const r = await pedido({ pagamentos: servico, passo });
+  assert.equal((await desistir(r.n, r.c)).status, 503);
+  return { ...r, servico, avisos, e: await entradaDe(r.c), codigo: await codigoDo(r.n, r.c) };
+}
+
+test('depois da falha o link continua na tela; esgotadas as tentativas a frase fala da devolução, nunca do prazo', async () => {
+  const { n, c } = await pedidoComFalha();
+  assert.equal((await cen.estado(n, c)).entrega.pode_desistir, true);
+  const segunda = await desistir(n, c);
+  assert.match(segunda.corpo.erro, /Tente de novo/); assert.match(segunda.corpo.erro, /ficou registrado/);
+  const terceira = await desistir(n, c), quarta = await desistir(n, c);
+  assert.equal(terceira.status, 503); assert.equal(quarta.status, 409);
+  for (const r of [terceira, quarta]) {
+    assert.match(r.corpo.erro, /não conseguimos devolver/i, JSON.stringify(r.corpo)); assert.equal(r.corpo.recado, true);
+    assert.doesNotMatch(r.corpo.erro, /prazo|Tente de novo/i); semCru(r.corpo);
+  }
+  assert.equal((await cen.estado(n, c)).entrega.pode_desistir, false);
+});
+
+test('o dono desfaz pelo painel (consultando o Mercado Pago): nada é devolvido, e o cliente volta a poder pagar o restante', async () => {
+  const { n, c, e, codigo } = await pedidoComFalha('aprovada');
+  assert.ok(await paradaNoPainel(codigo), 'aparece no painel');
+  const antes = await n.chamar('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: PAGADOR_REST });
+  assert.notEqual(antes.status, 200, 'travado');
+  const consultas = () => sim.chamadas.filter(x => x.metodo === 'GET' && x.caminho === '/v1/orders/' + e.ord).length, n0 = consultas();
+  const r = await cen.painelPost({ desistencia_desfazer: codigo });
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.equal(consultas(), n0 + 1, 'consultou antes de desfazer');
+  assert.equal(refundsDe(e.ord).length, 0);
+  assert.equal(await linha(c), undefined);
+  assert.equal(await paradaNoPainel(codigo), undefined);
+  assert.equal((await n.chamar('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: PAGADOR_REST })).status, 200);
+});
+
+test('o painel NÃO desfaz se algo foi devolvido, se o estado é desconhecido, se a order não confere ou se a consulta falha', async () => {
+  const casos = [
+    ['devolvida', o => sim.estornar(o), /devolvida/],
+    ['parcial', o => sim.editar(o, x => { x.transactions.refunds = [{ id: 'R1', amount: '1.00' }]; }), /nada foi desfeito/i],
+    ['parcial no estado', o => sim.editar(o, x => { x.transactions.payments[0].status_detail = 'partially_refunded'; }), /nada foi desfeito/i],
+    ['desconhecido', o => sim.editar(o, x => { x.transactions.payments[0].status = 'novidade'; }), /nada foi desfeito/i],
+    ['outra conta', o => sim.editar(o, x => { x.user_id = '999'; }), /nada foi desfeito/i],
+    ['consulta sem resposta', () => sim.falhar('tempo'), /consultar o Mercado Pago/],
+    ['consulta com erro', () => sim.falhar(500), /consultar o Mercado Pago/]
+  ];
+  for (const [nome, estragar, frase] of casos) {
+    const { c, e, codigo } = await pedidoComFalha();
+    estragar(e.ord);
+    const r = await cen.painelPost({ desistencia_desfazer: codigo });
+    assert.equal(r.status, 409, nome + ': ' + JSON.stringify(r.corpo));
+    assert.match(r.corpo.erro, frase, nome);
+    assert.equal((await linha(c)).status, 'pedida', nome);
+  }
+  const semNada = await cen.painelPost({ desistencia_desfazer: 'BZ-33333' });
+  assert.equal(semNada.status, 409); assert.match(semNada.corpo.erro, /não tem um cancelamento parado/);
+});
+
+test('o reembolso manual de uma order com desistência usa a MESMA chave dela (nunca uma segunda devolução)', async () => {
+  const { c, e } = await pedidoComFalha();
+  const { servico } = servicoCom();
+  await servico.reembolsar({ orderId: e.ord });
+  assert.deepEqual(refundsDe(e.ord).map(x => x.chave), ['dsc-' + e.tentativa]);
+  assert.equal((await linha(c)).status, 'pedida');
+});
+
+test('PRODUÇÃO: desfazer passa pelo transporte de produção (PostgREST)', async () => {
+  const { c, codigo } = await pedidoComFalha();
+  let r;
+  const pedidas = await comPostgrest(async rpc => { r = await servicoCom({ banco: rpc, provedor: provedorCom({}) }).servico.desfazerDesistencia({ codigo }); });
+  assert.deepEqual(r, { ok: true });
+  assert.deepEqual(pedidas, ['desistencia_ver', 'desistencia_desfazer']);
+  assert.equal(await linha(c), undefined);
+});

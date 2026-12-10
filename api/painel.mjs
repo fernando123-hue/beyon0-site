@@ -26,7 +26,8 @@
      POST {no_ar: <BZ-código>, url}           põe o site no ar, SÓ depois de o cliente aprovar (D5) e com o restante pago e a entrega sem bloqueio (19/11); com o prazo vencido, 409 com o caminho (nova data com o cliente; devolução só se ele cancelar, 21/11)
      POST {encerrar: <BZ-código>, motivo}     motivo de lista fechada: desistencia, atraso, producao_manual, outro, restante (nunca silêncio nem falta de material; "restante" só 24 h depois da cobrança registrada)
      POST {restante_cobrado: <BZ-código>}     o dono cobrou o restante agora: começam as 24 h (uma vez só)
-     GET  ?fila=restante                      quem aprovou a prévia e ainda não pagou o restante
+     GET  ?fila=restante                      quem aprovou a prévia e ainda não pagou o restante; e os cancelamentos parados (a devolução não saiu)
+     POST {desistencia_desfazer: <BZ-código>} desfaz um cancelamento parado, só depois de o Mercado Pago mostrar a entrada paga e inteira
      POST {material_dispensar: <BZ-código>}   dia 30, só com o número AUTORIZADO: segue sem o resto do material
      POST {aviso_feito: <BZ-código>, momento} previa | no_ar | material_parado | material_apagar
      GET  ?fila=avisos                        os avisos da D1 pendentes, com o contato para o painel montar a mensagem
@@ -351,7 +352,7 @@ async function ajusteRecusado(id, env) {
 }
 
 /* ---------- o PEDIDO DE MODELOS (orçamento sem IA, PR 2a): descartar e arquivar (o pedido nasce confirmado desde 30/10) ---------- */
-const ACOES_ENTREGA = { previa: 'previaPublicar', no_ar: 'noAr', encerrar: 'encerrar', material_dispensar: 'dispensar', aviso_feito: 'avisoFeito', restante_cobrado: 'restanteCobrado' };
+const ACOES_ENTREGA = { previa: 'previaPublicar', no_ar: 'noAr', encerrar: 'encerrar', material_dispensar: 'dispensar', aviso_feito: 'avisoFeito', restante_cobrado: 'restanteCobrado', desistencia_desfazer: 'desistenciaDesfazer' };
 const ACOES_PEDIDO = { descartar_pedido: 'descartar', arquivar_pedido: 'arquivar' };
 /* o que `ler` (GET: ?fila=…, ?csv=ads ou o resumo) e `mudar` (POST: a chave do corpo) despacham: a bancada de CPU (M1) e o
    limite por rota do Worker conferem esta lista contra o código. `excluir` e `mudar_contato` são os dois POST sem chave

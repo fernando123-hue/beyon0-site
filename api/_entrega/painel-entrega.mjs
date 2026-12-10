@@ -6,6 +6,8 @@
    (19/11) Pôr no ar exige também o RESTANTE pago (a ordem nova: ele é cobrado com o site pronto, na aprovação) e a entrega sem bloqueio (estorno, contestação).
    ========================================================================== */
 import { criarTransporte } from '../_vendas/transporte.mjs';
+import { configPagamentos } from '../_pagamentos/config.mjs';
+import { criarServicoPagamentos } from '../_pagamentos/servico.mjs';
 import { ORG } from '../_vendas/org.mjs';
 import { pareceInjecao } from '../_vendas/seguranca.mjs';
 import { problemaDaPrevia, problemaDoSite, origemDoSite } from './enderecos.mjs';
@@ -70,6 +72,15 @@ const FRASES_RESTANTE = Object.freeze({
   restante_pago: 'O restante deste pedido já foi pago.',
   bloqueada: BLOQUEADA,
   ja: 'A cobrança deste pedido já foi registrada.'
+});
+/* desfazer a desistência parada: cada recusa diz que nada mudou e o que olhar */
+const FRASES_DESFAZER = Object.freeze({
+  nao_ha: 'Este pedido não tem um cancelamento parado.',
+  devolvida: 'O Mercado Pago mostra a entrada como devolvida: o cancelamento não pode ser desfeito.',
+  estado: 'O Mercado Pago não mostra a entrada paga e inteira (devolvida em parte, contestada ou diferente do pedido): nada foi desfeito. Confira lá.',
+  sem_consulta: 'Não deu para consultar o Mercado Pago agora: nada foi desfeito. Tente de novo em alguns minutos.',
+  em_andamento: 'A devolução está sendo tentada agora: espere alguns minutos e atualize.',
+  mudou: 'O cancelamento mudou enquanto você agia: atualize e confira.'
 });
 const LEMBRETE_DEVOLUCAO = 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações.';
 const LEMBRETE_RESTANTE = 'Guarde a sua cópia de trabalho (o site e o material), fora do Supabase, por 6 meses: o cliente pode voltar pagando só o restante.';
@@ -169,8 +180,22 @@ export function criarAcoesDoDono(env) {
     /* quem aprovou a prévia e ainda não pagou o restante: o contato é para o dono cobrar; nada aqui encerra */
     async restante() {
       if (!rpc) return FALHA();
-      try { const r = await rpc('vendas_restante_lista', { org_slug: ORG }); return json({ itens: r.itens || [], total: r.total || 0 }); }
+      try {
+        const [r, p] = await Promise.all([rpc('vendas_restante_lista', { org_slug: ORG }), rpc('desistencia_paradas', { org_slug: ORG })]);
+        return json({ itens: r.itens || [], total: r.total || 0, parados: p.itens || [] });
+      }
       catch (e) { console.error('[painel] restante:', e && e.codigo); return json({ erro: 'Não deu para ler os restantes agora.' }, 500); }
+    },
+
+    /* o cliente pediu para desistir, a devolução não saiu e ele vai seguir com o pedido: o serviço de pagamentos consulta o Mercado Pago antes */
+    async desistenciaDesfazer(codigo) {
+      if (!rpc) return FALHA();
+      const cfg = configPagamentos(env);
+      if (!cfg.ativo) return json({ erro: 'Pagamentos desligados: sem consultar o Mercado Pago nada é desfeito.' }, 503);
+      try {
+        const r = await criarServicoPagamentos({ banco: rpc, cfg }).desfazerDesistencia({ codigo });
+        return r && r.ok ? json({ ok: true }) : recusar(r, FRASES_DESFAZER);
+      } catch (e) { return erroDoBanco(e, 'desfazer a desistência'); }
     },
 
     async dispensar(codigo) {
