@@ -61,7 +61,8 @@ test('6: a privacidade fala em botão de contato, diz que a medição do Google 
   assert.doesNotMatch(h, /botão de conversa/);
   assert.ok(h.includes('Hoje a medição do Google está desligada. Quando for ligada, o site pede o seu aceite e o link “Cookies” aparece no rodapé.'));
   assert.doesNotMatch(h, /Para os cookies, use o link/);
-  assert.match(h, /Última atualização: 8 de dezembro de 2026/);   /* (08/12: a pasta de spam na leitura das respostas) */
+  assert.match(h, /Última atualização: 10 de dezembro de 2026/);   /* (10/12: o aviso interno de quem já desistiu) */
+  assert.ok(h.includes('Quando chega um pedido novo, o site confere se o mesmo WhatsApp está em um pedido com desistência nos últimos 90 dias e, se estiver, avisa a Beyon Zero. É só um aviso interno: não bloqueia o pedido nem muda o preço.'), 'a frase aprovada pelo dono em 10/12');
   /* a frase só é verdadeira enquanto não houver conta do Google no código e o link só aparecer com ela: ligou, o texto muda junto */
   const medicao = ler('js/medicao.js');
   assert.match(medicao, /ga4: '',\s*ads: '',/, 'ligar a medição do Google exige mudar a frase da privacidade');
