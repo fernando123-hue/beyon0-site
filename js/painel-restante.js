@@ -65,7 +65,7 @@
     var texto = el('div', 'pn__fila-texto');
     texto.appendChild(el('p', 'pn__codigo', a.codigo));
     texto.appendChild(el('p', 'pn__fila-nome', (a.contato && a.contato.nome) || 'Sem nome'));
-    texto.appendChild(el('p', 'pn__fila-meta', 'Cancelamento parado: o cliente pediu em ' + P.data(a.pedida_em) + ' e a devolução não saiu.'));
+    texto.appendChild(el('p', 'pn__fila-meta', 'Cancelamento parado: o cliente pediu em ' + P.data(a.pedida_em) + ' e a devolução não foi concluída.'));
     var fone = C.telefone(a.contato && a.contato.telefone);
     texto.appendChild(el('p', 'pn__dado', fone.charAt(0) === '+' ? 'WhatsApp ' + fone : fone));
     c.appendChild(texto);
