@@ -60,6 +60,7 @@
   function arrumarChatLimpo() {
     var limpo = limpoAtivo(), diag = $('o-diagnostico');
     document.documentElement.classList.toggle('is-chat-limpo', limpo);
+    if (chatLimpo && !limpo && Toques.ativo()) $('o-atalhos').hidden = true;   /* ("Seguir tocando": os atalhos de exemplo dão lugar às opções, como no começo dos toques) */
     if (limpo && !diag.hidden && !diagNaConversa) {
       diagNaConversa = el('li', 'orc-diag-conversa');
       diagNaConversa.setAttribute('data-toque', '');

@@ -10,7 +10,8 @@
 .is-chat-limpo #o-sugestao,
 .is-chat-limpo #o-peca,
 .is-chat-limpo #o-atalhos,
-.is-chat-limpo .orc-etapas[data-n="1"] { display: none; }
+.is-chat-limpo .orc-etapas[data-n="1"],
+.is-chat-limpo .rde-barra__ver { display: none; }   /* (a barra do topo segue com o progresso e o valor; o "Ver radar" levaria a um radar escondido) */
 
 /* "Ver como o valor é formado" dentro do bloco do total: uma linha que abre os detalhes, no mesmo recuo do total */
 .orc-xz__detalhes { margin: 2px 16px 0; }

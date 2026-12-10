@@ -38,6 +38,8 @@ if (process.env.BZ_ENTREGA_LOCAL !== 'desligada') process.env.BZ_ENTREGA = 'liga
 if (process.env.BZ_AVISOS === undefined) process.env.BZ_AVISOS = 'ligado';
 /* a planta viva (PR 2c): a flag BZ_PLANTA (api/_vendas/planta.mjs) fica ligada no servidor local, para a página ser vista e medida com a faixa; BZ_PLANTA_LOCAL=desligada sobe a página como ela é com a flag desligada (a produção hoje), a outra ponta do A/B de docs/medir-planta.mjs e do E2E */
 if (process.env.BZ_PLANTA_LOCAL !== 'desligada') process.env.BZ_PLANTA = 'ligada'; else delete process.env.BZ_PLANTA;
+/* o chat limpo (orçamento no chat, parte 1): DESLIGADO no servidor local por padrão (o E2E de hoje roda igual); BZ_CHAT_LIMPO_LOCAL=ligada liga (docs/e2e-chat-limpo.mjs) */
+if (process.env.BZ_CHAT_LIMPO_LOCAL === 'ligada') process.env.BZ_CHAT_LIMPO = 'ligado'; else delete process.env.BZ_CHAT_LIMPO;
 delete process.env.SUPABASE_URL;    /* (teste local nunca grava no banco de produção) */
 delete process.env.SUPABASE_CHAVE_SECRETA;
 delete process.env.SUPABASE_CHAVE_PUBLICA;
