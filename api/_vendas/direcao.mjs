@@ -239,6 +239,7 @@ export function higienizar(bruta, estrategia, opcoes) {
 
   if (secoes.length < 3) return { erro: 'direção com poucas seções' };
   if (secoes[0].tipo !== 'hero') secoes.unshift({ tipo: 'hero', variante: 'centro', rotulo: '', titulo: t(d.navegacao?.marca, 120) || 'Seu negócio', subtitulo: '', texto: '', itens: [], cta: t(d.navegacao?.cta, 40) });
+  secoes.splice(MAX_SECOES);   /* (a abertura inserida não passa do limite: reler a direção não pode perder seção) */
   const topo = fixarTopo && Object.hasOwn(TOPO_DA_ESTRATEGIA, estrategia) ? TOPO_DA_ESTRATEGIA[estrategia] : null;
   if (topo) secoes[0] = { ...secoes[0], variante: topo };
   const direcao = {

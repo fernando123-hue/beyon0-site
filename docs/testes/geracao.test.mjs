@@ -139,3 +139,10 @@ import './modelos-molde.test.mjs';
 import './modelos-passos.test.mjs';
 import './banco-ajudante-pedido.test.mjs';
 import './suite-completa.test.mjs';
+
+test('higienizar: com o limite de seções e sem abertura na frente, passar de novo não perde seção', () => {
+  const secoes = Array.from({ length: 12 }, (_, i) => ({ tipo: 'servicos', titulo: 'Seção ' + (i + 1) }));
+  const uma = higienizar({ secoes }, 'conversao').direcao;
+  assert.equal(uma.secoes.length, 12);
+  assert.deepEqual(higienizar(uma, 'conversao').direcao.secoes, uma.secoes);
+});
