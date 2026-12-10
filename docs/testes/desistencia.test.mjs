@@ -715,3 +715,20 @@ test('PRODUÇÃO: desfazer passa pelo transporte de produção (PostgREST)', asy
   assert.deepEqual(pedidas, ['desistencia_ver', 'desistencia_desfazer']);
   assert.equal(await linha(c), undefined);
 });
+
+test('devolução aceita ou sem resposta, que o Mercado Pago ainda não mostra: o painel NÃO desfaz', async () => {
+  const casos = [
+    ['aceita e não confirmada', async () => ({}), 200],
+    ['sem resposta', async () => { throw new ErroProvedor('tempo'); }, 503]
+  ];
+  for (const [nome, reembolsarOrdem, status] of casos) {
+    const { servico } = servicoCom({ provedor: provedorCom({ reembolsarOrdem }) });
+    const { n, c } = await pedido({ pagamentos: servico });
+    assert.equal((await desistir(n, c)).status, status, nome);
+    await local.db.query("update app.desistencias set iniciada_em = now() - interval '3 minutes' where conversa_id = $1", [c]);
+    const r = await cen.painelPost({ desistencia_desfazer: await codigoDo(n, c) });
+    assert.equal(r.status, 409, nome + ': ' + JSON.stringify(r.corpo));
+    assert.match(r.corpo.erro, /24 horas/, nome);
+    assert.equal((await linha(c)).status, 'pedida', nome);
+  }
+});

@@ -269,7 +269,7 @@ test('a leitura do cliente não vaza o que o banco usou para decidir: só dois b
 /* ---------- só o servidor ---------- */
 test('as funções novas são só do servidor (service_role): anon e authenticated não executam; a tabela não tem política', async () => {
   const { como } = await import('./_banco.mjs');
-  for (const fn of ['desistencia_preparar', 'desistencia_marcar', 'desistencia_ver', 'desistencia_desfazer', 'desistencia_paradas', 'desistencia_preparar_antes_falha', 'vendas_estado_antes_falha']) {
+  for (const fn of ['desistencia_preparar', 'desistencia_marcar', 'desistencia_ver', 'desistencia_desfazer', 'desistencia_paradas', 'desistencia_envio', 'desistencia_preparar_antes_falha', 'vendas_estado_antes_falha']) {
     for (const quem of ['anon', '00000000-0000-4000-8000-000000000042']) {
       if (quem !== 'anon') await db.query('insert into auth.users (id) values ($1) on conflict do nothing', [quem]);
       const erro = await erroDe(como(db, quem, q => q(`select app.${fn}('{}'::jsonb)`), { manter: false }));
@@ -482,4 +482,23 @@ test('o banco não desfaz: tentativa em curso, versão velha, outra organizaçã
   await marcar(id, 'estornada');
   assert.deepEqual(await desfazer(c), { ok: false, motivo: 'mudou' });
   assert.equal((await linhaDe(c)).status, 'estornada');
+});
+
+test('devolução enviada e sem confirmação: o banco só desfaz 24 horas depois; a recusa definitiva desconta só o envio recusado', async () => {
+  const c = await entregaEm(db, 'producao');
+  const { desistencia_id: id } = await preparar(c);
+  const envio = (extra = {}) => rpc('desistencia_envio', { desistencia_id: id, ...extra });
+  const enviadaHa = intervalo => db.query('update app.desistencias set enviada_em = now() - $2::interval where id = $1', [id, intervalo]);
+  await envio();
+  await marcar(id, 'liberada');
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'a_confirmar' });
+  await envio(); await envio({ recusado: true });   /* uma segunda tentativa recusada não apaga a primeira, ainda sem resposta */
+  assert.deepEqual(await desfazer(c), { ok: false, motivo: 'a_confirmar' });
+  await enviadaHa('25 hours');
+  assert.deepEqual(await desfazer(c), { ok: true });
+  const d = await entregaEm(db, 'producao');
+  const { desistencia_id: outro } = await preparar(d);
+  await rpc('desistencia_envio', { desistencia_id: outro }); await rpc('desistencia_envio', { desistencia_id: outro, recusado: true });
+  await marcar(outro, 'falhou', { detalhe: 'invalido' });
+  assert.deepEqual(await desfazer(d), { ok: true }, 'recusado pelo provedor: nada está a caminho');
 });

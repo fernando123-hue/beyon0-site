@@ -80,6 +80,7 @@ const FRASES_DESFAZER = Object.freeze({
   estado: 'O Mercado Pago não mostra a entrada paga e inteira (devolvida em parte, contestada ou diferente do pedido): nada foi desfeito. Confira lá.',
   sem_consulta: 'Não deu para consultar o Mercado Pago agora: nada foi desfeito. Tente de novo em alguns minutos.',
   em_andamento: 'A devolução está sendo tentada agora: espere alguns minutos e atualize.',
+  a_confirmar: 'Um pedido de devolução foi enviado ao Mercado Pago e ainda pode se concluir: nada foi desfeito. Confira lá e tente de novo 24 horas depois do último envio.',
   mudou: 'O cancelamento mudou enquanto você agia: atualize e confira.'
 });
 const LEMBRETE_DEVOLUCAO = 'Se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações.';

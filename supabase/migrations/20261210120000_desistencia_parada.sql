@@ -6,8 +6,27 @@
 --   3. o dono desfaz a desistência parada: o SERVIDOR consulta o Mercado Pago antes (api/_pagamentos/desistencia.mjs) e só chama o banco se nada voltou.
 --      A linha sai e o rastro (quando foi pedida, quantas falhas) fica nos eventos do pedido.
 --   4. app.desistencia_ver: o que o servidor precisa para o item 3 e para o reembolso manual usar a mesma chave da desistência.
+--   5. um pedido de devolução aceito (ou sem resposta) pode ainda não aparecer no provedor: `envios` conta os que não foram recusados, e com algum
+--      assim o banco só desfaz 24 horas depois do último envio.
 -- As camadas atuais de app.desistencia_preparar e app.vendas_estado são estas (embrulham as anteriores; uma futura embrulha estas).
 -- ==========================================================================
+
+alter table app.desistencias add column envios integer not null default 0 check (envios >= 0);
+alter table app.desistencias add column enviada_em timestamptz;
+
+-- ---------- o servidor anota o pedido de devolução ANTES de mandar (caindo no meio, fica anotado) e desconta o que o provedor recusar ----------
+create function app.desistencia_envio(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_recusado boolean := coalesce((p ->> 'recusado')::boolean, false);
+begin
+  update app.desistencias
+     set envios = greatest(envios + case when v_recusado then -1 else 1 end, 0), enviada_em = case when v_recusado then enviada_em else now() end
+   where id = (p ->> 'desistencia_id')::uuid;
+  if not found then raise exception 'desistência não encontrada' using errcode = 'P0002'; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function app.desistencia_envio(jsonb) from public, anon, authenticated;
+grant execute on function app.desistencia_envio(jsonb) to service_role;
 
 -- parada = pedida, sem tentativa em curso, num pedido que ainda está aberto (ou encerrado por restante)
 create function privado.desistencia_parada(d app.desistencias, e app.entregas) returns boolean
@@ -94,8 +113,9 @@ begin
     return jsonb_build_object('ok', false, 'motivo', 'em_andamento');
   end if;
   if not privado.desistencia_parada(d, e) then return jsonb_build_object('ok', false, 'motivo', 'mudou'); end if;
+  if d.envios > 0 and now() - d.enviada_em < privado.desistencia_retomada() then return jsonb_build_object('ok', false, 'motivo', 'a_confirmar'); end if;
   perform privado.evento(d.org_id, d.conversa_id, 'aviso_registrado', jsonb_build_object('momento', 'desistencia_desfeita',
-    'pedida_em', d.pedida_em, 'falhas', d.falhas, 'tentativas', d.tentativas, 'falha', d.falha));
+    'pedida_em', d.pedida_em, 'falhas', d.falhas, 'tentativas', d.tentativas, 'envios', d.envios, 'falha', d.falha));
   delete from app.desistencias where id = d.id;
   return jsonb_build_object('ok', true);
 end $$;

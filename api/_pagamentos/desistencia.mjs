@@ -33,6 +33,7 @@ const INCERTOS = new Set(['tempo', 'rede', 'indisponivel', 'conflito', 'resposta
 export function criarDesistencia({ banco, mp, cfg, nucleo }) {
   const { aplicar, avisarDono, erroDoProvedor, cancelarPixDoRestante } = nucleo;
   const marcar = (prep, status, detalhe) => banco('desistencia_marcar', { desistencia_id: prep.desistencia_id, status, ...(detalhe ? { detalhe } : {}) });
+  const envio = (prep, recusado) => banco('desistencia_envio', { desistencia_id: prep.desistencia_id, ...(recusado ? { recusado: true } : {}) });
   const recusa = motivo => {
     if (motivo === 'prazo') return new ErroPagamento(409, FRASES.prazo, { recado: true });
     if (motivo === 'devolucao') return new ErroPagamento(409, FRASES.devolucao, { recado: true });
@@ -96,11 +97,15 @@ export function criarDesistencia({ banco, mp, cfg, nucleo }) {
     if (antes === 'ok') {
       const preso = await restanteLivre(prep);
       if (preso) return falhar(prep, preso);
+      await envio(prep);   /* antes de mandar: se o servidor cair no meio, o banco sabe que um pedido de devolução pode ter saído */
       try { await mp.reembolsarOrdem(prep.order_id, 'dsc-' + prep.tentativa_id); }
       catch (e) {
         if (!(e instanceof ErroProvedor)) throw e;
         await erroDoProvedor(e, prep.tentativa_id, prep.order_id, 'operacao');
-        if (!INCERTOS.has(e.tipo)) return falhar(prep, e.tipo);
+        if (!INCERTOS.has(e.tipo)) {
+          await envio(prep, true).catch(x => console.error('[desistencia] a recusa do estorno não foi gravada:', (x && x.codigo) || 'erro'));
+          return falhar(prep, e.tipo);
+        }
         incerto = true;   /* (o estorno pode ter saído mesmo assim: a consulta abaixo diz) */
       }
       order = await consultar(prep);
