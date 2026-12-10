@@ -523,6 +523,14 @@ test('notação interna: [estimar: ...], [Botão ...] e [Cartão: ...] escritos 
   assert.equal(r.resposta, 'A landing fica R$ 2.900.');
 });
 
+/* no chat limpo não há botão de saída: pedir o preço com outras palavras precisa contar */
+test('valor pedido: as outras formas de perguntar o preço também contam', () => {
+  for (const m of ['quanto custaria?', 'quanto vocês cobram?', 'quero saber o preço', 'e o preço?', 'e o valor?', 'qual o orçamento?', 'qual seria o valor?', 'me dá um orçamento'])
+    assert.ok(pedeValor(m), m);
+  for (const m of ['quanto eu cobro dos meus clientes não importa', 'quanto custaria um site com chat?', 'é o valor da minha marca que me importa'])
+    assert.ok(!pedeValor(m), m);
+});
+
 /* rodada 3 dos testes simulados (31/10): a pessoa pediu o valor 3 a 4 vezes e nunca o viu */
 test('valor pedido: reconhece o pedido do valor e a queixa de que não apareceu, e ignora o resto', () => {
   for (const m of ['quanto fica?', 'qnto é a landing', 'fala o valor em reais', 'apareceu [[total]] aqui', 'de novo os colchetes', 'não apareceu o valor', 'só fala o valor em número, 1 linha'])

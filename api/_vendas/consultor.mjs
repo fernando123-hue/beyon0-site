@@ -426,6 +426,9 @@ export const pedePlanta = ({ planta = false, etapa, estimativa, briefing, pedido
    A conversa nasceu no fluxo novo quando a 1ª mensagem chegou com as respostas tocadas: o servidor grava fluxo_conversa no briefing
    (chave só do código, escondida do modelo). Só nela vale o portão do preço; a página de hoje segue igual */
 export const fluxoConversa = briefing => !!(briefing && briefing.fluxo_conversa === true);
+/* (orçamento no chat, parte 1, spec 2026-12-10) a CHAVE do chat limpo: só a palavra exata "ligado" liga. Desligada, a página, o estado e a trava
+   do preço são os de hoje */
+export const chatLimpoLigado = env => !!env && env.BZ_CHAT_LIMPO === 'ligado';
 /* o caso entendido: o negócio, um objetivo e a situação de hoje (como os clientes chegam ou o que trava; vale até "não sei") */
 export function casoEntendido(briefing) {
   const b = briefing || {}, s = b.situacao_atual || {};

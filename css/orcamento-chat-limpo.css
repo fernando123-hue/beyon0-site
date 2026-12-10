@@ -1,0 +1,38 @@
+/* ==========================================================================
+   O CHAT LIMPO (orçamento no chat, parte 1; spec docs/superpowers/specs/2026-12-10-orcamento-no-chat-design.md). Com a chave e o consultor, a
+   página recebe html.is-chat-limpo (js/orcamento.js): só a conversa, sem botões de opção, sem a barra de etapas do começo e sem o radar. O total,
+   os extras, o "Quero" e os detalhes do preço já vivem no bloco da conversa (.orc-xz, js/orcamento-extras-zero.js). Sem a classe, tudo volta.
+   Sem desfoque, sem estilo inline.
+   ========================================================================== */
+.is-chat-limpo #o-rde,
+.is-chat-limpo #o-est-acoes,
+.is-chat-limpo #o-est-vazio,
+.is-chat-limpo #o-sugestao,
+.is-chat-limpo #o-peca,
+.is-chat-limpo #o-atalhos,
+.is-chat-limpo .orc-etapas[data-n="1"],
+.is-chat-limpo .rde-barra__ver { display: none; }   /* (a barra do topo segue com o progresso e o valor; o "Ver radar" levaria a um radar escondido) */
+
+/* o quadro do preço só fica na coluna quando o cartão está nele (etapas depois da conversa, sem o bloco do total); vazio ou levado para a conversa, sai */
+.is-chat-limpo .orc-painel > .orc-est:not(:has(#o-est-cheio:not([hidden]))) { display: none; }
+.is-chat-limpo .orc-painel.is-1o-preco { min-height: 0; }
+/* no computador, uma coluna só, no centro: não há radar para ocupar a segunda */
+@media (min-width: 900px) {
+  .is-chat-limpo .orc-mesa { grid-template-columns: minmax(0, 1fr); max-width: 760px; margin-inline: auto; }
+  .is-chat-limpo .orc-painel { position: static; margin-top: 0; }
+}
+
+/* "Ver como o valor é formado" dentro do bloco do total: uma linha que abre os detalhes, no mesmo recuo do total */
+.orc-xz__detalhes { margin: 2px 16px 0; }
+.orc-xz__detalhes[hidden] { display: none; }
+.orc-xz__detalhes-t { cursor: pointer; padding-block: .75rem; font-size: .9375rem; color: var(--t2); }   /* (área de toque de 44px) */
+.orc-xz__detalhes-t:hover { color: var(--t1); }
+.orc-xz__detalhes > [id="o-est-cheio"] { margin-top: .2rem; }
+.orc-xz__fala[hidden], .orc-xz__ops[hidden] { display: none; }
+
+/* o recado de "sem valor automático" no fim da conversa: o mesmo cartão, na largura da conversa */
+.orc-log__lista > .orc-diag-conversa { align-self: stretch; }
+.orc-diag-conversa:not(:has(> :not([hidden]))) { display: none; }
+
+/* (a coluna mais larga revelou o limite de largura de parágrafo: o total vai até a borda dos cartões) */
+.is-chat-limpo .orc-xz__total { max-width: none; }

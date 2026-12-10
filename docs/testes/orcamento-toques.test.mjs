@@ -295,3 +295,57 @@ test('"Seguir tocando" no passo da equipe (revisão técnica 28/11): as faixas v
   await ate(p, 'Só eu');
   assert.match(p.falas().at(-1), /como os clientes chegam/);
 });
+
+/* ---------- orçamento no chat, parte 1 (spec 2026-12-10): sem os toques, o desenho nasce do que o Zero registrou ---------- */
+const ouvirRespostas = p => { const l = []; p.doc.addEventListener('bz:respostas', ev => l.push(JSON.parse(JSON.stringify(ev.detail)))); return l; };
+const ESTADO_LIMPO = d => ({ conversa: { briefing: { fluxo_conversa: true } }, mensagens: [{ papel: 'visitante', conteudo: 'x' }], respostas_desenho: d });
+
+test('chat limpo: respostas_desenho do estado viram bz:respostas (só quando mudam), antes de fluxo_toques; fora da lista não entra', () => {
+  const p = montar(), ouvidas = ouvirRespostas(p);
+  p.T.configurar({ consultor: true, chatLimpo: true });
+  p.T.atualizar(ESTADO_LIMPO({ ramo: 'outro', outro: 'Pet shop', objetivos: ['vender_online'], equipe: 'ate_5' }));
+  assert.deepEqual(ouvidas.at(-1), { ramo: 'outro', outro: 'Pet shop', objetivos: ['vender_online'], equipe: 'ate_5' });
+  p.T.atualizar(ESTADO_LIMPO({ ramo: 'outro', outro: 'Pet shop', objetivos: ['vender_online'], equipe: 'ate_5' }));
+  assert.equal(ouvidas.length, 1, 'o mesmo desenho não repinta');
+  /* respostas_desenho vence fluxo_toques (o servidor já fundiu os dois) */
+  const e = ESTADO_LIMPO({ ramo: 'beleza', equipe: '__proto__', site_atual: 'x' });
+  p.T.atualizar({ ...e, conversa: { briefing: { fluxo_conversa: true, fluxo_toques: { ramo: 'saude' } } } });
+  assert.deepEqual(ouvidas.at(-1), { ramo: 'beleza' });
+  assert.equal(p.definidos.length, 0, 'a conta (radar) não roda por isso');
+  assert.equal(p.abertos().length, 0, 'nenhum botão aparece');
+  assert.equal(p.T.pendentes(), null);
+});
+
+test('chat limpo: "Seguir tocando" sem ramo recomeça do ramo; com ramo, a conta roda antes do resumo fixo e o valor sai', async () => {
+  const p = montar();
+  p.T.configurar({ consultor: true, chatLimpo: true });
+  p.T.atualizar(ESTADO_LIMPO(null));
+  p.T.semConsultor();
+  assert.equal(p.falas().at(-1), 'Que tipo de negócio é o seu?', 'no meio da conversa os botões não voltam soltos');
+  assert.ok(p.botao('Saúde'), 'os botões do ramo voltam');
+  await ate(p, 'Saúde', 'Agendamentos', 'Pronto', 'Só o Instagram', 'Tenho', 'Só eu');
+  assert.ok(p.botao('Não sei, escolha por mim'), 'a dor por toques, sem consultor');
+
+  const q = montar();
+  q.T.configurar({ consultor: true, chatLimpo: true });
+  q.T.atualizar(ESTADO_LIMPO({ ramo: 'saude', objetivos: ['agendamentos'] }));
+  q.T.semConsultor();
+  assert.deepEqual(q.definidos.at(-1), { ramo: 'saude', objetivos: ['agendamentos'] }, 'a conta roda com o que o Zero registrou');
+  assert.match(q.falas().at(-1), /^Pelo que você contou/);
+  await new Promise(r => setTimeout(r, 1300));
+  assert.ok(q.eventos.includes('bz:valor-liberado'));
+});
+
+test('chat limpo: com o preço do Zero já gravado, "Seguir tocando" só tira o consultor: não recalcula nem recomeça as perguntas', () => {
+  for (const d of [{ ramo: 'saude', objetivos: ['agendamentos'] }, null]) {
+    const p = montar();
+    p.T.configurar({ consultor: true, chatLimpo: true });
+    p.T.atualizar({ ...ESTADO_LIMPO(d), estimativa: { valor_total: 7900 } });
+    const falas = p.falas().length;
+    p.T.semConsultor();
+    assert.equal(p.T.comConsultor(), false);
+    assert.equal(p.definidos.length, 0, 'a conta por toques não passa por cima do preço');
+    assert.equal(p.abertos().length, 0, 'nenhum botão');
+    assert.equal(p.falas().length, falas);
+  }
+});
