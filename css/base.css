@@ -309,7 +309,8 @@ html:not(.js) .barra.is-oculta { transform: none; opacity: 1; pointer-events: au
 /* O GIRO do h1 da home (dono 09/11): três frases no mesmo lugar, trocadas por glitch (js/giro.js). Todas ficam
    empilhadas na mesma célula: o h1 reserva a altura da maior e nada abaixo dele pula na troca. Sem JS fica a 1ª. */
 .hero__title--giro { display: grid; }
-.giro__frase, .giro__camada { grid-area: 1 / 1; align-self: end; }
+/* a 1ª frase tem 3 linhas no celular e as outras 2: no meio, a sobra se divide em cima e embaixo em vez de abrir um vão sob a linha pequena */
+.giro__frase, .giro__camada { grid-area: 1 / 1; align-self: center; }
 .giro__frase:not(.is-ativa):not(:first-child) { visibility: hidden; }
 /* a 1ª é a frase lida (as outras têm aria-hidden): fora da vez some só da vista, nunca da árvore de acessibilidade */
 .giro__frase:first-child:not(.is-ativa) { opacity: 0; user-select: none; }
