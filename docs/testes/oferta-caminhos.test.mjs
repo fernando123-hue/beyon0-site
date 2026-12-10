@@ -108,7 +108,7 @@ test('A2 (ação reagir): o modelo manda "entra agendamento" e a tela não receb
 /* ---------- A3: o resumo fixo do Zero sem consultor ---------- */
 test('tom (dono, 03/12): os textos novos afirmam com firmeza e sem frase genérica', () => {
   const i = semComentarios(ler('index.html'));
-  assert.match(i, /<p class="hero__sub">Criamos sites feitos para atrair, vender e pôr o seu atendimento em ordem\. Antes de pagar, você vê três modelos do(&nbsp;| )seu\.<\/p>/);
+  assert.match(i.replace(/&nbsp;/g, ' '), /<p class="hero__sub">Criamos sites feitos para atrair, vender e pôr o seu atendimento em ordem\. Antes de pagar, você vê três modelos do seu\.<\/p>/);
   /* a vitrine que o dono escolheu em 10/12 (opção A) */
   assert.match(i, /<span class="giro__frase is-ativa">Tecnologia que traz o cliente e <em>organiza<\/em> o que vem depois\.<\/span>/);
   assert.match(i, /<span>Soluções digitais para empresas<\/span>/);
