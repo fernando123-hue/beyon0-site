@@ -312,3 +312,14 @@ test('as duas portas que criam o serviço entregam o segundo plano: nem o Mercad
     assert.match(fonte, /criarServicoPagamentos\(\{[^}]*\bsegundoPlano, avisar: /, f);
   }
 });
+
+/* (09/12) o aviso diz o passo manual: a prévia publicada não sai sozinha, e o site já no ar também não */
+test('desistência manda apagar a prévia; estorno e contestação dizem o que fazer com o site que já está no ar', () => {
+  const de = (evento, parcela = 'entrada') => textoDoAvisoDePagamento({ codigo: 'BZ-ACDEF', evento, parcela });
+  for (const evento of ['desistencia', 'desistencia_apos_restante']) assert.match(de(evento), /Apague a prévia publicada/, evento);
+  for (const parcela of ['entrada', 'restante']) {
+    for (const evento of ['estorno', 'estorno_parcial']) assert.match(de(evento, parcela), /Se o site já está no ar, ele continua lá até você tirar/, evento + ' ' + parcela);
+    assert.match(de('contestacao', parcela), /Se o site já está no ar, deixe no ar até a disputa se resolver: guarde os arquivos e não peça depoimento/, parcela);
+    assert.doesNotMatch(de('contestacao', parcela), /continua lá até você tirar/);
+  }
+});

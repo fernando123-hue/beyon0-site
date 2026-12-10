@@ -392,3 +392,8 @@ test('restante no painel: cancelamento de pedido encerrado não oferece desfazer
   assert.ok(temTexto(enviada, /enviada e ainda não foi confirmada/) && temTexto(enviada, /antes de devolver de novo/));
   assert.ok(temTexto(enviada, /Desfazer cancelamento/));
 });
+
+test('encerrar pelo painel lembra de apagar a prévia publicada, com e sem restante', () => {
+  const fonte = ler('api/_entrega/painel-entrega.mjs');
+  for (const nome of ['LEMBRETE_DEVOLUCAO', 'LEMBRETE_RESTANTE']) assert.match(fonte.match(new RegExp('const ' + nome + " = '([^\\n]*)';"))[1], /Apague a prévia publicada/, nome);
+});
