@@ -5,7 +5,8 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { novoBanco, erroDe } from './_banco.mjs';
-import { rpcDe, prepararOrg } from './_entrega.mjs';
+import { rpcDe, prepararOrg, conversaComEntradaPaga } from './_entrega.mjs';
+import { telefoneE164DeTeste } from './_pedido.mjs';
 import { entregaEm, iniciarRestante, aprovarRestante, codigoDe } from './_previa.mjs';
 
 let db, rpc;
@@ -546,4 +547,90 @@ test('devolução feita à mão depois de 3 dias: a reconciliação ainda pega a
   assert.ok(!ids.includes(q.desistencia_id), 'a que continua paga fica para o dono');
   const outra = (await rpc('desistencia_pendentes', {})).itens.map(i => i.desistencia_id);
   assert.ok(!outra.includes(p.desistencia_id), 'a trava foi reservada');
+});
+
+/* ---------- o pedido novo de quem já desistiu (só leitura, para o aviso ao dono) ---------- */
+const jaDesistiu = c => rpc('vendas_desistiu_antes', base(c)).then(r => r.desistiu);
+/* o pedido novo: outra conversa, de outro visitante, com o mesmo telefone no contato */
+const pedidoNovo = telefone => conversaComEntradaPaga(db, { telefone, semPagar: true });
+
+test('pedido novo de quem já pediu a desistência: o mesmo telefone é reconhecido, outro telefone não', async () => {
+  const telefone = telefoneE164DeTeste();
+  const antigo = await entregaEm(db, 'producao', { telefone });
+  const novo = await pedidoNovo(telefone);
+  assert.equal(await jaDesistiu(novo), false, 'ter comprado antes não é ter desistido');
+  await preparar(antigo);
+  assert.equal(await jaDesistiu(novo), true);
+  assert.equal(await jaDesistiu(await pedidoNovo(telefoneE164DeTeste())), false, 'outro telefone');
+  assert.equal(await jaDesistiu(antigo), false, 'o próprio pedido que desistiu não é um pedido novo');
+});
+
+test('pedido novo: o encerramento por desistência marcado pelo dono conta; os outros motivos não', async () => {
+  for (const [motivo, esperado] of [['desistencia', true], ['atraso', false], ['producao_manual', false], ['outro', false]]) {
+    const telefone = telefoneE164DeTeste();
+    const antigo = await entregaEm(db, 'producao', { telefone });
+    assert.deepEqual(await rpc('vendas_encerrar', { org_slug: ORG_SLUG, codigo: await codigoDe(db, antigo), motivo }), { ok: true });
+    assert.equal(await jaDesistiu(await pedidoNovo(telefone)), esperado, motivo);
+  }
+});
+
+test('pedido novo: desistência que o dono desfez não conta', async () => {
+  const telefone = telefoneE164DeTeste();
+  const antigo = await entregaEm(db, 'producao', { telefone });
+  await falhou(antigo);
+  assert.deepEqual(await desfazer(antigo), { ok: true });
+  assert.equal(await jaDesistiu(await pedidoNovo(telefone)), false);
+});
+
+/* as marcas da desistência e do encerramento recuam no tempo (só aqui, sem os gatilhos) */
+async function envelhecer(c, { pedida, concluida, encerrada }) {
+  await db.exec('begin; set local session_replication_role = replica;');
+  try {
+    if (pedida) await db.query('update app.desistencias set pedida_em = now() - $2::interval where conversa_id = $1', [c.conversa_id, pedida]);
+    if (concluida) await db.query('update app.desistencias set concluida_em = now() - $2::interval where conversa_id = $1', [c.conversa_id, concluida]);
+    if (encerrada) await db.query('update app.entregas set encerrada_em = now() - $2::interval where conversa_id = $1', [c.conversa_id, encerrada]);
+    await db.exec('commit');
+  } catch (e) { await db.exec('rollback'); throw e; }
+}
+
+test('pedido novo: só conta a desistência dos últimos 90 dias (pedida, concluída e a encerrada pelo dono)', async () => {
+  const caso = async preparo => {
+    const telefone = telefoneE164DeTeste();
+    const antigo = await entregaEm(db, 'producao', { telefone });
+    await preparo(antigo);
+    return { antigo, novo: await pedidoNovo(telefone) };
+  };
+  /* pedida e ainda não concluída: conta, pela data do pedido */
+  const pedida = await caso(preparar);
+  await envelhecer(pedida.antigo, { pedida: '89 days' });
+  assert.equal(await jaDesistiu(pedida.novo), true, 'pedida há 89 dias');
+  await envelhecer(pedida.antigo, { pedida: '91 days' });
+  assert.equal(await jaDesistiu(pedida.novo), false, 'pedida há 91 dias');
+  /* concluída: vale a data da conclusão */
+  const concluida = await caso(async c => {
+    const { desistencia_id: id } = await preparar(c);
+    await marcar(id, 'estornada'); await marcar(id, 'concluida');
+  });
+  await envelhecer(concluida.antigo, { pedida: '100 days', concluida: '89 days' });
+  assert.equal(await jaDesistiu(concluida.novo), true, 'concluída há 89 dias');
+  await envelhecer(concluida.antigo, { concluida: '91 days' });
+  assert.equal(await jaDesistiu(concluida.novo), false, 'concluída há 91 dias');
+  /* encerrada pelo dono, sem pedido pela tela: vale a data do encerramento */
+  const encerrada = await caso(async c => rpc('vendas_encerrar', { org_slug: ORG_SLUG, codigo: await codigoDe(db, c), motivo: 'desistencia' }));
+  await envelhecer(encerrada.antigo, { encerrada: '89 days' });
+  assert.equal(await jaDesistiu(encerrada.novo), true, 'encerrada há 89 dias');
+  await envelhecer(encerrada.antigo, { encerrada: '91 days' });
+  assert.equal(await jaDesistiu(encerrada.novo), false, 'encerrada há 91 dias');
+});
+
+test('vendas_desistiu_antes: conversa de outro visitante não revela nada, e só o backend executa', async () => {
+  const telefone = telefoneE164DeTeste();
+  await preparar(await entregaEm(db, 'producao', { telefone }));
+  const novo = await pedidoNovo(telefone);
+  assert.equal(await jaDesistiu({ ...novo, visitante_id: '00000000-0000-4000-8000-000000000043' }), false);
+  const { como } = await import('./_banco.mjs');
+  for (const quem of ['anon', '00000000-0000-4000-8000-000000000042']) {
+    const erro = await erroDe(como(db, quem, q => q("select app.vendas_desistiu_antes('{}'::jsonb)"), { manter: false }));
+    assert.equal(erro?.codigo, '42501', quem);
+  }
 });
