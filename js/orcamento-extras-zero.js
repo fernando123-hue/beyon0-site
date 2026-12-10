@@ -20,9 +20,12 @@
   var INDICADO = ' Indicado para o seu caso.';
   var ETAPAS = ['descoberta', 'estimativa'];   /* (= api/_vendas/fluxo-extras.mjs, ETAPAS_EXTRAS: até os detalhes do pedido) */
   var ERRO_MS = 50;
+  var DETALHES = 'Ver como o valor é formado';
 
-  var s = { li: null, grupo: null, total: null, erro: null, cartoes: {}, versao: null, assinatura: null, carregando: false, emVoo: false, travado: false, pensando: false, geracao: 0 };
+  var s = { li: null, grupo: null, total: null, erro: null, cartoes: {}, versao: null, assinatura: null, carregando: false, emVoo: false, travado: false, pensando: false, geracao: 0, E: null, detalhes: null, casaMais: null };
   var ganchos = { reler: function () { return Promise.resolve(); } };
+  /* (orçamento no chat, parte 1) com o chat limpo (a página diz, ganchos.limpo), o bloco é o lugar do total, da entrada, do "Quero" e dos detalhes do preço */
+  function limpo() { return !!(ganchos.limpo && ganchos.limpo()); }
 
   var dinheiro = function (n) { return Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
   /* o mesmo JSON sem depender da ordem das chaves (o jsonb volta do banco com as chaves na ordem dele) */
@@ -83,7 +86,7 @@
     var extras = r && Array.isArray(r.extras) ? r.extras : [];
     s.versao = r ? r.versao : null;
     if (r && r.fatores) s.assinatura = assinaturaDe(r.fatores);
-    if (!extras.length && !s.li) return;
+    if (!extras.length && !s.li && !limpo()) return;
     if (!s.li) montar();
     var vistos = {};
     extras.forEach(function (x, i) {
@@ -98,11 +101,43 @@
       if (s.grupo.children[i] !== c.botao) s.grupo.insertBefore(c.botao, s.grupo.children[i] || null);
     });
     Object.keys(s.cartoes).forEach(function (k) { if (!vistos[k]) { s.cartoes[k].botao.remove(); delete s.cartoes[k]; } });
-    s.li.hidden = !extras.length;
+    s.li.hidden = !extras.length && !limpo();
+    /* (chat limpo) sem extras o bloco fica, só com o total e o "Quero": a fala que os oferece sai */
+    s.li.querySelector('.orc-xz__fala').hidden = !extras.length;
+    s.grupo.hidden = !extras.length;
     esperando();   /* (um cartão novo nasce no mesmo estado dos outros) */
     if (r.total != null) mostrarTotal(dinheiro(r.total));
     s.total.querySelector('.orc-xz__total-entrada').textContent = r.entrada != null && r.total != null ? 'Entrada para destravar: ' + dinheiro(r.entrada) : '';
     s.total.hidden = r.total == null;
+    arrumarDetalhes();
+  }
+  /* (chat limpo) o preço que já está gravado, quando a lista de extras não veio: o bloco nasce mesmo assim (senão não há como pedir) */
+  function semLista() {
+    var e = s.E && s.E.estimativa;
+    if (!e || e.valor_total == null) return;
+    desenhar({ versao: s.versao, extras: [], total: e.valor_total, entrada: e.sinal != null ? e.sinal : null });
+  }
+  /* (chat limpo) "Ver como o valor é formado" vira um details no bloco, com os detalhes do preço (#o-est-mais); sem o chat limpo eles voltam ao fim do
+     cartão do investimento (#o-est-cheio, onde moram) fechados, como o botão do radar os deixa */
+  function arrumarDetalhes() {
+    var mais = doc.getElementById('o-est-mais');
+    if (!mais || !s.li) return;
+    if (limpo()) {
+      if (!s.detalhes) {
+        s.detalhes = K.el('details', 'orc-xz__detalhes');
+        s.detalhes.appendChild(K.el('summary', 'orc-xz__detalhes-t', DETALHES));
+        s.li.insertBefore(s.detalhes, s.quero);
+      }
+      if (!s.casaMais) s.casaMais = mais.parentNode;
+      s.detalhes.hidden = false;
+      if (mais.parentNode !== s.detalhes) s.detalhes.appendChild(mais);
+      mais.hidden = false;
+      return;
+    }
+    if (!s.detalhes || mais.parentNode !== s.detalhes) return;
+    mais.hidden = true;
+    if (s.casaMais) s.casaMais.appendChild(mais);
+    s.detalhes.hidden = true;
   }
   /* o número novo assenta com um passo curto (só transform/opacity, desligado com movimento reduzido, css/orcamento-extras-zero.css) */
   function mostrarTotal(texto) {
@@ -141,6 +176,7 @@
     API.extrasSugeridos().then(function (r) { s.carregando = false; if (meu === s.geracao && !s.travado) desenhar(r); }, function () {
       /* (os extras são um acréscimo: sem eles, o preço e o "Quero" seguem. A próxima releitura do estado tenta de novo) */
       s.carregando = false; if (meu === s.geracao) s.assinatura = null;
+      if (meu === s.geracao && !s.travado && limpo()) semLista();
     });
   }
   function alternar(chave) {
@@ -177,8 +213,11 @@
 
   window.BZExtrasZero = {
     /* a página (js/orcamento.js) chama a cada estado novo e quando o valor é liberado. g.reler: relê o estado depois de um toque que mudou o preço */
+    /* (chat limpo) a página tirou ou pôs a classe: os detalhes do preço vão ao bloco ou voltam ao lugar */
+    arrumar: function () { arrumarDetalhes(); },
     atualizar: function (E, g) {
       if (g && typeof g.reler === 'function') ganchos = g;
+      s.E = E || null;
       if (fechado(E)) { travar(); return; }
       if (!abertos(E)) return;
       if (s.travado) return;

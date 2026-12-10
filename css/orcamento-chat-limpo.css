@@ -1,0 +1,25 @@
+/* ==========================================================================
+   O CHAT LIMPO (orçamento no chat, parte 1; spec docs/superpowers/specs/2026-12-10-orcamento-no-chat-design.md). Com a chave e o consultor, a
+   página recebe html.is-chat-limpo (js/orcamento.js): só a conversa, sem botões de opção, sem a barra de etapas do começo e sem o radar. O total,
+   os extras, o "Quero" e os detalhes do preço já vivem no bloco da conversa (.orc-xz, js/orcamento-extras-zero.js). Sem a classe, tudo volta.
+   Sem desfoque, sem estilo inline.
+   ========================================================================== */
+.is-chat-limpo #o-rde,
+.is-chat-limpo #o-est-acoes,
+.is-chat-limpo #o-est-vazio,
+.is-chat-limpo #o-sugestao,
+.is-chat-limpo #o-peca,
+.is-chat-limpo #o-atalhos,
+.is-chat-limpo .orc-etapas[data-n="1"] { display: none; }
+
+/* "Ver como o valor é formado" dentro do bloco do total: uma linha que abre os detalhes, no mesmo recuo do total */
+.orc-xz__detalhes { margin: 2px 16px 0; }
+.orc-xz__detalhes[hidden] { display: none; }
+.orc-xz__detalhes-t { cursor: pointer; font-size: .9375rem; color: var(--t2); }
+.orc-xz__detalhes-t:hover { color: var(--t1); }
+.orc-xz__detalhes > .orc-est__mais { margin-top: .6rem; }
+.orc-xz__fala[hidden], .orc-xz__ops[hidden] { display: none; }
+
+/* o recado de "sem valor automático" no fim da conversa: o mesmo cartão, na largura da conversa */
+.orc-log__lista > .orc-diag-conversa { align-self: stretch; }
+.orc-diag-conversa:not(:has(> :not([hidden]))) { display: none; }

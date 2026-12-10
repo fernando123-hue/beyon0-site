@@ -244,3 +244,66 @@ test('a fonte: ES5, todo texto por textContent, sem estilo inline', () => {
   assert.doesNotMatch(FONTE, /=>|\blet\b|\bconst\b|`|class\s+\w+\s*\{/, 'ES5 sintático, como os outros módulos da conversa');
   assert.doesNotMatch(FONTE, /innerHTML|outerHTML|insertAdjacentHTML|\.style\b|setAttribute\(\s*'style'/);
 });
+
+/* ---------- orçamento no chat, parte 1 (spec 2026-12-10): o que morava na coluna do radar vem para o bloco da conversa ---------- */
+const ESTADO_VALOR = () => ESTADO({ estimativa: { valor_total: 7900, sinal: 2370, fatores: FATORES } });
+function comDetalhes(m) {
+  const cheio = m.p.doc.createElement('div'); cheio.id = 'o-est-cheio';
+  const mais = m.p.doc.createElement('div'); mais.id = 'o-est-mais'; mais.hidden = true;
+  cheio.appendChild(mais);
+  return { cheio, mais };
+}
+const comLimpo = (m, limpo) => E => m.X.atualizar(E, { reler: () => Promise.resolve(), limpo: () => limpo.sim });
+
+test('chat limpo: se a lista de extras falha, o bloco nasce mesmo assim com o total, a entrada e o "Quero" (senão não há como pedir)', async () => {
+  const m = montar({ listar: async () => { throw Object.assign(new Error('fora'), { status: 503 }); } });
+  const limpo = { sim: true };
+  comLimpo(m, limpo)(ESTADO_VALOR());
+  await tique(); await tique();
+  const li = m.caixa();
+  assert.ok(li && !li.hidden, 'o bloco está na conversa');
+  assert.match(m.total(), /7\.900/);
+  assert.match(m.total(), /Entrada para destravar: R\$\s?2\.370/);
+  assert.ok(!li.querySelector('.orc-xz__quero').hidden, 'o "Quero" à vista');
+  assert.ok(li.querySelector('.orc-xz__fala').hidden && li.querySelector('.orc-xz__ops').hidden, 'sem extras, sem a fala que os oferece');
+  li.querySelector('.orc-xz__quero').clicar();
+  /* sem o chat limpo: como hoje, a falha não monta nada */
+  const h = montar({ listar: async () => { throw new Error('fora'); } });
+  h.atualizar(ESTADO_VALOR());
+  await tique(); await tique();
+  assert.equal(h.caixa(), null);
+});
+
+test('chat limpo: "Ver como o valor é formado" vira um details dentro do bloco, com os detalhes do preço; sem o chat limpo, eles voltam ao lugar', async () => {
+  const m = montar();
+  const { cheio, mais } = comDetalhes(m);
+  const limpo = { sim: true };
+  comLimpo(m, limpo)(ESTADO_VALOR());
+  await tique(); await tique();
+  const det = m.caixa().querySelector('.orc-xz__detalhes');
+  assert.ok(det && det.tagName === 'details', 'o details no bloco');
+  assert.equal(det.querySelector('summary').textContent, 'Ver como o valor é formado');
+  assert.equal(mais.parentNode, det);
+  assert.equal(mais.hidden, false, 'aberto o details, os detalhes aparecem');
+  limpo.sim = false;
+  m.X.arrumar();
+  assert.equal(mais.parentNode, cheio, 'de volta ao cartão do investimento');
+  assert.equal(mais.hidden, true, 'fechado, como o botão do radar o deixa');
+  assert.ok(det.hidden, 'o details vazio sai de cena');
+  /* sem o chat limpo desde o começo: nada muda (sem details) */
+  const h = montar();
+  comDetalhes(h);
+  h.atualizar(ESTADO_VALOR());
+  await tique(); await tique();
+  assert.equal(h.caixa().querySelector('.orc-xz__detalhes'), null);
+});
+
+test('chat limpo: a página liga o CSS e ele esconde botões, barra e radar só com a classe; sem desfoque', () => {
+  const html = fs.readFileSync(new URL('../../orcamento.html', import.meta.url), 'utf8');
+  assert.match(html, /<link rel="stylesheet" href="css\/orcamento-chat-limpo\.css" \/>/);
+  const css = fs.readFileSync(new URL('../../css/orcamento-chat-limpo.css', import.meta.url), 'utf8');
+  for (const sel of ['#o-rde', '#o-est-acoes', '#o-est-vazio', '#o-sugestao', '#o-peca', '#o-atalhos', '.orc-etapas[data-n="1"]']) {
+    assert.ok(css.includes('.is-chat-limpo ' + sel), sel);
+  }
+  assert.doesNotMatch(css, /blur|backdrop-filter|drop-shadow/i);
+});

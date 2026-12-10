@@ -48,10 +48,34 @@
      A conversa É a página: está sempre à vista. Numa conversa nova, os passos fixos (js/orcamento-toques.js) começam quando a configuração
      diz se há consultor; sem ele (sem chave, ou a configuração não veio), a caixa de texto some e tudo vai por toques */
   var temConsultor = false, perguntasIniciadas = false;
-  var configPronta = API.sessaoConfig().then(function (cfg) { temConsultor = !!(cfg && cfg.consultor); }, function () { temConsultor = false; })
-    .then(function () { Toques.configurar({ consultor: temConsultor }); verConversa(); });
+  /* (orçamento no chat, parte 1, spec 2026-12-10) o chat limpo: com a chave e o consultor, só a conversa (sem botões, barra de etapas nem radar).
+     A classe fica enquanto houver consultor; "Seguir tocando" a tira e devolve tudo */
+  var chatLimpo = false;
+  var configPronta = API.sessaoConfig().then(function (cfg) { temConsultor = !!(cfg && cfg.consultor); chatLimpo = temConsultor && !!(cfg && cfg.chat_limpo === true); }, function () { temConsultor = false; chatLimpo = false; })
+    .then(function () { Toques.configurar({ consultor: temConsultor, chatLimpo: chatLimpo }); verConversa(); });
+  function limpoAtivo() { return chatLimpo && Toques.comConsultor(); }
+  /* a classe (css/orcamento-chat-limpo.css esconde botões, barra e radar), o recado de "sem valor automático" no fim da conversa e os detalhes do
+     preço no bloco do total (js/orcamento-extras-zero.js). Sem o chat limpo, tudo volta ao lugar */
+  var diagNaConversa = null;
+  function arrumarChatLimpo() {
+    var limpo = limpoAtivo(), diag = $('o-diagnostico');
+    document.documentElement.classList.toggle('is-chat-limpo', limpo);
+    if (limpo && !diag.hidden && !diagNaConversa) {
+      diagNaConversa = el('li', 'orc-diag-conversa');
+      diagNaConversa.setAttribute('data-toque', '');
+      diagNaConversa.setAttribute('data-toque-tardio', '');   /* (volta depois das falas quando a conversa é redesenhada) */
+      $('o-log').insertBefore(diagNaConversa, ficaNoFim());
+      diagNaConversa.appendChild(diag);
+    } else if (!limpo && diagNaConversa) {
+      $('o-est').parentNode.insertBefore(diag, $('o-est'));
+      diagNaConversa.remove();
+      diagNaConversa = null;
+    }
+    if (window.BZExtrasZero && typeof window.BZExtrasZero.arrumar === 'function') window.BZExtrasZero.arrumar();
+  }
   function verConversa() {
     var aberta = !E || CONVERSA_ABERTA.indexOf(E.conversa.etapa) >= 0;
+    arrumarChatLimpo();
     mostrar('o-conversa', true);
     mostrar('o-form', aberta && temConsultor && Toques.comConsultor());
     [].forEach.call(document.querySelectorAll('.orc-perguntar'), function (p) { p.hidden = !temConsultor; });
@@ -62,6 +86,8 @@
     perguntasIniciadas = true;
     configPronta.then(function () {
       window.BZPerguntas.iniciar();
+      /* (chat limpo) nenhum toque no começo: a pessoa escreve; a caixa de texto já está à vista */
+      if (limpoAtivo()) { verConversa(); return; }
       Toques.iniciar({ consultor: temConsultor });
       verConversa();
       $('o-atalhos').hidden = true;   /* (os atalhos de exemplo dão lugar às opções da conversa) */
@@ -105,7 +131,7 @@
   });
   /* (dono, 24/11, opção A) com o Zero, logo depois do preço, 2 ou 3 extras como cartões na conversa (js/orcamento-extras-zero.js; sem o módulo a
      tela segue igual). Um toque que muda o preço relê o estado: o cartão do investimento e o radar acompanham a estimativa regravada */
-  var ganchosExtras = { reler: function () { return recarregar().catch(function () { /* a estimativa já está gravada; a próxima leitura acerta o cartão */ }); } };
+  var ganchosExtras = { reler: function () { return recarregar().catch(function () { /* a estimativa já está gravada; a próxima leitura acerta o cartão */ }); }, limpo: function () { return limpoAtivo(); } };
   function extrasNaConversa() { if (window.BZExtrasZero) window.BZExtrasZero.atualizar(E, ganchosExtras); }
   /* a coreografia do turno do valor (spec §2): a fala já entrou; com a planta, o valor espera ela consagrar (js/planta-desenho.js avisa); sem ela, um respiro */
   /* em dois tempos: ESCUTA já (o aviso da planta pode vir durante a releitura do estado) e devolve armar(), que põe o prazo quando o estado novo
@@ -459,7 +485,7 @@
     var valorNovo = r.estimativa && !reter ? investimento(r.estimativa, true) : '';
     anunciar((r.resposta || 'Entendi.') + (valorNovo ? ' Investimento estimado: ' + valorNovo + '.' : ''));
     if (r.sugestoes_ia && r.sugestoes_ia.length) sugestao(r.sugestoes_ia[0]);
-    if (r.diagnostico) mostrar('o-diagnostico', true);
+    if (r.diagnostico) { mostrar('o-diagnostico', true); arrumarChatLimpo(); }
     /* (a coreografia escuta a planta ANTES da releitura: é o render dela que desenha a planta, e o aviso de pronta não pode passar antes do ouvido) */
     var armar = reter ? coreografiaDoValor() : null;
     try { await recarregar(); } catch (e) { /* o turno já está gravado; a espera ou a próxima ação atualizam */ }
@@ -499,7 +525,7 @@
     anunciar('');
     avisar(mensagemDe(e), repetivel(e) || respondendo ? function () { reenviar(texto); } : null);
     /* a IA está fora (recado, limite do dia, freio por IP): a 3ª saída, seguir só por toques (spec §4) */
-    if (Toques.ativo() && Toques.comConsultor() && ((e.dados && e.dados.recado) || e.status === 429 || e.status === 503)) mostrar('o-seguir-tocando', true);
+    if ((Toques.ativo() || limpoAtivo()) && Toques.comConsultor() && ((e.dados && e.dados.recado) || e.status === 429 || e.status === 503)) mostrar('o-seguir-tocando', true);
     return gravada;
   }
   /* "Tentar de novo": o enviar() acima já confere se o turno anterior chegou nesse meio-tempo (senão entraria duas vezes), com uma releitura só */
