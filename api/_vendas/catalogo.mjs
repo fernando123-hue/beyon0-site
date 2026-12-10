@@ -6,6 +6,8 @@
    ========================================================================== */
 import { LANDING_MAX_PAGINAS, listaDoPacote, FORMATOS } from './precos.mjs';
 import { redigir } from './seguranca.mjs';
+import R from '../../js/orcamento-rotulos.js';
+import { textoLimpo } from '../_classificador/contrato.mjs';
 
 export const FRASES = {
   pagina_extra: 'Mais uma página além das que vêm no pacote.',
@@ -175,4 +177,53 @@ export function respostasParaBriefingParcial(d, situacao = null) {
   if (d.site_atual) b.presenca = { site_atual: d.site_atual };
   if (situacao) b.situacao_atual = situacao;
   return b;
+}
+
+/* (orçamento no chat, parte 1, spec 2026-12-10) o caminho INVERSO: o briefing (o que o Zero registrou conversando) volta às respostas da tela,
+   para o desenho de cima nascer sem os toques. Só códigos das listas fechadas; o segmento que não é um ramo da lista vira "outro" com o texto
+   limpo (60, o tamanho do "Outro" tocado). O que ela tocou (fluxo_toques) vence campo a campo. Nada respondido = null */
+const OUTRO_MAX = 60;
+const OBJETIVO_TELA = Object.fromEntries(Object.entries(OBJETIVO_BRIEFING).map(([tela, b]) => [b, tela]));
+const POSSE_TELA = Object.fromEntries(Object.entries(POSSE).map(([tela, b]) => [b, tela]));
+const RAMO_DO_NOME = Object.fromEntries(Object.entries(NOME_RAMO).map(([k, nome]) => [nome, k]));
+const codigo = (mapa, v) => (typeof v === 'string' && Object.hasOwn(mapa, v) ? mapa[v] : undefined);
+const daLista = (lista, v) => (typeof v === 'string' && Object.hasOwn(lista, v) ? v : undefined);
+
+function ramoDoSegmento(segmento) {
+  const t = textoLimpo(segmento).replace(/\s+/g, ' ').trim().slice(0, OUTRO_MAX).trim();
+  if (!t) return {};
+  const ramo = codigo(RAMO_DO_NOME, t.toLowerCase());
+  return ramo ? { ramo } : { ramo: 'outro', outro: t };
+}
+function objetivosDoBriefing(b) {
+  const lista = (Array.isArray(b.objetivos) ? b.objetivos : []).map(o => codigo(OBJETIVO_TELA, o)).filter(Boolean);
+  if (b.objetivo_detalhe === 'ser achado no Google') lista.push('achado_google');
+  return [...new Set(lista)];
+}
+/* as respostas que ela TOCOU, já gravadas pelo servidor: conferidas de novo contra as listas (nada fora delas passa) */
+function tocadas(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return {};
+  const o = {};
+  if (daLista(R.RAMOS, t.ramo)) o.ramo = t.ramo;
+  if (o.ramo === 'outro' && typeof t.outro === 'string' && textoLimpo(t.outro)) o.outro = textoLimpo(t.outro).slice(0, OUTRO_MAX);
+  if (Array.isArray(t.objetivos)) { const l = [...new Set(t.objetivos.filter(x => daLista(R.OBJETIVOS, x)))]; if (l.length) o.objetivos = l; }
+  for (const [k, lista] of [['site_atual', R.SITE_ATUAL], ['material', R.MATERIAL], ['equipe', R.EQUIPE]]) if (daLista(lista, t[k])) o[k] = t[k];
+  return o;
+}
+
+export function respostasDoBriefing(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+  const objetivos = objetivosDoBriefing(b);
+  const doZero = {
+    ...ramoDoSegmento(b.negocio?.segmento),
+    ...(objetivos.length ? { objetivos } : {}),
+    ...(daLista(R.SITE_ATUAL, b.presenca?.site_atual) ? { site_atual: b.presenca.site_atual } : {}),
+    ...(codigo(POSSE_TELA, b.conteudo?.textos) ? { material: POSSE_TELA[b.conteudo.textos] } : {}),
+    ...(daLista(R.EQUIPE, b.negocio?.equipe) ? { equipe: b.negocio.equipe } : {})
+  };
+  const toque = tocadas(b.fluxo_toques);
+  const junto = { ...doZero, ...toque };
+  /* tocou um ramo da lista: o texto livre do segmento não fica pendurado */
+  const r = junto.ramo !== 'outro' ? Object.fromEntries(Object.entries(junto).filter(([k]) => k !== 'outro')) : junto;
+  return Object.keys(r).length ? r : null;
 }

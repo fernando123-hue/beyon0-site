@@ -675,3 +675,12 @@ test('avaliador: barra dizer o que o conselho pede e a fala em dois blocos, sem 
   assert.ok(!comValor('Uma página resolve. Fica R$ 2.900. Quer ver?').includes('num bloco só'));
   assert.ok(!falhas('O domínio fica no seu nome.\n\nQue tipo de negócio é o seu?').includes('num bloco só'), 'sem valor, parágrafo pode');
 });
+
+/* (orçamento no chat, parte 1) a chave do chat limpo: só a palavra exata liga; desligada, tudo como hoje */
+test('chatLimpoLigado: só BZ_CHAT_LIMPO="ligado" liga', async () => {
+  const { chatLimpoLigado } = await import('../../api/_vendas/consultor.mjs');
+  assert.equal(chatLimpoLigado({ BZ_CHAT_LIMPO: 'ligado' }), true);
+  for (const env of [undefined, null, {}, { BZ_CHAT_LIMPO: '' }, { BZ_CHAT_LIMPO: 'ligada' }, { BZ_CHAT_LIMPO: ' ligado' }, { BZ_CHAT_LIMPO: '1' }, { BZ_CHAT_LIMPO: true }]) {
+    assert.equal(chatLimpoLigado(env), false, JSON.stringify(env));
+  }
+});

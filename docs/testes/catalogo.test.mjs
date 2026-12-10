@@ -210,3 +210,30 @@ test('negocio.equipe: o briefing aceita só as 4 faixas (o consultor também pod
   assert.deepEqual(respostasParaBriefingParcial({ ramo: 'saude', equipe: 'mais_15' }).negocio, { segmento: 'saúde', equipe: 'mais_15' });
   assert.deepEqual(respostasParaBriefingParcial({ equipe: 'so_eu' }).negocio, { equipe: 'so_eu' });
 });
+
+/* (orçamento no chat, parte 1) o desenho de cima nasce do que o Zero registra no briefing: o caminho inverso de respostasParaBriefing */
+test('respostasDoBriefing: o briefing volta às respostas da tela; segmento livre = outro; fora da lista sai; vazio = null', async () => {
+  const { respostasDoBriefing, respostasParaBriefing: ida } = await import('../../api/_vendas/catalogo.mjs');
+  assert.equal(respostasDoBriefing(null), null);
+  assert.equal(respostasDoBriefing({}), null);
+  assert.equal(respostasDoBriefing({ projeto: { formato: 'institucional' } }), null, 'só o formato não é resposta');
+  /* ida e volta com as respostas da tela */
+  const r = { ramo: 'saude', objetivos: ['agendamentos', 'achado_google', 'pedidos_whatsapp'], material: 'parte' };
+  assert.deepEqual(respostasDoBriefing(ida(r, 'institucional')), { ramo: 'saude', objetivos: ['agendamentos', 'pedidos_whatsapp', 'achado_google'], material: 'parte' });
+  /* segmento livre (o Zero escreve do jeito dela) */
+  assert.deepEqual(respostasDoBriefing({ negocio: { segmento: '  Clínica\nveterinária <b>  ' } }), { ramo: 'outro', outro: 'Clínica veterinária b' });
+  assert.equal(respostasDoBriefing({ negocio: { segmento: 'x'.repeat(200) } }).outro.length, 60);
+  assert.deepEqual(respostasDoBriefing({ negocio: { segmento: 'Beleza' } }), { ramo: 'beleza' });
+  /* fora da lista sai; o resto fica */
+  assert.deepEqual(respostasDoBriefing({ objetivos: ['autoridade', 'outro', 'vender', '__proto__'], conteudo: { textos: 'talvez' }, negocio: { equipe: 'mil' } }), { objetivos: ['vender_online'] });
+  assert.deepEqual(respostasDoBriefing({ negocio: { equipe: 'ate_5' }, presenca: { site_atual: 'instagram' } }), { site_atual: 'instagram', equipe: 'ate_5' });
+  assert.equal(respostasDoBriefing({ presenca: { site_atual: 'constructor' }, conteudo: { textos: 'toString' } }), null);
+  /* o que ela tocou (fluxo_toques) vence campo a campo */
+  const b = { negocio: { segmento: 'pet shop', equipe: 'so_eu' }, objetivos: ['vender'], conteudo: { textos: 'nao' },
+    fluxo_toques: { ramo: 'comercio', material: 'tenho' } };
+  assert.deepEqual(respostasDoBriefing(b), { ramo: 'comercio', objetivos: ['vender_online'], material: 'tenho', equipe: 'so_eu' });
+  /* tocou um ramo da lista: o "outro" do segmento livre não fica pendurado */
+  assert.equal(respostasDoBriefing(b).outro, undefined);
+  /* nada muda no briefing recebido */
+  assert.deepEqual(b.fluxo_toques, { ramo: 'comercio', material: 'tenho' });
+});
