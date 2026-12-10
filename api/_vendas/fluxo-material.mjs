@@ -60,7 +60,7 @@ function limpar(v) {
 }
 const log = (nivel, dados) => console[nivel === 'erro' ? 'error' : 'log'](JSON.stringify({ origem: 'material', nivel, ...dados }));
 
-export function criarAcoesDoMaterial({ banco, visitante, estado, armazem, segredoFreio, requestId, env }) {
+export function criarAcoesDoMaterial({ banco, visitante, estado, armazem, segredoFreio, requestId, env, avisarPasso = () => {} }) {
   const semArmazem = () => { if (!armazem) throw new Recusa(503, FRASES.armazem); };
   const base = (corpo, vid) => ({ conversa_id: corpo.conversa_id, visitante_id: vid });
   /* passo errado (55000) vira a frase da etapa; o resto sobe como está */
@@ -199,6 +199,7 @@ export function criarAcoesDoMaterial({ banco, visitante, estado, armazem, segred
         const r = await chamar('vendas_material_enviar', { ...base(corpo, vid), versao: m.updated_at, agora: agora.toISOString(),
           prazo: { numero_em: numeroEm, conta_desde: prazo.conta_desde }, entrega_ate: entregaAte });
         if (!r.ok) throw recusaDoMotivo(r.motivo);
+        avisarPasso('material_enviado', est.pedido?.codigo);
         return { ok: true, entrega_ate: entregaAte };
       } catch (err) {
         if (err instanceof ErroBanco && err.codigo === '40001') throw new Recusa(409, FRASES.mudou);

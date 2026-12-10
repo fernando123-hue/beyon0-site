@@ -55,7 +55,7 @@ export function criarCenario(local) {
     });
   }
   /* perguntas → pacote → detalhes (o pedido já nasce confirmado) → o dono entrega os três pelo painel → o cliente escolhe o modelo 1 */
-  async function ateEscolher(extra = {}) {
+  async function ateEscolher(extra = {}, { escolher = true } = {}) {
     const n = navegador(extra);
     const c = await n.iniciar();
     const s = await n.chamar('POST', 'simular', { conversa_id: c, respostas: RESP });
@@ -63,7 +63,7 @@ export function criarCenario(local) {
     assert.equal((await n.chamar('POST', 'detalhes', { conversa_id: c, negocio: 'Clínica Exemplo', vende: 'Aulas de pilates', telefone: telefoneDeTeste(), nome: 'Ana Souza', aceite: true, aceite_versao: 'a1' })).status, 200);
     const dirs = (await estado(n, c)).direcoes;
     for (const d of dirs) assert.equal((await painelPost({ entregar_direcao: d.id, conteudo: modelo(d.numero) })).status, 200, 'entrega do modelo ' + d.numero);
-    assert.equal((await n.chamar('POST', 'escolher', { conversa_id: c, direcao_id: dirs.find(d => d.numero === 1).id })).status, 200);
+    if (escolher) assert.equal((await n.chamar('POST', 'escolher', { conversa_id: c, direcao_id: dirs.find(d => d.numero === 1).id })).status, 200);
     return { n, c, dirs };
   }
   return { contas, navegador, painelGet, painelPost, ateEscolher, estado, forcarEtapa };

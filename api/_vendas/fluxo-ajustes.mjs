@@ -44,7 +44,7 @@ const soCom = (corpo, chaves) => !!corpo && typeof corpo === 'object' && !Array.
 const CONTROLE_OU_ESPACO = /[\x00-\x20\x7f-\xa0\s]+/g;
 const umaLinha = s => s.replace(CONTROLE_OU_ESPACO, ' ').trim();
 
-export function criarAcoesDosAjustes({ banco, visitante, estado, exigirNaoDescartado }) {
+export function criarAcoesDosAjustes({ banco, visitante, estado, exigirNaoDescartado, avisarPasso = () => {} }) {
   function exigirEtapa(etapa) {
     if (AJUSTE_ABERTO.includes(etapa)) return;
     throw new Recusa(409, ANTES_DA_ESCOLHA.includes(etapa) ? FRASES.escolhaAntes : FRASES.fechados);
@@ -85,6 +85,8 @@ export function criarAcoesDosAjustes({ banco, visitante, estado, exigirNaoDescar
            a base é o ajuste aplicado que esta leitura viu (null = nenhum) */
         const r = await banco('vendas_registrar_alteracao', { conversa_id: corpo.conversa_id, visitante_id: vid, direcao_id: escolhida.id,
           pedido: rotulo, mudancas: a.resultado, resultado: a.direcao, origem: 'opcao', base_id: est.ajuste_atual || null });
+        /* o dono sabe quando a pessoa COMEÇA a ajustar pelas opções (os desfeitos seguem na lista: desfazer e refazer não avisa de novo) */
+        if (!(est.alteracoes || []).some(x => x.origem === 'opcao')) avisarPasso('ajuste_modelo', est.pedido?.codigo);
         return { alteracao_id: r.alteracao_id, rotulo };
       } catch (e) {
         if (e instanceof ErroBanco && e.codigo === '23514') throw new Recusa(409, FRASES.limiteAjustes, { recado: true });
@@ -121,6 +123,8 @@ export function criarAcoesDosAjustes({ banco, visitante, estado, exigirNaoDescar
       if ((est.alteracoes || []).filter(a => a.origem === 'livre').length >= PEDIDOS_LIVRES_MAX) throw new Recusa(409, FRASES.limiteLivres, { recado: true });
       try {
         const r = await banco('vendas_pedido_livre', { conversa_id: corpo.conversa_id, visitante_id: vid, texto });
+        /* um aviso enquanto houver pedido escrito esperando o dono: o segundo, na mesma espera, ele lê junto no painel */
+        if (!(est.alteracoes || []).some(a => a.origem === 'livre' && a.status === 'na_fila')) avisarPasso('pedido_livre', est.pedido.codigo);
         return { alteracao_id: r.alteracao_id, restantes: r.restantes };
       } catch (e) {
         if (e instanceof ErroBanco && e.codigo === '23514') throw new Recusa(409, FRASES.limiteLivres, { recado: true });
