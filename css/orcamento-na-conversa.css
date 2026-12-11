@@ -1,0 +1,7 @@
+/* ==========================================================================
+   OS MODELOS E OS AJUSTES DENTRO DA CONVERSA (js/orcamento-na-conversa.js; orçamento no chat, parte 2). Com a chave dos modelos na conversa, os blocos
+   #o-direcoes e #o-ajustes moram dentro de um item da lista da conversa. Só muda o lugar e o recuo: o conteúdo é o mesmo. Sem desfoque, sem estilo inline.
+   ========================================================================== */
+.orc-log__lista > .orc-na-conversa { align-self: stretch; min-width: 0; margin: 2px 0 0; }
+/* o bloco já é um cartão da página: dentro da conversa ele ocupa a largura dela, sem a margem e a largura máxima de seção solta */
+.orc-na-conversa > .orc-bloco { margin: 0; max-width: none; width: auto; }

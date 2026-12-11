@@ -40,6 +40,8 @@ if (process.env.BZ_AVISOS === undefined) process.env.BZ_AVISOS = 'ligado';
 if (process.env.BZ_PLANTA_LOCAL !== 'desligada') process.env.BZ_PLANTA = 'ligada'; else delete process.env.BZ_PLANTA;
 /* o chat limpo (orçamento no chat, parte 1): DESLIGADO no servidor local por padrão (o E2E de hoje roda igual); BZ_CHAT_LIMPO_LOCAL=ligada liga (docs/e2e-chat-limpo.mjs) */
 if (process.env.BZ_CHAT_LIMPO_LOCAL === 'ligada') process.env.BZ_CHAT_LIMPO = 'ligado'; else delete process.env.BZ_CHAT_LIMPO;
+/* os modelos e os ajustes na conversa (parte 2): só com o chat limpo; BZ_CHAT_MODELOS_LOCAL=ligada liga */
+if (process.env.BZ_CHAT_MODELOS_LOCAL === 'ligada') process.env.BZ_CHAT_MODELOS = 'ligado'; else delete process.env.BZ_CHAT_MODELOS;
 delete process.env.SUPABASE_URL;    /* (teste local nunca grava no banco de produção) */
 delete process.env.SUPABASE_CHAVE_SECRETA;
 delete process.env.SUPABASE_CHAVE_PUBLICA;

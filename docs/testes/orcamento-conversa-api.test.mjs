@@ -361,3 +361,14 @@ test('chat limpo: o estado traz respostas_desenho (o desenho de cima nasce do br
   n2.trocarEnv(LIMPO);
   assert.equal('respostas_desenho' in (await estadoDe(n2, c2)), false);
 });
+
+/* ---------- orçamento no chat, parte 2: a chave BZ_CHAT_MODELOS (os modelos e os ajustes dentro da conversa) ---------- */
+test('chat modelos: sessao-config diz chat_modelos só com a chave, o chat limpo E o consultor; desligada, a resposta é a de hoje', async () => {
+  const MODELOS = { ...LIMPO, BZ_CHAT_MODELOS: 'ligado' };
+  const c = await configDe(MODELOS, deps);
+  assert.equal(c.chat_limpo, true); assert.equal(c.chat_modelos, true);
+  assert.equal('chat_modelos' in (await configDe(LIMPO, deps)), false, 'sem a chave nova, nenhum campo novo');
+  assert.equal('chat_modelos' in (await configDe({ BZ_CHAT_MODELOS: 'ligado' }, deps)), false, 'sem o chat limpo, nada de modelos na conversa');
+  assert.equal('chat_modelos' in (await configDe({ ...LIMPO, BZ_CHAT_MODELOS: 'ligada' }, deps)), false, 'só "ligado" liga');
+  assert.equal('chat_modelos' in (await configDe(MODELOS, { ...deps, ia: null })), false, 'sem consultor, os botões continuam');
+});
