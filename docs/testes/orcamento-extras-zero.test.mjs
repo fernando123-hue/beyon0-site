@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { montarConversa, tique, puro } from './_dom-falso.mjs';
 
 const FONTE = fs.readFileSync(new URL('../../js/orcamento-extras-zero.js', import.meta.url), 'utf8');
@@ -335,4 +336,126 @@ test('chat limpo: a página liga o CSS e ele esconde botões, barra e radar só 
     assert.ok(css.includes('.is-chat-limpo ' + sel), sel);
   }
   assert.doesNotMatch(css, /blur|backdrop-filter|drop-shadow/i);
+});
+
+/* ---------- os modelos e os ajustes dentro da conversa (orçamento no chat, parte 2; js/orcamento-na-conversa.js), num mini-DOM com o que o módulo usa ---------- */
+function miniDom(largura) {
+  const no = (tag, id) => {
+    const attrs = {}, classes = new Set();
+    const n = {
+      tag, id: id || '', hidden: false, children: [], parentNode: null, className: '',
+      setAttribute(k, v) { attrs[k] = String(v); }, hasAttribute: k => k in attrs,
+      get nextSibling() { const p = n.parentNode; if (!p) return null; return p.children[p.children.indexOf(n) + 1] || null; },
+      get lastElementChild() { return n.children[n.children.length - 1] || null; },
+      insertBefore(c, ref) { if (c.parentNode) c.parentNode.removeChild(c); const i = ref ? n.children.indexOf(ref) : -1; if (i < 0) n.children.push(c); else n.children.splice(i, 0, c); c.parentNode = n; return c; },
+      appendChild(c) { return n.insertBefore(c, null); },
+      removeChild(c) { n.children = n.children.filter(x => x !== c); c.parentNode = null; return c; },
+      compareDocumentPosition(o) { const p = n.parentNode; if (!p || o.parentNode !== p) return 1; return p.children.indexOf(o) < p.children.indexOf(n) ? 2 : 4; },
+      get isConnected() { return true; }
+    };
+    return n;
+  };
+  const porId = {};
+  const registrar = n => { if (n.id) porId[n.id] = n; return n; };
+  const raiz = { classList: { set: new Set(), toggle(c, f) { if (f) this.set.add(c); else this.set.delete(c); } } };
+  const doc = { documentElement: raiz, getElementById: id => porId[id] || null, createElement: t => no(t), activeElement: null, body: no('body') };
+  const log = registrar(no('ol', 'o-log')), pagina = no('main', 'pagina');
+  const fala = no('li'); log.appendChild(fala);
+  const bloco = id => registrar(no('section', id));
+  const direcoes = bloco('o-direcoes'), ajustes = bloco('o-ajustes'), escopo = bloco('o-escopo');
+  direcoes.hidden = ajustes.hidden = escopo.hidden = true;
+  [direcoes, ajustes, escopo].forEach(b => pagina.appendChild(b));
+  const win = {};
+  win.window = win;
+  const ouvintes = [], mq = { matches: largura === undefined || largura < 900, addEventListener: (_, f) => ouvintes.push(f) };
+  if (largura !== undefined) win.matchMedia = () => mq;
+  vm.runInNewContext(fs.readFileSync(new URL('../../js/orcamento-na-conversa.js', import.meta.url), 'utf8'), { window: win, document: doc });
+  return { N: win.BZNaConversa, log, pagina, direcoes, ajustes, escopo, fala, raiz, no, doc, porId, mudarLargura: l => { mq.matches = l < 900; ouvintes.forEach(f => f()); } };
+}
+
+test('na conversa: com a chave, o bloco só entra quando está à vista, na ordem dos passos, e o resumo não se mexe', () => {
+  const m = miniDom();
+  m.N.atualizar(true);
+  assert.equal(m.log.children.length, 1, 'nenhum bloco à vista: nada entra na conversa');
+  m.direcoes.hidden = false; m.N.atualizar(true);
+  assert.equal(m.log.children.length, 2);   assert.equal(m.direcoes.parentNode.parentNode, m.log, 'os modelos moram dentro de um item da conversa');
+  const li = m.direcoes.parentNode;
+  assert.ok(li.hasAttribute('data-toque') && li.hasAttribute('data-toque-tardio'), 'o item sobrevive ao redesenho da conversa e volta depois das falas');
+  m.ajustes.hidden = false; m.N.atualizar(true);
+  assert.deepEqual(m.log.children.map(c => c.children[0] && c.children[0].id).slice(1), ['o-direcoes', 'o-ajustes']);
+  assert.equal(m.escopo.parentNode, m.pagina, 'o resumo (parte 3) segue onde estava');
+  m.N.atualizar(true);
+  assert.equal(m.log.children.length, 3, 'um desenho a mais não duplica nada');
+});
+
+test('na conversa: sem a chave (ou com o chat limpo caído) cada bloco volta exatamente ao lugar de onde saiu', () => {
+  const m = miniDom();
+  m.direcoes.hidden = false; m.ajustes.hidden = false;
+  m.N.atualizar(false);
+  assert.equal(m.log.children.length, 1, 'chave desligada: o módulo nem se mexe');
+  assert.deepEqual(m.pagina.children.map(c => c.id), ['o-direcoes', 'o-ajustes', 'o-escopo']);
+  m.N.atualizar(true);
+  assert.deepEqual(m.pagina.children.filter(c => c.id).map(c => c.id), ['o-escopo']);
+  m.N.atualizar(false);   /* "Seguir tocando": o chat limpo cai */
+  assert.deepEqual(m.pagina.children.map(c => c.id), ['o-direcoes', 'o-ajustes', 'o-escopo'], 'mesma ordem de antes');
+  assert.equal(m.log.children.length, 1, 'os itens vazios saem da conversa'); assert.equal(m.pagina.children.length, 3, 'e os marcadores escondidos também');
+});
+
+test('na conversa: só em tela estreita (< 900 px); no desktop os blocos ficam onde sempre estiveram, e girar a janela refaz o lugar', () => {
+  const m = miniDom(1280);
+  m.direcoes.hidden = false; m.ajustes.hidden = false;
+  m.N.atualizar(true);
+  assert.equal(m.log.children.length, 1, 'desktop: nada vai para a conversa');
+  assert.deepEqual(m.pagina.children.map(c => c.id), ['o-direcoes', 'o-ajustes', 'o-escopo']);
+  m.mudarLargura(390);   /* a janela estreitou */
+  assert.deepEqual(m.log.children.slice(1).map(c => c.children[0].id), ['o-direcoes', 'o-ajustes']);
+  m.mudarLargura(1280);
+  assert.deepEqual(m.pagina.children.map(c => c.id), ['o-direcoes', 'o-ajustes', 'o-escopo'], 'voltaram ao lugar');
+  assert.equal(m.log.children.length, 1);
+});
+
+test('na conversa: o item some com o bloco escondido e volta com ele (sem depender de :has no CSS)', () => {
+  const m = miniDom();
+  m.direcoes.hidden = false; m.ajustes.hidden = false; m.N.atualizar(true);
+  assert.equal(m.ajustes.parentNode.hidden, false);
+  m.ajustes.hidden = true; m.N.atualizar(true);
+  assert.equal(m.ajustes.parentNode.hidden, true, 'bloco escondido: o item também (nenhum vão vazio na conversa)');
+  m.ajustes.hidden = false; m.N.atualizar(true);
+  assert.equal(m.ajustes.parentNode.hidden, false);
+});
+
+test('na conversa: o cartão da planta (data-fica) segue por último, mesmo com um bloco chegando depois dele', () => {
+  const m = miniDom();
+  const planta = m.no('li'); planta.setAttribute('data-fica', ''); m.log.appendChild(planta);
+  m.direcoes.hidden = false; m.N.atualizar(true);
+  m.ajustes.hidden = false; m.N.atualizar(true);
+  assert.equal(m.log.lastElementChild, planta, 'a planta fica por último');
+  assert.deepEqual(m.log.children.slice(1, 3).map(c => c.children[0].id), ['o-direcoes', 'o-ajustes']);
+});
+
+test('na conversa: guardar() devolve o foco e a rolagem lateral do carrossel depois de a conversa ser redesenhada', () => {
+  const m = miniDom();
+  m.direcoes.hidden = false; m.ajustes.hidden = false; m.N.atualizar(true);
+  const botao = m.no('button'); m.ajustes.appendChild(botao);
+  botao.closest = sel => sel === '.orc-na-conversa' ? m.ajustes.parentNode : null;
+  let focado = 0; botao.focus = () => { focado++; m.doc.activeElement = botao; };
+  m.doc.activeElement = botao;
+  const dirs = m.no('ul', 'o-dirs'); m.direcoes.appendChild(dirs); m.porId['o-dirs'] = dirs;
+  dirs.scrollLeft = 640; dirs.scrollTo = o => { dirs.scrollLeft = o.left; };
+  const restaurar = m.N.guardar();
+  m.doc.activeElement = m.doc.body; dirs.scrollLeft = 0;   /* (o que o navegador faz ao tirar o nó do DOM e pô-lo de volta) */
+  restaurar();
+  assert.equal(focado, 1); assert.equal(m.doc.activeElement, botao);
+  assert.equal(dirs.scrollLeft, 640);
+  /* sem nada a guardar (o foco fora da conversa, sem rolagem), a função não mexe em nada */
+  m.doc.activeElement = m.doc.body; dirs.scrollLeft = 0;
+  const nada = m.N.guardar(); nada();
+  assert.equal(focado, 1); assert.equal(dirs.scrollLeft, 0);
+});
+
+test('na conversa: a ordem se corrige se um bloco entrou antes do outro', () => {
+  const m = miniDom();
+  m.ajustes.hidden = false; m.N.atualizar(true);   /* (os ajustes à vista antes dos modelos: um desenho estranho, mas possível numa retomada) */
+  m.direcoes.hidden = false; m.N.atualizar(true);
+  assert.deepEqual(m.log.children.map(c => c.children[0] && c.children[0].id).slice(1), ['o-direcoes', 'o-ajustes'], 'os modelos sempre antes dos ajustes');
 });
