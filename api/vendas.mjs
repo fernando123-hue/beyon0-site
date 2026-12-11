@@ -31,7 +31,7 @@ import { criarArmazem } from './_material/armazem.mjs';
 import { configTurnstile, verificarHumano } from './_vendas/turnstile.mjs';
 import { sombraDoAmbiente } from './_classificador/sombra.mjs';
 import { criarTranscritor, transcrever } from './_vendas/voz.mjs';
-import { chatLimpoLigado } from './_vendas/consultor.mjs';
+import { chatLimpoLigado, chatModelosLigado } from './_vendas/consultor.mjs';
 
 export const ACOES = {
   GET: { estado: 'estado', pagamento: 'pagamento', 'pagamento-config': 'pagamentoConfig', 'sessao-config': 'sessaoConfig', catalogo: 'catalogo' },
@@ -112,7 +112,7 @@ export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
     const transcritorCfg = deps ? deps.transcritor : criarTranscritor(env);
     const consultor = semConsultorLocal ? false : deps ? !!deps.ia : !!(await criarIA(env));
     /* (orçamento no chat, parte 1) chat_limpo só com a chave E o consultor: sem IA a página segue pelos botões. Desligada, o campo nem existe (a resposta é a de hoje) */
-    return responder({ turnstile: cfgTurnstile.siteKey, consultor, voz: !!transcritorCfg, ...(consultor && chatLimpoLigado(env) ? { chat_limpo: true } : {}) });
+    return responder({ turnstile: cfgTurnstile.siteKey, consultor, voz: !!transcritorCfg, ...(consultor && chatLimpoLigado(env) ? { chat_limpo: true, ...(chatModelosLigado(env) ? { chat_modelos: true } : {}) } : {}) });
   }
 
   /* segredoFreio: o HMAC do IP no freio diário (api/_vendas/ip.mjs); um segredo próprio, ou o do servidor do Supabase */

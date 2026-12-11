@@ -51,7 +51,8 @@
   /* (orçamento no chat, parte 1, spec 2026-12-10) o chat limpo: com a chave e o consultor, só a conversa (sem botões, barra de etapas nem radar).
      A classe fica enquanto houver consultor; "Seguir tocando" a tira e devolve tudo */
   var chatLimpo = false;
-  var configPronta = API.sessaoConfig().then(function (cfg) { temConsultor = !!(cfg && cfg.consultor); chatLimpo = temConsultor && !!(cfg && cfg.chat_limpo === true); }, function () { temConsultor = false; chatLimpo = false; })
+  var chatModelos = false;   /* (parte 2) os modelos e os ajustes DENTRO da conversa: só com o chat limpo e a chave BZ_CHAT_MODELOS (js/orcamento-na-conversa.js) */
+  var configPronta = API.sessaoConfig().then(function (cfg) { temConsultor = !!(cfg && cfg.consultor); chatLimpo = temConsultor && !!(cfg && cfg.chat_limpo === true); chatModelos = chatLimpo && cfg.chat_modelos === true; }, function () { temConsultor = false; chatLimpo = false; chatModelos = false; })
     .then(function () {
       Toques.configurar({ consultor: temConsultor, chatLimpo: chatLimpo });
       verConversa();
@@ -87,6 +88,7 @@
       diagNaConversa = null;
     }
     if (window.BZExtrasZero && typeof window.BZExtrasZero.arrumar === 'function') window.BZExtrasZero.arrumar();
+    if (window.BZNaConversa) window.BZNaConversa.atualizar(limpo && chatModelos);   /* (parte 2) "Seguir tocando" derruba o chat limpo: os blocos voltam ao lugar */
   }
   function verConversa() {
     var aberta = !E || CONVERSA_ABERTA.indexOf(E.conversa.etapa) >= 0;
@@ -921,9 +923,11 @@
     /* os toques do começo ficam onde estão (antes das falas do servidor); os TARDIOS (nascidos depois de a conversa ir ao servidor: o "Mudar", uma falha)
        saem e voltam depois das falas, na ordem em que estavam */
     var tardios = [].slice.call(log.children).filter(function (c) { return c.hasAttribute('data-toque-tardio'); });
+    var restaurar = window.BZNaConversa ? window.BZNaConversa.guardar() : null;   /* (os modelos/ajustes na conversa perdem foco e rolagem ao sair do DOM) */
     [].slice.call(log.children).forEach(function (c, i) { if (i > 0 && c !== fica && (!c.hasAttribute('data-toque') || c.hasAttribute('data-toque-tardio'))) log.removeChild(c); });
     E.mensagens.forEach(function (m) { ultima = msg(m.papel === 'agente' ? 'agente' : 'visitante', m.conteudo, true); });
     tardios.forEach(function (c) { log.insertBefore(c, ficaNoFim()); });
+    if (restaurar) restaurar();
     rolarConversa(ultima, retomando);   /* (só a chegada com a conversa salva fica quieta; uma conversa refeita por mensagem nova leva a página, ou mostra o botão "Zero respondeu", js/orcamento-rolagem.js) */
     if (E.mensagens.length > 0) esconderAtalhos(); else $('o-atalhos').hidden = Toques.ativo();
   }
@@ -1042,6 +1046,7 @@
     direcoes();
     mostrar('o-ajustes', (et === 'escolhida' || et === 'alteracoes') && !descartado());
     ajustes.atualizar(E);
+    if (window.BZNaConversa) window.BZNaConversa.atualizar(limpoAtivo() && chatModelos);   /* (parte 2) o lugar dos blocos de modelos e de ajustes; sem o módulo ou sem a chave, nada muda */
     var temProposta = !!(E.proposta && et === 'escopo');
     mostrar('o-escopo', temProposta);
     if (temProposta && mudou('escopo', E.proposta.escopo)) $('o-esc-texto').textContent = E.proposta.escopo;

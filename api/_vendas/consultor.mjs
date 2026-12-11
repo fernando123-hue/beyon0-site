@@ -429,6 +429,8 @@ export const fluxoConversa = briefing => !!(briefing && briefing.fluxo_conversa 
 /* (orçamento no chat, parte 1, spec 2026-12-10) a CHAVE do chat limpo: só a palavra exata "ligado" liga. Desligada, a página, o estado e a trava
    do preço são os de hoje */
 export const chatLimpoLigado = env => !!env && env.BZ_CHAT_LIMPO === 'ligado';
+/* (orçamento no chat, parte 2) os modelos e os ajustes DENTRO da conversa: só com o chat limpo e o consultor; desligada, a página é a de hoje */
+export const chatModelosLigado = env => !!env && env.BZ_CHAT_MODELOS === 'ligado';
 /* o caso entendido: o negócio, um objetivo e a situação de hoje (como os clientes chegam ou o que trava; vale até "não sei") */
 export function casoEntendido(briefing) {
   const b = briefing || {}, s = b.situacao_atual || {};
