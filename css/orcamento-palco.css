@@ -188,7 +188,7 @@ html[data-tema="claro"] .nav__tema__lua { display: inline; }
    progresso enche com as peças e as peças respondem ao mouse e ao dedo. Só transform, opacity e as propriedades
    individuais translate/scale (que se somam ao transform das animações de entrada, sem brigar com elas). Nada de desfoque:
    o brilho é uma faixa de borda reta. Sem JS a janela é a de antes; com movimento reduzido nada disto anima. */
-.orc-vitrine { touch-action: pan-y; transform-origin: 50% 50%; }
+.orc-vitrine { touch-action: pan-y pinch-zoom; transform-origin: 50% 50%; }
 .orc-vitrine[data-tom="1"] { --vit-tom: #1F7A4D; }
 .orc-vitrine[data-tom="2"] { --vit-tom: #8C2F4B; }
 .orc-vitrine[data-tom="3"] { --vit-tom: #2B3436; }

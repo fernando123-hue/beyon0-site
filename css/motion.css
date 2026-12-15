@@ -204,7 +204,7 @@ html.js .spec.is-in .spec__item:nth-child(6) h3::before { transition-delay: .3s;
    O CARTÃO não se move por transform (o AI Core das estações mede a posição dele): quem se move são as letras. */
 @media (prefers-reduced-motion: no-preference) {
   html.com-vista:not(.menos-movimento) .spec__item:not(.is-vista) { opacity: 0; }
-  html.com-vista:not(.menos-movimento) .spec__item.is-vista { animation: cartao-entra .55s var(--ease) both; }
+  html.com-vista:not(.menos-movimento) .spec__item.is-vista { animation: cartao-entra .55s var(--ease) backwards; }
   html.com-vista:not(.menos-movimento) .spec__item:nth-child(even).is-vista { animation-delay: .07s; }
   /* a régua de luz: um traço de 1 px que corre de ponta a ponta pela aresta de cima, uma vez */
   html.com-vista:not(.menos-movimento) .spec__item::after { content: ""; position: absolute; left: 0; top: -1px; width: 30%; height: 1px; pointer-events: none; opacity: 0;
@@ -213,7 +213,7 @@ html.js .spec.is-in .spec__item:nth-child(6) h3::before { transition-delay: .3s;
   /* as letras */
   html.com-vista:not(.menos-movimento) .spec__item.is-vista h3 { --seca-de: var(--ac-2); animation: letras-sobe .7s var(--ease) .1s backwards, letras-cor .4s step-end .1s backwards; }
   html.com-vista:not(.menos-movimento) .spec__item.is-vista p { --seca-de: var(--t1); animation: letras-sobe .7s var(--ease) .2s backwards, letras-cor .4s step-end .2s backwards; }
-  html.com-vista:not(.menos-movimento) .laudo__row.is-vista :is(.laudo__n, h3) { --seca-de: var(--ac-2); animation: letras-sobe .7s var(--ease) .05s backwards, letras-cor .4s step-end .05s backwards; }
+  html.com-vista:not(.menos-movimento) .laudo__row.is-vista h3 { --seca-de: var(--ac-2); animation: letras-sobe .7s var(--ease) .05s backwards, letras-cor .4s step-end .05s backwards; }
   html.com-vista:not(.menos-movimento) .laudo__row.is-vista p { --seca-de: var(--t1); animation: letras-sobe .7s var(--ease) .15s backwards, letras-cor .4s step-end .15s backwards; }
   html.com-vista:not(.menos-movimento) .passo.is-vista :is(.passo__n, h3) { --seca-de: var(--ac-2); animation: letras-sobe .7s var(--ease) .05s backwards, letras-cor .4s step-end .05s backwards; }
   html.com-vista:not(.menos-movimento) .passo.is-vista p { --seca-de: var(--t1); animation: letras-sobe .7s var(--ease) .15s backwards, letras-cor .4s step-end .15s backwards; }
