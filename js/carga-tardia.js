@@ -28,7 +28,9 @@
   function carregar() {
     if (feito) return;
     feito = true;
-    if (chegando) html.classList.add('chegada-tardia');
+    /* só marca se a chegada JÁ terminou (o evento passou); pela rede de segurança, com o voo ainda em curso, o rede.js
+       espera o evento de verdade */
+    if (chegando && !html.classList.contains('passagem-chega')) html.classList.add('chegada-tardia');
     lista.forEach(function (molde) {
       var s = document.createElement('script');
       s.src = molde.getAttribute('src');
