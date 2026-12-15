@@ -27,7 +27,7 @@ test('1: no rodapé do início o atendente sai de "Serviços" e ganha o grupo "E
 });
 
 test('2: "Você atende em qualquer cidade?" não promete videochamada, na página e no texto que o Google lê', () => {
-  const resposta = 'Sim, o Brasil inteiro. Você faz o orçamento, vê a prévia e recebe o site pela internet, de onde estiver.';
+  const resposta = 'Sim, o Brasil inteiro. Você conta o que precisa, vê a prévia e recebe o site pela internet, de onde estiver.';
   assert.deepEqual(pergunta(pagina('sites.html'), 'Você atende em qualquer cidade?'), { vista: resposta, lida: resposta });
   for (const p of PUBLICAS()) assert.doesNotMatch(pagina(p), /videochamada|acesso remoto/i, p);
   assert.match(pagina('sites.html'), /Isso se combina na primeira conversa/, 'a troca desta frase não foi aprovada');
@@ -79,9 +79,9 @@ test('8: a pergunta sobre ficar preso à Beyon Zero, na página e no texto que o
   assert.doesNotMatch(pagina('sites.html'), /Vou depender de você/);
 });
 
-test('9: a garantia 04 fala do site, não de "sistema" nem de "tudo rodando"', () => {
+test('9: a garantia 04 (custos) saiu da home em 15/12; nada de "sistema" nem de "tudo rodando"', () => {
   const h = pagina('index.html');
-  assert.ok(h.includes('<p>Você sabe o que o site acessa e quanto custa mantê-lo no ar.</p>'));
+  assert.ok(!h.includes('quanto custa mantê-lo no ar'));
   assert.doesNotMatch(h, /o sistema acessa|tudo rodando/);
 });
 
@@ -98,7 +98,7 @@ test('10: o menu de /automacao tem "Início" acima de "Sites", e o botão contin
 test('privacidade: o código da visita e o aceite do Google falam do recado e do orçamento, sem mensagem de WhatsApp pronta', () => {
   const p = pagina('privacidade.html');
   assert.ok(p.includes('Se você toca em “Deixar um recado”, a visita fica marcada com um código curto (por exemplo, “K7Q4M”); se você começa o orçamento, o mesmo código fica junto da conversa. Com ele sabemos de qual página e origem o contato veio.'), 'a frase aprovada do código da visita, palavra por palavra');
-  assert.ok(p.includes('de onde a visita veio (por exemplo, um anúncio) e se você tocou em “Deixar um recado” ou em “Monte seu orçamento” (só o clique e de qual botão'), 'a frase aprovada do Google');
+  assert.ok(p.includes('de onde a visita veio (por exemplo, um anúncio) e se você tocou em “Deixar um recado” ou em “Monte o seu site” (só o clique e de qual botão'), 'a frase aprovada do Google');
   assert.doesNotMatch(p, /mensagem pronta do WhatsApp|clicou para conversar no WhatsApp|apagar o código antes de enviar/);
 });
 

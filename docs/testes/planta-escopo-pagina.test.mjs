@@ -27,7 +27,7 @@ test('o painel abre pelo radar: #o-rde é o 1º filho do <aside>, depois a açã
 test('o cartão de investimento guarda TODOS os ids que o E2E do CI e o js/orcamento.js leem, dentro de #o-est', () => {
   const est = aside.slice(aside.indexOf('id="o-est"'), aside.indexOf('id="o-sugestao"'));
   for (const id of ['o-est-vazio', 'o-est-cheio', 'o-est-formato', 'o-est-valor', 'o-est-motivo', 'o-est-prazo', 'o-est-sinal', 'o-est-resto', 'o-est-assumido', 'o-est-itens',
-    'o-est-fase', 'o-est-fase-itens', 'o-est-fase-valor', 'o-est-inclui-caixa', 'o-est-inclui', 'o-est-sem-risco', 'o-est-mais']) {
+    'o-est-fase', 'o-est-fase-itens', 'o-est-fase-valor', 'o-est-inclui-caixa', 'o-est-inclui', 'o-est-mais']) {
     assert.equal((est.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, id);
   }
   for (const id of ['o-est-acoes', 'o-vizinhos', 'o-est-erro', 'o-est-sugerido', 'o-quero-modelos', 'o-ajustar-abrir', 'o-p-refazer', 'o-diagnostico', 'o-sugestao', 'o-peca']) {
