@@ -16,7 +16,7 @@
 .vivo-cartao { position: relative; display: flex; flex-direction: column; padding: 18px 16px 16px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--s1); color: var(--t2); overflow-wrap: break-word; }
 .vivo-cartao__n { font: 500 .6875rem/1 var(--mono); letter-spacing: .14em; color: var(--ac-3); }
 .vivo-cartao__t { margin-top: 10px; font-weight: 400; font-size: 1.375rem; line-height: 1.15; letter-spacing: -.025em; color: var(--t1); text-wrap: balance; }
-.vivo-cartao__para { margin-top: 8px; font-size: .8125rem; line-height: 1.5; color: var(--t3); text-wrap: pretty; }
+.vivo-cartao__para { margin-top: 8px; font-size: .8125rem; line-height: 1.5; color: var(--t2); text-wrap: pretty; }
 .vivo-cartao__estado { align-self: flex-start; margin-top: 10px; padding-top: 7px; border-top: 1px solid var(--line-hi); font: 500 .6875rem/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ac-2); text-wrap: balance; }
 .vivo-cartao__formatos { list-style: none; margin-top: 8px; font: 400 .6875rem/1.6 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--t2); }
 .vivo-cartao__formatos li { display: inline; }
@@ -72,6 +72,16 @@ html.com-cenas .sem-mini-cenas .vivo-cartao__vaga { height: 12px; }
 .vivo-cartao.is-aceso .vivo-cartao__para { color: var(--ac-2); }
 .vivo-cartao.is-aceso .vivo-cartao__formatos { color: var(--t1); }
 .vivo-cartao.is-aceso .vivo-cartao__p { color: var(--t1); }
+/* as LETRAS acendem junto com a borda (dono, 15/12): ao acender, cada linha parte numa cor de destaque e seca até a dela,
+   em cascata de 50 ms (letras-secam, css/motion.css). Cada vez que o mini muda de cartão o que acende refaz a passada */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.menos-movimento) .vivo-cartao.is-aceso :is(.vivo-cartao__n, .vivo-cartao__t, .vivo-cartao__para, .vivo-cartao__formatos, .vivo-cartao__p) { animation: letras-sobe .7s var(--ease) backwards, letras-cor .4s step-end backwards; }
+  html:not(.menos-movimento) .vivo-cartao.is-aceso .vivo-cartao__n { --seca-de: #FFFFFF; }
+  html:not(.menos-movimento) .vivo-cartao.is-aceso .vivo-cartao__t { --seca-de: var(--ac); animation-delay: .05s; }
+  html:not(.menos-movimento) .vivo-cartao.is-aceso .vivo-cartao__para { --seca-de: #FFFFFF; animation-delay: .1s; }
+  html:not(.menos-movimento) .vivo-cartao.is-aceso .vivo-cartao__formatos { --seca-de: var(--ac-2); animation-delay: .15s; }
+  html:not(.menos-movimento) .vivo-cartao.is-aceso .vivo-cartao__p { --seca-de: var(--ac-2); animation-delay: .2s; }
+}
 
 /* tela larga, uma parte por vez: o palco que não está no meio espera apagado */
 @media (min-width: 760px) { .vivo.is-espera { opacity: .28; } }
