@@ -183,7 +183,7 @@ test('páginas: sem oferta do atendente (só o link e a linha do teste), sem com
   const sites = semComentarios(ler('sites.html'));
   assert.doesNotMatch(sites.replace(/<a href="\/automacao">Atendente de IA<\/a>/g, ''), /atendente|trocar textos e fotos|mudar um texto sozinho|Como chegar/i);
   assert.doesNotMatch(ler('js/peca-sites.js').match(/var NICHOS = \{[\s\S]*?\n  \};/)[0], /Agenda online|Catálogo|catálogo|Notícias|Como chegar/);
-  assert.doesNotMatch(semComentarios(ler('404.html')).replace(/<li><a href="\/automacao">Atendente de IA<\/a>[^<]*ainda não está à venda\.<\/li>/, '').replace('o atendente de IA ou o orçamento', ''), /atendente/i);
+  assert.doesNotMatch(semComentarios(ler('404.html')).replace(/<li><a href="\/automacao">Atendente de IA<\/a>[^<]*ainda não está à venda\.<\/li>/, '').replace('o atendente de IA ou monte o seu site', ''), /atendente/i);
   for (const p of ['automacao.html', 'resumo.html']) {
     const h = semComentarios(ler(p));
     assert.match(h, /ainda não está à(&nbsp;| )venda/, p);
