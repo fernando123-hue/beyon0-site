@@ -183,6 +183,56 @@ html.js .spec.is-in .spec__item:nth-child(6) h3::before { transition-delay: .3s;
 .giro__camada .corrente__l::after { display: none; }
 @keyframes corrente { 0% { opacity: 0; } 1% { opacity: 1; } 4% { opacity: .55; } 7% { opacity: .25; } 10%, 100% { opacity: 0; } }
 
+/* ---- AS LETRAS DOS CARTÕES ACENDEM (dono, 15/12: "fazer essas letras ganharem mais destaque e visibilidade ao começar a animação") ----
+   Quando um cartão começa a animar (o aceso da home, o que entra em vista nos outros), o texto dele parte numa cor de
+   destaque, um pouco abaixo do lugar, e volta para a cor de repouso: a mesma tinta molhada do h1 do hero. A cor de
+   chegada é a do próprio elemento (a cor de destaque só tem `from`): o que o CSS de repouso disser, vale. Uma passada só, por cartão, em
+   cascata de 50 ms; sem desfoque, só cor, transform e opacidade. Fica de fora com movimento reduzido. */
+@keyframes letras-sobe {
+  from { transform: translateY(4px); opacity: .5; }
+  40% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+/* a COR não é interpolada: ela fica no destaque pelos primeiros 400 ms e volta de uma vez para a de repouso (step-end).
+   Medido: interpolar `color` a cada quadro repintava o texto de 10 cartões e custava ~4 fps com a CPU 4x mais lenta; assim são 2 pinturas */
+@keyframes letras-cor { from { color: var(--seca-de, #FFFFFF); } }
+
+/* ---- OS CARTÕES ENTRAM UM A UM (js/cartoes-vista.js põe html.com-vista e, em cada cartão, is-vista) ----
+   "Padrão de entrega" (spec), laudo e passos: cada cartão faz a entrada quando chega perto do pé da tela, não o bloco inteiro
+   de uma vez. O spec ganha o mais: a régua de luz que corre pela aresta de cima, o cartão que aparece com a borda acesa, o
+   título e o texto que secam em cascata e a marca (o losango) que gira e assenta. Laudo e passos só recebem as letras.
+   O CARTÃO não se move por transform (o AI Core das estações mede a posição dele): quem se move são as letras. */
+@media (prefers-reduced-motion: no-preference) {
+  html.com-vista:not(.menos-movimento) .spec__item:not(.is-vista) { opacity: 0; }
+  html.com-vista:not(.menos-movimento) .spec__item.is-vista { animation: cartao-entra .55s var(--ease) backwards; }
+  html.com-vista:not(.menos-movimento) .spec__item:nth-child(even).is-vista { animation-delay: .07s; }
+  /* a régua de luz: um traço de 1 px que corre de ponta a ponta pela aresta de cima, uma vez */
+  html.com-vista:not(.menos-movimento) .spec__item::after { content: ""; position: absolute; left: 0; top: -1px; width: 30%; height: 1px; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, rgb(var(--ac-rgb) / 0), rgb(var(--ac-rgb) / .95), rgb(var(--ac-rgb) / 0)); }
+  html.com-vista:not(.menos-movimento) .spec__item.is-vista::after { animation: regua-corre .85s cubic-bezier(.65, 0, .35, 1) .12s both; }
+  /* as letras */
+  html.com-vista:not(.menos-movimento) .spec__item.is-vista h3 { --seca-de: var(--ac-2); animation: letras-sobe .7s var(--ease) .1s backwards, letras-cor .4s step-end .1s backwards; }
+  html.com-vista:not(.menos-movimento) .spec__item.is-vista p { --seca-de: var(--t1); animation: letras-sobe .7s var(--ease) .2s backwards, letras-cor .4s step-end .2s backwards; }
+  html.com-vista:not(.menos-movimento) .laudo__row.is-vista h3 { --seca-de: var(--ac-2); animation: letras-sobe .7s var(--ease) .05s backwards, letras-cor .4s step-end .05s backwards; }
+  html.com-vista:not(.menos-movimento) .laudo__row.is-vista p { --seca-de: var(--t1); animation: letras-sobe .7s var(--ease) .15s backwards, letras-cor .4s step-end .15s backwards; }
+  html.com-vista:not(.menos-movimento) .passo.is-vista :is(.passo__n, h3) { --seca-de: var(--ac-2); animation: letras-sobe .7s var(--ease) .05s backwards, letras-cor .4s step-end .05s backwards; }
+  html.com-vista:not(.menos-movimento) .passo.is-vista p { --seca-de: var(--t1); animation: letras-sobe .7s var(--ease) .15s backwards, letras-cor .4s step-end .15s backwards; }
+  /* a marca: por cartão, não pelo bloco (vence o delay por posição do bloco, acima) */
+  html.com-vista:not(.menos-movimento) .spec .spec__item:not(.is-vista) h3::before { transform: rotate(0) scale(.5); transition-delay: 0s; }
+  html.com-vista:not(.menos-movimento) .spec .spec__item.is-vista h3::before { transform: rotate(45deg) scale(1); transition-delay: .14s; }
+}
+@keyframes cartao-entra { from { opacity: 0; border-color: rgb(var(--ac-rgb) / .75); } 35% { opacity: 1; } }
+@keyframes regua-corre { 0% { transform: translateX(0); opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(233%); opacity: 0; } }
+
+/* o toque no cartão do spec responde (mouse: a marca gira mais e o título acende; dedo: a borda acende no toque) */
+.spec__item h3 { transition: color var(--t) var(--ease); }
+.spec__item h3::before { transition: transform .5s var(--ease-pop), background-color var(--t) var(--ease); }
+@media (hover: hover) and (pointer: fine) {
+  html.js .spec.is-in .spec__item:hover h3::before, html.js .spec .spec__item.is-vista:hover h3::before { transform: rotate(135deg) scale(1.25); background-color: rgb(var(--ac-3-rgb) / .7); transition-delay: 0s; }
+  .spec__item:hover h3 { color: var(--ac-2); }
+}
+@media (hover: none) { .spec__item:active { border-color: var(--line-hi); transition-duration: var(--t-micro); } }
+
 /* ---- MOVIMENTO REDUZIDO: nada escondido, nada em loop ---- */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
