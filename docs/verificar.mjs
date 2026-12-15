@@ -271,7 +271,7 @@ await cenario('passagem-ancora', DESKTOP, async page => {
 /* o palco fixado do desktop (pin do GSAP, position: fixed dentro de <main>) não sai do lugar quando a página se prepara
    para voar no começo do clique (will-change em <main> faria dele o bloco de contenção do fixed) */
 await cenario('passagem-palco', DESKTOP, async page => {
-  await page.goto(BASE + '/', { waitUntil: 'load' });
+  await page.goto(BASE + '/sites', { waitUntil: 'load' })   /* 15/12: a Prova saiu da home; o palco fixado mora em /sites */;
   await page.waitForTimeout(1500);
   const achou = await page.evaluate(async () => {
     for (let y = 0; y < document.body.scrollHeight; y += 200) {
@@ -283,7 +283,7 @@ await cenario('passagem-palco', DESKTOP, async page => {
   await page.waitForTimeout(400);
   const caixa = () => page.evaluate(() => { const n = [...document.querySelectorAll('.pin-spacer > *')].find(e => getComputedStyle(e).position === 'fixed'); return n ? Math.round(n.getBoundingClientRect().top) : null; });
   const antes = await caixa();
-  const link = await page.locator('.nav a[href="/sites"]').first().boundingBox();
+  const link = await page.locator('.nav a[href="/automacao"]').first().boundingBox();
   await page.mouse.move(link.x + 5, link.y + 5);
   await page.mouse.down();
   await page.waitForTimeout(120);

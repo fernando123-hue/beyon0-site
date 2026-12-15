@@ -83,7 +83,7 @@ test('páginas de venda: sem cidade e sem público escolhido (sindicato, federa�
 /* os números da Prova são de pesquisas recentes (dono, 2026-10-28: "precisam estar mais recentes... as outras são de
    2010 e 2011, isso é preocupante"): toda fonte diz o ano, e o ano é 2024 ou depois */
 test('Prova: toda fonte tem ano, e é de 2024 em diante', () => {
-  for (const arquivo of ['index.html', 'sites.html']) {
+  for (const arquivo of ['sites.html']) {   /* 15/12 (dono): a Prova saiu da home; fica em /sites */
     const html = readFileSync(new URL(arquivo, RAIZ), 'utf8');
     const fontes = [...html.matchAll(/<span class="prova__fonte">([^<]+)<\/span>/g)].map(m => limpar(m[1]));
     assert.ok(fontes.length >= 3, arquivo + ': esperava as 3 fontes da Prova');

@@ -108,7 +108,7 @@ test('A2 (ação reagir): o modelo manda "entra agendamento" e a tela não receb
 /* ---------- A3: o resumo fixo do Zero sem consultor ---------- */
 test('tom (dono, 03/12): os textos novos afirmam com firmeza e sem frase genérica', () => {
   const i = semComentarios(ler('index.html'));
-  assert.match(i.replace(/&nbsp;/g, ' '), /<p class="hero__sub">Criamos sites feitos para atrair, vender e pôr o seu atendimento em ordem\. Antes de pagar, você vê três modelos do seu\.<\/p>/);
+  assert.match(i.replace(/&nbsp;/g, ' '), /<p class="hero__sub">Criamos o site da sua empresa, do desenho à publicação\. Você escolhe entre três modelos\.<\/p>/);
   /* a vitrine que o dono escolheu em 10/12 (opção A) */
   assert.match(i, /<span class="giro__frase is-ativa">Tecnologia que traz o cliente e <em>organiza<\/em> o que vem depois\.<\/span>/);
   assert.match(i, /<span>Soluções digitais para empresas<\/span>/);
@@ -173,7 +173,7 @@ test('atendente em teste, versão sem o balão: a página, o resumo e o início 
     assert.match(h, /<meta name="description" content="Estamos preparando o teste de um atendente de IA no site da própria Beyon Zero\. Ele ainda não está à venda\."/, nome);
     assert.match(h, /href="\/orcamento"/, nome);
   }
-  assert.match(i.match(/<section[^>]*id="perdas"[\s\S]*?<\/section>/)[0], /<p class="lead">Estamos preparando o teste de um atendente de IA no nosso próprio(&nbsp;| )site\. Ele ainda não está à(&nbsp;| )venda: antes, precisa ser aprovado(&nbsp;| )aqui\.<\/p>/);
+  assert.doesNotMatch(i.match(/<section[^>]*id="perdas"[\s\S]*?<\/section>/)[0], /atendente de IA/, '15/12 (dono): a frase do atendente saiu de "O problema"');
   for (const h of [a, r]) assert.match(h, /ainda não está à(&nbsp;| )venda, e só entra depois de aprovado(&nbsp;| )aqui\./);
   if (!comBalao()) for (const p of PAGINAS_DO_SITE()) assert.doesNotMatch(semComentarios(ler(p)), JA_CONVERSA, p + ': diz que já dá para conversar sem o balão no ar');
 });
@@ -344,10 +344,8 @@ test('B2: o início mantém o trecho sobre o atendimento (3 linhas, 3 números c
   const perdas = h.match(/<section[^>]*id="perdas"[\s\S]*?<\/section>/)[0];
   assert.equal((perdas.match(/class="laudo__row"/g) || []).length, 3);
   assert.match(perdas, /Teste o seu WhatsApp hoje à noite\./);
-  const prova = h.match(/<section[^>]*id="prova"[\s\S]*?<\/section>/)[0];
-  assert.equal((prova.match(/class="prova__item"/g) || []).length, 3);
-  assert.equal((prova.match(/class="prova__fonte"/g) || []).length, 3);
-  assert.doesNotMatch(perdas + prova, /<a\b|<button\b|R\$|\bcontrate\b|\bcontratar\b/i, 'o trecho não tem botão, link de compra nem preço');
+  assert.doesNotMatch(h, /id="prova"/, '15/12 (dono, "sim às três"): a Prova saiu da início; fica em /sites');
+  assert.doesNotMatch(perdas, /<a\b|<button\b|R\$|\bcontrate\b|\bcontratar\b/i, 'o trecho não tem botão, link de compra nem preço');
   assert.doesNotMatch(h, /pequenos neg[óo]cios|\bPME/i);
 });
 
