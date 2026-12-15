@@ -23,7 +23,7 @@
    anúncio (js/ancoras.js marca html.via-anuncio a partir do gclid/utm). Os
    dados da conversa (o que a pessoa escreve) nunca passam por aqui.
 
-   O caminho principal (2026-10-09): o clique em "Monte seu orçamento" (todo
+   O caminho principal (2026-10-09): o clique em "Monte o seu site" (todo
    link para /orcamento) vira o evento 'orcamento_iniciar' no GA4, com o
    botão de origem. Não é conversão do Ads nem conta como contato: a pessoa
    ainda não falou com ninguém.

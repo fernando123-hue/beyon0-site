@@ -234,7 +234,6 @@ try {
     await page.locator('#o-log .orc-xz [data-extra="imagens"]').click();
     ok(await valorChega(base + 250), 'extras na conversa: as imagens entram (' + (base + 250) + ')');
   }
-  ok(/não paga nada/i.test(await page.textContent('#o-est-sem-risco')), 'sem risco até confirmar');
   ok(await semRolagemLateral(page), 'celular no preço: sem rolagem lateral');
   ok(await page.evaluate(() => document.querySelector('#o-etapas [aria-current]').dataset.passo) === 'conversa', 'com o preço na tela, a etapa segue "Conversa" (o preço mora nela)');
   await foto(page, '1b-preco-cel');

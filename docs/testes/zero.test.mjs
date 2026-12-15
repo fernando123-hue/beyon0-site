@@ -1424,7 +1424,7 @@ test('hospedagem e código: o Zero diz conta no nome do cliente e código do cli
     assert.doesNotMatch(html, /hospedado na conta da Beyon|Cloudflare, na conta da Beyon|numa conta no seu nome(:| que nós ajudamos a criar na entrega)|valor por mês escrito na proposta/, pag);
   }
   /* decisão do dono 14/11 noite: a conta passa ao cliente com o restante pago. 19/11 (a ordem nova): o site NÃO vai ao ar antes do restante, nem na conta da Beyon */
-  for (const pag of ['../../condicoes.html', '../../sites.html', '../../privacidade.html']) {
+  for (const pag of ['../../condicoes.html', '../../privacidade.html']) {   /* 15/12: /sites não fala mais de custo de hospedagem; o detalhe fica nas condições */
     const html = fs.readFileSync(new URL(pag, import.meta.url), 'utf8');
     assert.doesNotMatch(html, /vai ao ar (primeiro )?na (conta da Beyon|nossa conta)/, pag + ': o site não vai ao ar na conta da Beyon antes do restante');
     assert.match(html, /com o restante pago, (ele|o site) vai ao ar e passa para uma conta (da Cloudflare )?no seu nome/i, pag + ': com o restante pago, o site vai ao ar e passa ao cliente');

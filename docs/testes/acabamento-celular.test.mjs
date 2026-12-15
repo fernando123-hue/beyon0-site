@@ -42,9 +42,9 @@ test('início: os h2 de Serviços e Como funciona quebram por sentido', () => {
   assert.match(h, /<h2 id="metodo-titulo">Primeiro entendemos <span class="junto">o problema\.<\/span><br \/> Depois construímos\.<\/h2>/);
 });
 
-test('início: o h2 de Garantias não termina linha em "que" nem em "em" na tela estreita (a letra de 28 px mudava o equilíbrio a 347 a 359)', () => {
+test('início: o h2 de Princípios ("Como trabalhamos") quebra por sentido na tela estreita (15/12: era o de Garantias)', () => {
   const h = semComentarios(ler('index.html'));
-  assert.match(h, /<h2 id="garantias-titulo">Compromissos<br class="br-xs" \/> que valem<br class="br-xs" \/> em todo projeto\.<\/h2>/);
+  assert.match(h, /<h2 id="garantias-titulo">Como<br class="br-xs" \/> trabalhamos\.<\/h2>/);
 });
 
 test('título animado: a quebra escondida sai como comentário, não como <span> (com o <span> duas linhas subiam num bloco só)', () => {
@@ -57,7 +57,7 @@ test('título animado: a quebra escondida sai como comentário, não como <span>
 test('sites: fecho, pergunta do domínio e linha de cima quebram por sentido', () => {
   const h = semComentarios(ler('sites.html'));
   assert.match(h, /<h2 id="contato-titulo">Me conte<br \/> o que seu site<br \/> precisa <em data-palavras="resolver\|mostrar\|vender">resolver<\/em>\.<\/h2>/);
-  assert.match(h, /<span class="qa__q">Domínio e hospedagem:<br \/> quanto custa por&nbsp;mês e&nbsp;quem&nbsp;paga\?<\/span>/);   /* ("por mês" junto: o equilíbrio de linhas separava os dois a 375 e 390) */
+  assert.doesNotMatch(h, /Domínio e hospedagem/, '15/12: a pergunta de domínio e custo saiu de /sites (o detalhe fica em /condicoes)');
   assert.match(h, /<span>Criação de sites<span class="hero__sep"> · <\/span>institucional e landing page<\/span>/);
   assert.match(base(), /\.hero__sep \{ display: block; height: 0; overflow: hidden; \}/);
 });
