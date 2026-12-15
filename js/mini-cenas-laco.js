@@ -119,6 +119,7 @@
     var sim = algumVisivel();
     if (sim === naTela) return;
     naTela = sim;
+    B.cenasNaTela = sim;   /* quem nasce depois do aviso (js/mini.js, na carga tardia) lê o estado de agora */
     if (B.emit) B.emit('mini-cenas:na-tela', sim);
   }
 

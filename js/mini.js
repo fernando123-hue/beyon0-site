@@ -130,7 +130,7 @@
   /* o pulso do reator: só o pulinho (a festa e o encaixe mandam mais; parado de vez, nada) */
   B.on('pulso', function () { if (!B.reduced) batida = 1; });
   /* um mini só na tela: com os cartões vivos à vista (js/mini-cenas-laco.js avisa), este sai de cena */
-  var nosCartoes = false;
+  var nosCartoes = !!B.cenasNaTela;   /* o aviso pode ter saído antes deste script nascer (js/carga-tardia.js) */
   B.on('mini-cenas:na-tela', function (sim) { nosCartoes = !!sim; });
   var relogioMini = 0, espera = -1;   /* espera: s desde o último pulso de espera (−1: nenhum) */
   var giro = 0, giroV = 0.35;         /* o ângulo dos arcos, integrado: mudar a velocidade não salta o ângulo */
