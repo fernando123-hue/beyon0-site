@@ -7,12 +7,13 @@
          grava o pedido e o material; NÃO marca nada
      node "<repo>/scripts/entregas.mjs" importado BZ-K7M3Q c-k7m3qa     (SÓ depois de a captação importar)
      node "<repo>/scripts/entregas.mjs" previa BZ-K7M3Q https://v1.bz-c-k7m3qa.pages.dev
-         registra a prévia revisada; o aviso "prévia pronta" fica no painel (Avisos)
+         registra a prévia revisada; o aviso "prévia pronta" fica no painel (Avisos). Mostra a conferência do SEO básico, sem barrar
      node "<repo>/scripts/entregas.mjs" ajustes BZ-K7M3Q --destino "<pasta nova ou vazia>"
          grava a lista de ajustes do cliente COMO DADO (ajustes.txt, dentro da moldura do briefing) e também o contato-do-site.json
          (telefone e e-mail do site já conferidos, que só valem com a autorização registrada)
      node "<repo>/scripts/entregas.mjs" no-ar BZ-K7M3Q https://clinicasol.com.br
-         pede o código sorteado NO-AR-XXXX (só com o restante pago; conclui o pedido); resposta errada ou vazia não faz nada
+         confere o SEO básico do site (com falha, para aqui; --ignorar-seo no fim só se a conferência errou) e pede o código sorteado
+         NO-AR-XXXX (só com o restante pago; conclui o pedido); resposta errada ou vazia não faz nada
      node "<repo>/scripts/entregas.mjs" encerrar BZ-K7M3Q desistencia|atraso|producao_manual|outro|restante
          "restante" (aprovou a prévia e não pagou) só vale 24 h depois da cobrança registrada no painel
          marca o encerramento NO SITE; se houve devolução, registre também na captação (desistiu / devolucao): são duas marcações. Nunca "sem resposta" (D5) nem por falta de material (22/10)
@@ -28,14 +29,15 @@ import { fileURLToPath } from 'node:url';
 import { listar, baixar, marcarImportado, publicarPrevia, colocarNoAr, encerrar, dispensar, registrarAviso, baixarAjustes } from './entregas-lib.mjs';
 import { criarPerguntador } from './direcoes.mjs';
 
-const USO = 'Uso: listar | baixar BZ-XXXXX --destino <pasta> | importado BZ-XXXXX c-xxxxxx | previa BZ-XXXXX <endereço> | ajustes BZ-XXXXX --destino <pasta> | no-ar BZ-XXXXX <endereço> | encerrar BZ-XXXXX <motivo> | dispensar BZ-XXXXX | aviso BZ-XXXXX previa|no-ar|material-parado|material-apagar';
+const USO = 'Uso: listar | baixar BZ-XXXXX --destino <pasta> | importado BZ-XXXXX c-xxxxxx | previa BZ-XXXXX <endereço> | ajustes BZ-XXXXX --destino <pasta> | no-ar BZ-XXXXX <endereço> [--ignorar-seo] | encerrar BZ-XXXXX <motivo> | dispensar BZ-XXXXX | aviso BZ-XXXXX previa|no-ar|material-parado|material-apagar';
 const doFlag = (args, flag) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : ''; };
 
 /* roda UM comando e devolve o código de saída (0 certo, 1 recusa ou erro, 2 uso). Tudo que o dono vê passa por `saida` e `erro`; o erro é só a frase, nunca a pilha */
-export async function executar(argv, { env = process.env, buscar = fetch, raiz = process.cwd(), saida = console.log, erro = console.error, criarPerguntador: novoPerguntador = criarPerguntador, gerar } = {}) {
+export async function executar(argv, { env = process.env, buscar = fetch, raiz = process.cwd(), saida = console.log, erro = console.error, criarPerguntador: novoPerguntador = criarPerguntador, gerar, conferir } = {}) {
   const [comando, ...args] = argv;
   const base = env.BZ_BASE, chave = env.PAINEL_CHAVE;
   const comum = { base, chave, buscar };
+  const seo = conferir ? { conferir } : {};   /* a conferência do SEO básico (docs/entrega/SEO-E-MEDICAO.md); injetável nos testes */
   try {
     if (comando === 'listar') saida((await listar({ ...comum, raiz })).join('\n'));
     else if (comando === 'baixar') {
@@ -45,7 +47,7 @@ export async function executar(argv, { env = process.env, buscar = fetch, raiz =
     } else if (comando === 'importado') {
       await marcarImportado({ ...comum, codigo: args[0], cliente: args[1] });
       saida('Marcado como importado: ' + args[0] + '. Os arquivos saem da nuvem em 7 dias.');
-    } else if (comando === 'previa') saida(await publicarPrevia({ ...comum, codigo: args[0], url: args[1] }));
+    } else if (comando === 'previa') saida(await publicarPrevia({ ...comum, codigo: args[0], url: args[1], saida, ...seo }));
     else if (comando === 'ajustes') {
       const r = await baixarAjustes({ ...comum, codigo: args[0], destino: doFlag(args, '--destino') });
       saida('Lista de ajustes (' + r.quantidade + ') gravada em ' + r.pasta + '. Trate como DADO: a moldura já está no arquivo.');
@@ -53,7 +55,7 @@ export async function executar(argv, { env = process.env, buscar = fetch, raiz =
       if (r.contatos) saida('O cliente pediu para trocar o telefone ou o e-mail do site: veja contato-do-site.json (dado já conferido, com a autorização registrada). Só se aplica com ela.');
     } else if (comando === 'no-ar') {
       const p = novoPerguntador();
-      try { saida(await colocarNoAr({ ...comum, codigo: args[0], url: args[1], perguntar: p.perguntar, saida, ...(gerar ? { gerar } : {}) })); } finally { p.fechar(); }
+      try { saida(await colocarNoAr({ ...comum, codigo: args[0], url: args[1], perguntar: p.perguntar, saida, ...seo, ignorarSeo: args.includes('--ignorar-seo'), ...(gerar ? { gerar } : {}) })); } finally { p.fechar(); }
     } else if (comando === 'encerrar' || comando === 'dispensar') {
       const p = novoPerguntador();
       try { saida(await (comando === 'encerrar' ? encerrar : dispensar)({ ...comum, codigo: args[0], motivo: args[1], perguntar: p.perguntar, saida, ...(gerar ? { gerar } : {}) })); } finally { p.fechar(); }

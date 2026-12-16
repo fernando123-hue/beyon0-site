@@ -17,6 +17,7 @@ import { diaNoFuso, prazoVencido, diasCorridosDesde } from '../api/_material/pra
 import { LIMITES } from '../api/_entrega/alarmes.mjs';
 import { briefingDelimitado, REGRA_BRIEFING } from '../api/_vendas/gerador.mjs';
 import { pareceInjecao } from '../api/_vendas/seguranca.mjs';
+import { conferirPorEndereco, relatorio } from './conferir-seo-lib.mjs';
 import ESQ from '../js/orcamento-material-esquema.js';   /* a mesma regra do telefone e do e-mail do site (M3) */
 
 const CODIGO = /^BZ-[ACDEFGHJKMNPQRTUVWXY34679]{5}$/;
@@ -173,20 +174,40 @@ export async function marcarImportado({ base, chave, buscar = fetch, codigo, cli
   return painel(buscar, origem, chave, '/api/painel', { method: 'POST', body: JSON.stringify({ importado: codigo, cliente }) });
 }
 
-export async function publicarPrevia({ base, chave, buscar = fetch, codigo, url }) {
+/* (2026-12-16) a conferência do "SEO básico" (docs/entrega/SEO-E-MEDICAO.md) roda sozinha nos dois momentos: na prévia ela só AVISA (o que faltar
+   se corrige antes de ir ao ar; a prévia pode ter noindex); no no-ar ela BARRA, antes do código sorteado: com falha, o site não é marcado no ar.
+   `conferir` é injetável (os testes não vão à rede); o padrão busca o site com o fetch global, nunca com o `buscar` do painel (que leva a chave). */
+async function conferenciaSeo(conferir, url, previa, saida) {
+  let r;
+  try { r = await conferir({ url, previa }); } catch (e) { return { erro: 'Não consegui abrir o site para conferir o SEO básico (' + paraTerminal(e && e.message ? e.message : e, 200) + ').' }; }
+  const { falhas, avisos, linhas } = relatorio(r.achados);
+  saida('SEO básico' + (previa ? ' (prévia)' : '') + ': ' + (falhas.length ? falhas.length + ' falha(s)' : 'sem falha') + (avisos.length ? ', ' + avisos.length + ' aviso(s)' : '') + '.'
+    + (linhas.length ? '\n' + linhas.map(l => paraTerminal(l, 400)).join('\n') : ''));
+  return { falhas };
+}
+
+export async function publicarPrevia({ base, chave, buscar = fetch, codigo, url, conferir = conferirPorEndereco, saida = console.log }) {
   const { origem } = ambiente(base, chave); validarCodigo(codigo);
   if (!/^https:\/\//.test(String(url))) throw new Error('Diga o endereço da prévia (https://vN.bz-c-xxxxxx.pages.dev).');
+  const seo = await conferenciaSeo(conferir, url, true, saida);
+  if (seo.erro) saida(seo.erro);
   await acao(buscar, origem, chave, { previa: codigo, url });
-  return 'Prévia registrada. O cliente a vê na página dele; o aviso de "prévia pronta" está no painel (Avisos).';
+  return 'Prévia registrada. O cliente a vê na página dele; o aviso de "prévia pronta" está no painel (Avisos).'
+    + (seo.falhas && seo.falhas.length ? ' Corrija as falhas de SEO acima antes de ir ao ar: o no-ar não passa com elas.' : '');
 }
 /* pôr o site no ar (19/11: só com o restante pago) conclui o pedido: pede o código sorteado (NO-AR-XXXX), como o ENTREGAR-XXXX das direções */
-export async function colocarNoAr({ base, chave, buscar = fetch, codigo, url, perguntar, gerar = () => codigoAleatorio('NO-AR-'), saida = console.log }) {
+export async function colocarNoAr({ base, chave, buscar = fetch, codigo, url, perguntar, gerar = () => codigoAleatorio('NO-AR-'), saida = console.log, conferir = conferirPorEndereco, ignorarSeo = false }) {
   const { origem } = ambiente(base, chave); validarCodigo(codigo);
   if (!/^https:\/\//.test(String(url))) throw new Error('Diga o endereço do site (https://…).');
   saida(codigo + ' -> ' + paraTerminal(url, 300));   /* o dono lê o pedido e o endereço ANTES de digitar o código (o texto "acima" da pergunta) */
+  const seo = await conferenciaSeo(conferir, url, false, saida);
+  const problema = seo.erro || (seo.falhas.length ? 'O site ainda não cumpre o SEO básico (as falhas acima).' : '');
+  /* --ignorar-seo: para o falso positivo da conferência, decidido pelo dono; ela roda e aparece igual, só não barra */
+  if (problema && !ignorarSeo) throw new Error(problema + ' Corrija, publique e rode de novo (ou, se a conferência errou, repita com --ignorar-seo). Nada foi feito.');
+  if (problema) saida('SEO básico IGNORADO por decisão do dono (--ignorar-seo): ' + problema);
   if (!(await pedirConfirmacao(perguntar, gerar, 'pôr o site no ar e concluir o pedido'))) throw new Error('Não confirmado: nada foi feito.');
   await acao(buscar, origem, chave, { no_ar: codigo, url });
-  return 'No ar e pedido concluído. O aviso de "site no ar" está no painel (Avisos); depois, passe o site para a conta no nome do cliente.';
+  return 'No ar e pedido concluído. O aviso de "site no ar" está no painel (Avisos); depois, passe o site para a conta no nome do cliente e mande o passo a passo do Search Console e do GA4 (docs/entrega/SEO-E-MEDICAO.md §4).';
 }
 /* (B3) encerrar e dispensar não têm volta para o cliente: como o no-ar, o dono lê o pedido e a ação ANTES e digita o código sorteado (ENCERRAR-XXXX / DISPENSAR-XXXX). Resposta errada,
    vazia ou terminal fechado = nenhuma chamada ao servidor. O passo ATUAL do pedido não é consultado (seria uma chamada antes da confirmação): mostra-se a mudança de passo que a ação faz. */

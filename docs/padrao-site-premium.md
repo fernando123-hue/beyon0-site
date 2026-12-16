@@ -7,7 +7,9 @@ direções (o gerador, `api/_vendas/gerador.mjs`, e a fila manual, que usa o mes
 construção do site escolhido.
 
 A base já existia e continua: textos do negócio (nada genérico), zero invenção, celular primeiro, velocidade, SEO
-básico, acessibilidade, código e acessos no nome do cliente.
+básico, acessibilidade, código e acessos no nome do cliente. O "SEO básico e medição" (com as perguntas frequentes
+para as respostas com IA) está definido em `docs/entrega/SEO-E-MEDICAO.md` e é conferido sozinho no `previa` e no
+`no-ar` de `scripts/entregas.mjs`.
 
 ## 1. O teste dos 5 segundos (no gerador)
 

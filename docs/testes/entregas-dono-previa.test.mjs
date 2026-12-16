@@ -21,7 +21,9 @@ function falso(respostas = {}) {   /* respostas.padrao = { corpo, ok, status }: 
   };
   return { buscar, chamadas };
 }
-const comum = f => ({ base: BASE, chave: CHAVE, buscar: f.buscar });
+/* a conferência do SEO básico (scripts/conferir-seo-lib.mjs) não vai à rede nos testes: por padrão, site sem falha */
+const semFalha = async () => ({ achados: [] });
+const comum = f => ({ base: BASE, chave: CHAVE, buscar: f.buscar, conferir: semFalha });
 /* o dono que digita o código sorteado certo (gerar fixo para o teste) */
 const sim = codigo => ({ perguntar: async () => codigo, gerar: () => codigo, saida: () => {} });
 
@@ -235,7 +237,7 @@ test('ajustes: o selo de texto suspeito vale também quando o servidor não o tr
 function terminal(respostas, { env = { BZ_BASE: BASE, PAINEL_CHAVE: CHAVE }, resposta = '', gerar } = {}) {
   const f = falso(respostas), saida = [], erro = [];
   const deps = { env, buscar: f.buscar, raiz: RAIZ, saida: t => saida.push(t), erro: t => erro.push(t),
-    criarPerguntador: () => ({ perguntar: async () => resposta, fechar() {} }), ...(gerar ? { gerar } : {}) };
+    criarPerguntador: () => ({ perguntar: async () => resposta, fechar() {} }), conferir: semFalha, ...(gerar ? { gerar } : {}) };
   return { f, saida, erro, rodar: argv => executar(argv, deps) };
 }
 
@@ -382,4 +384,64 @@ test('revisão B: o pedido CONCLUÍDO lembra a passagem do site para a conta do 
   const comData = alertasDe(base({ passo: 'producao', bloqueada: true, bloqueada_desde: '2026-10-01T12:00:00-04:00' }), HOJE);
   assert.equal(comData.length, 1); assert.match(comData[0], /material do cliente é guardado por 60 dias/); assert.match(comData[0], /apagado a partir de 2026-11-30/);
   assert.doesNotMatch(alertasDe(base({ passo: 'producao', bloqueada: true }), HOJE)[0], /60 dias/, 'sem a data, não inventa');
+});
+
+/* ---------- (2026-12-16) o SEO básico conferido sozinho: barra o no-ar, só avisa na prévia ---------- */
+const comFalha = async ({ previa }) => ({ achados: [
+  { nivel: 'falha', id: 'descricao', pagina: 'https://clinicasol.com.br/', msg: 'sem <meta name="description">' },
+  { nivel: 'aviso', id: 'og', pagina: 'https://clinicasol.com.br/', msg: 'sem og:image' + (previa ? ' (prévia)' : '') }] });
+
+test('no-ar: com falha de SEO básico, para ANTES do código sorteado e não chama o painel; o dono vê as falhas', async () => {
+  const f = falso(); const saida = []; let perguntou = false;
+  await assert.rejects(colocarNoAr({ ...comum(f), conferir: comFalha, codigo: COD, url: 'https://clinicasol.com.br/', saida: t => saida.push(t), gerar: () => 'NO-AR-AB3D',
+    perguntar: async () => { perguntou = true; return 'NO-AR-AB3D'; } }), /SEO básico.*--ignorar-seo.*Nada foi feito/s);
+  assert.equal(perguntou, false, 'nem pergunta o código');
+  assert.equal(f.chamadas.length, 0);
+  assert.match(saida.join('\n'), /FALHA https:\/\/clinicasol\.com\.br\/  sem <meta name="description">/);
+});
+
+test('no-ar: site que não abre (a conferência lança) também para, com a frase e sem pilha', async () => {
+  const f = falso();
+  const caiu = async () => { throw new Error('getaddrinfo ENOTFOUND clinicasol.com.br'); };
+  await assert.rejects(colocarNoAr({ ...comum(f), conferir: caiu, codigo: COD, url: 'https://clinicasol.com.br/', ...sim('NO-AR-AB3D') }), /Não consegui abrir o site.*ENOTFOUND.*Nada foi feito/s);
+  assert.equal(f.chamadas.length, 0);
+});
+
+test('no-ar: só avisos não barram; a conferência recebe o endereço do site e previa=false', async () => {
+  const f = falso(); const vistos = [];
+  const soAviso = async a => { vistos.push(a); return { achados: [{ nivel: 'aviso', id: 'og', pagina: a.url, msg: 'sem og:image' }] }; };
+  const r = await colocarNoAr({ ...comum(f), conferir: soAviso, codigo: COD, url: 'https://clinicasol.com.br/', ...sim('NO-AR-AB3D') });
+  assert.deepEqual(vistos, [{ url: 'https://clinicasol.com.br/', previa: false }]);
+  assert.deepEqual(f.chamadas[0].corpo, { no_ar: COD, url: 'https://clinicasol.com.br/' });
+  assert.match(r, /Search Console/);
+});
+
+test('previa: a conferência roda em modo prévia e só AVISA; a prévia é registrada mesmo com falha ou site fora', async () => {
+  const f = falso(); const saida = []; const vistos = [];
+  const r = await publicarPrevia({ ...comum(f), conferir: async a => { vistos.push(a); return comFalha(a); }, codigo: COD, url: 'https://v1.bz-c-k7m3qa.pages.dev', saida: t => saida.push(t) });
+  assert.deepEqual(vistos, [{ url: 'https://v1.bz-c-k7m3qa.pages.dev', previa: true }]);
+  assert.deepEqual(f.chamadas.map(c => Object.keys(c.corpo)[0]), ['previa']);
+  assert.match(saida.join('\n'), /SEO básico \(prévia\): 1 falha/);
+  assert.match(r, /o no-ar não passa com elas/);
+  const g = falso(); const s2 = [];
+  await publicarPrevia({ ...comum(g), conferir: async () => { throw new Error('timeout'); }, codigo: COD, url: 'https://v1.bz-c-k7m3qa.pages.dev', saida: t => s2.push(t) });
+  assert.equal(g.chamadas.length, 1); assert.match(s2.join('\n'), /Não consegui abrir/);
+});
+
+test('CLI: no-ar com falha de SEO sai com 1 e mostra as falhas; a conferência do terminal é a injetada', async () => {
+  const t = terminal({}, { resposta: 'NO-AR-AB3D', gerar: () => 'NO-AR-AB3D' });
+  const deps = { env: { BZ_BASE: BASE, PAINEL_CHAVE: CHAVE }, buscar: t.f.buscar, raiz: RAIZ, saida: x => t.saida.push(x), erro: x => t.erro.push(x),
+    criarPerguntador: () => ({ perguntar: async () => 'NO-AR-AB3D', fechar() {} }), gerar: () => 'NO-AR-AB3D', conferir: comFalha };
+  assert.equal(await executar(['no-ar', COD, 'https://clinicasol.com.br'], deps), 1);
+  assert.match(t.saida.join('\n'), /FALHA/); assert.match(t.erro.join('\n'), /SEO básico/);
+  assert.equal(t.f.chamadas.length, 0);
+});
+
+test('no-ar --ignorar-seo: a conferência roda e aparece, a falha não barra e a saída diz que foi ignorada', async () => {
+  const t = terminal({}, { resposta: 'NO-AR-AB3D', gerar: () => 'NO-AR-AB3D' });
+  const deps = { env: { BZ_BASE: BASE, PAINEL_CHAVE: CHAVE }, buscar: t.f.buscar, raiz: RAIZ, saida: x => t.saida.push(x), erro: x => t.erro.push(x),
+    criarPerguntador: () => ({ perguntar: async () => 'NO-AR-AB3D', fechar() {} }), gerar: () => 'NO-AR-AB3D', conferir: comFalha };
+  assert.equal(await executar(['no-ar', COD, 'https://clinicasol.com.br', '--ignorar-seo'], deps), 0);
+  assert.match(t.saida.join('\n'), /FALHA[\s\S]*IGNORADO por decisão do dono/);
+  assert.deepEqual(t.f.chamadas[0].corpo, { no_ar: COD, url: 'https://clinicasol.com.br' });
 });
