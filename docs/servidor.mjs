@@ -42,6 +42,8 @@ if (process.env.BZ_PLANTA_LOCAL !== 'desligada') process.env.BZ_PLANTA = 'ligada
 if (process.env.BZ_CHAT_LIMPO_LOCAL === 'ligada') process.env.BZ_CHAT_LIMPO = 'ligado'; else delete process.env.BZ_CHAT_LIMPO;
 /* os modelos e os ajustes na conversa (parte 2): só com o chat limpo; BZ_CHAT_MODELOS_LOCAL=ligada liga */
 if (process.env.BZ_CHAT_MODELOS_LOCAL === 'ligada') process.env.BZ_CHAT_MODELOS = 'ligado'; else delete process.env.BZ_CHAT_MODELOS;
+/* o resumo e o pagamento na conversa (parte 3): só com os modelos na conversa; BZ_CHAT_RESUMO_LOCAL=ligada liga */
+if (process.env.BZ_CHAT_RESUMO_LOCAL === 'ligada') process.env.BZ_CHAT_RESUMO = 'ligado'; else delete process.env.BZ_CHAT_RESUMO;
 delete process.env.SUPABASE_URL;    /* (teste local nunca grava no banco de produção) */
 delete process.env.SUPABASE_CHAVE_SECRETA;
 delete process.env.SUPABASE_CHAVE_PUBLICA;

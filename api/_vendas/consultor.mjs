@@ -431,6 +431,8 @@ export const fluxoConversa = briefing => !!(briefing && briefing.fluxo_conversa 
 export const chatLimpoLigado = env => !!env && env.BZ_CHAT_LIMPO === 'ligado';
 /* (orçamento no chat, parte 2) os modelos e os ajustes DENTRO da conversa: só com o chat limpo e o consultor; desligada, a página é a de hoje */
 export const chatModelosLigado = env => !!env && env.BZ_CHAT_MODELOS === 'ligado';
+/* (parte 3) o resumo e o pagamento dentro da conversa: só a palavra "ligado" liga; o servidor só a repassa à página com os modelos na conversa também */
+export const chatResumoLigado = env => !!env && env.BZ_CHAT_RESUMO === 'ligado';
 /* o caso entendido: o negócio, um objetivo e a situação de hoje (como os clientes chegam ou o que trava; vale até "não sei") */
 export function casoEntendido(briefing) {
   const b = briefing || {}, s = b.situacao_atual || {};

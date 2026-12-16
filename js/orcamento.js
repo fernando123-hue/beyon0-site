@@ -51,8 +51,10 @@
   /* (orçamento no chat, parte 1, spec 2026-12-10) o chat limpo: com a chave e o consultor, só a conversa (sem botões, barra de etapas nem radar).
      A classe fica enquanto houver consultor; "Seguir tocando" a tira e devolve tudo */
   var chatLimpo = false;
-  var chatModelos = false;   /* (parte 2) os modelos e os ajustes DENTRO da conversa: só com o chat limpo e a chave BZ_CHAT_MODELOS (js/orcamento-na-conversa.js) */
-  var configPronta = API.sessaoConfig().then(function (cfg) { temConsultor = !!(cfg && cfg.consultor); chatLimpo = temConsultor && !!(cfg && cfg.chat_limpo === true); chatModelos = chatLimpo && cfg.chat_modelos === true; }, function () { temConsultor = false; chatLimpo = false; chatModelos = false; })
+  var chatModelos = false, chatResumo = false;   /* (parte 2) os modelos e os ajustes DENTRO da conversa: só com o chat limpo e a chave BZ_CHAT_MODELOS (js/orcamento-na-conversa.js) */
+  /* o que vai para dentro da conversa: 0 nada, 1 modelos e ajustes (parte 2), 2 e também o resumo e o pagamento (parte 3) */
+  function nivelNaConversa() { return chatModelos ? (chatResumo ? 2 : 1) : 0; }
+  var configPronta = API.sessaoConfig().then(function (cfg) { temConsultor = !!(cfg && cfg.consultor); chatLimpo = temConsultor && !!(cfg && cfg.chat_limpo === true); chatModelos = chatLimpo && cfg.chat_modelos === true; chatResumo = chatModelos && cfg.chat_resumo === true; }, function () { temConsultor = false; chatLimpo = false; chatModelos = false; chatResumo = false; })
     .then(function () {
       Toques.configurar({ consultor: temConsultor, chatLimpo: chatLimpo });
       verConversa();
@@ -88,7 +90,7 @@
       diagNaConversa = null;
     }
     if (window.BZExtrasZero && typeof window.BZExtrasZero.arrumar === 'function') window.BZExtrasZero.arrumar();
-    if (window.BZNaConversa) window.BZNaConversa.atualizar(limpo && chatModelos);   /* (parte 2) "Seguir tocando" derruba o chat limpo: os blocos voltam ao lugar */
+    if (window.BZNaConversa) window.BZNaConversa.atualizar(limpo ? nivelNaConversa() : 0);   /* (parte 2) "Seguir tocando" derruba o chat limpo: os blocos voltam ao lugar */
   }
   function verConversa() {
     var aberta = !E || CONVERSA_ABERTA.indexOf(E.conversa.etapa) >= 0;
@@ -1046,7 +1048,6 @@
     direcoes();
     mostrar('o-ajustes', (et === 'escolhida' || et === 'alteracoes') && !descartado());
     ajustes.atualizar(E);
-    if (window.BZNaConversa) window.BZNaConversa.atualizar(limpoAtivo() && chatModelos);   /* (parte 2) o lugar dos blocos de modelos e de ajustes; sem o módulo ou sem a chave, nada muda */
     var temProposta = !!(E.proposta && et === 'escopo');
     mostrar('o-escopo', temProposta);
     if (temProposta && mudou('escopo', E.proposta.escopo)) $('o-esc-texto').textContent = E.proposta.escopo;
@@ -1054,6 +1055,8 @@
     if (et === 'aguardando_pagamento' && $('o-pagamento').hidden) delete assinaturas.pagamento;   /* (reapareceu: a tela de pagamento confere de novo, inclusive a configuração) */
     mostrar('o-pagamento', et === 'aguardando_pagamento');
     mostrar('o-antes', temProposta || et === 'aguardando_pagamento');   /* (PR 3b-1) as perguntas antes de pagar: no resumo e na entrada */
+    /* (partes 2 e 3) o lugar dos blocos de modelos, ajustes, resumo e pagamento: DEPOIS de todos os `mostrar` acima (o módulo só leva o bloco que já está à vista); sem o módulo ou sem a chave, nada muda */
+    if (window.BZNaConversa) window.BZNaConversa.atualizar(limpoAtivo() ? nivelNaConversa() : 0);
     if (et === 'aguardando_pagamento') { viuAguardando = true; pagamento(); }
     var pronto = et === 'em_producao', chegou = pronto && $('o-pronto').hidden && viuAguardando;
     mostrar('o-pronto', pronto);
