@@ -1,5 +1,7 @@
 /* O QUE SOBE COMO ASSET (cloudflare/montar-publico.mjs): lista de permissão, com paridade com o que a Vercel serve hoje.
    npm run testar */
+/* a conferência de SEO que entregamos ao cliente, e o nosso site passando nela (docs/entrega/SEO-E-MEDICAO.md) */
+import './conferir-seo.test.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
