@@ -14,11 +14,16 @@ test('o título do fecho tem as duas partes da 1ª frase presas por sentido', ()
   assert.match(h2, /<span class="h2-frase">Nós&nbsp;dizemos /);
 });
 
-test('cada parte fica numa linha só e o título não tem largura máxima em ch', () => {
+test('cada parte fica numa linha só e só o título da home perde a largura máxima em ch (o de /sites segue como estava)', () => {
   assert.match(css, /\.conversa h2 \.h2-parte \{ display: block; white-space: nowrap; \}/);
-  assert.match(css, /\.conversa h2 \{ max-width: none; \}/);
+  assert.match(css, /#conversa-titulo \{ max-width: none; \}/);
 });
 
 test('no celular a fonte encolhe o bastante para "precisa acontecer." caber sem cortar', () => {
-  assert.match(css, /@media \(max-width: 860px\) \{ \.conversa h2 \{ font-size: min\(var\(--fs-d2\), calc\(\(100vw - 2\.5rem\) \/ 8\.7\)\); \} \}/);
+  assert.match(css, /@media \(max-width: 860px\) \{ #conversa-titulo \{ font-size: min\(var\(--fs-d2\), calc\(\(100vw - 2\.5rem\) \/ 8\.7\)\); \} \}/);
+});
+
+test("as regras novas não atingem o título do fecho de /sites", () => {
+  assert.doesNotMatch(css, /\.conversa h2 \{ max-width: none/);
+  assert.doesNotMatch(css, /\.conversa h2 \{ font-size: min\(var/);
 });
