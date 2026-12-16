@@ -31,6 +31,10 @@ function criarCtx(e) {
     gain: param(1), frequency: param(440), detune: param(0), Q: param(1), pan: param(0), type: '', buffer: null, curve: null, oversample: 'none'
   });
   for (const m of ['createGain', 'createOscillator', 'createBiquadFilter', 'createBufferSource', 'createConvolver', 'createStereoPanner', 'createWaveShaper']) ctx[m] = no;
+  ctx.convolvers = 0; ctx.buffers = 0;
+  ctx.createConvolver = () => { if (e.falhaConvolver) throw new Error('sem memória'); ctx.convolvers++; return no(); };
+  const criarBuf = ctx.createBuffer;
+  ctx.createBuffer = (ch, n) => { ctx.buffers++; return criarBuf(ch, n); };
   ctx.destination = no();
   e.contextos.push(ctx);
   return ctx;
@@ -82,11 +86,14 @@ function navegador(op) {
     }
   };
   e.disparar = (tipo, ev) => { (e.ouv[tipo] || []).forEach(f => f(Object.assign({ type: tipo }, ev))); };
-  e.gesto = alvo => {
+  e.gestoSeco = alvo => {
     e.navigator.userActivation.isActive = e.navigator.userActivation.hasBeenActive = true;
     e.disparar('pointerdown', { target: alvo || e.link, pointerType: 'mouse' });
     e.navigator.userActivation.isActive = false;
   };
+  /* (as etapas do áudio são tarefas de 0 ms: 20 ms de relógio as soltam) */
+  e.etapas = () => e.andar(e.t + 0.02);
+  e.gesto = alvo => { e.gestoSeco(alvo); e.etapas(); };
   e.clicar = alvo => { e.navigator.userActivation.isActive = true; e.disparar('click', { target: alvo }); e.navigator.userActivation.isActive = false; };
   /* o botão de som: o ouvinte dele, com gesto */
   e.alternar = () => { e.navigator.userActivation.isActive = true; (e.botaoSom.ouv.click || []).forEach(f => f({ target: e.botaoSom })); e.navigator.userActivation.isActive = false; };
@@ -365,4 +372,112 @@ test('chegando com o som vivo: depois do pouso, a rede de 3 s não acorda de nov
   e.B.emit('passagem:chegou');
   e.andar(5);
   assert.equal(e.contextos.length, 1, 'contextos: ' + e.contextos.length);
+});
+
+/* O ÁUDIO NASCE EM ETAPAS (dono, 2026-12-16: "a transição ainda trava um pouco"). Medido com CPU 4x mais lenta: criar o
+   contexto, o fundo, os buffers e o eco numa tarefa só parava a página 100 a 150 ms (75 a 103 ms no Chrome do dono),
+   no 1º toque (o próprio clique do link) e no pouso da travessia. Agora o gesto cria só o contexto e o mestre; o fundo, os
+   buffers e o motor vêm em tarefas seguintes. A voz pedida nesse meio tempo espera o motor. */
+test('o gesto cria só o contexto: o eco do motor (convolver) chega numa tarefa seguinte', () => {
+  const e = navegador({ desktop: true });
+  e.gestoSeco();
+  assert.equal(e.contextos.length, 1, 'o gesto não acordou o som');
+  assert.equal(e.contextos[0].convolvers, 0, 'o motor nasceu junto com o contexto, na mesma tarefa');
+  e.etapas();
+  assert.equal(e.contextos[0].convolvers, 1, 'o motor não chegou nas etapas');
+});
+
+test('cada etapa do áudio é uma tarefa só: fundo, buffers e motor não nascem juntos', () => {
+  const e = navegador({ desktop: true });
+  e.gestoSeco();
+  const ctx = e.contextos[0];
+  const marcas = [];
+  let ultimo = ctx.inicios;
+  for (let i = 0; i < 12 && ctx.convolvers === 0; i++) {
+    e.andar(e.t + 0.005);
+    if (ctx.inicios !== ultimo) { marcas.push(ctx.inicios - ultimo); ultimo = ctx.inicios; }
+  }
+  assert.ok(marcas.length >= 1, 'o fundo não soltou osciladores numa etapa própria');
+  assert.equal(ctx.convolvers, 1, 'o motor demorou demais');
+  /* os buffers (ruído e eco, o mais caro de gerar) nascem numa etapa antes do motor, não junto com ele */
+  const e2 = navegador({ desktop: true });
+  e2.gestoSeco();
+  const c2 = e2.contextos[0];
+  let buffersAntesDoConvolver = -1;
+  for (let i = 0; i < 12 && c2.convolvers === 0; i++) { e2.andar(e2.t + 0.005); if (c2.convolvers === 0) buffersAntesDoConvolver = c2.buffers; }
+  assert.ok(buffersAntesDoConvolver >= 2, 'os buffers do motor não nasceram antes da etapa do motor: ' + buffersAntesDoConvolver);
+});
+
+test('a voz pedida antes de o motor ficar pronto espera e toca quando ele chega', () => {
+  const e = navegador({ desktop: true });
+  e.gestoSeco();
+  e.passar(e.card);
+  assert.equal(e.vozes().card || 0, 0, 'tocou antes de o motor existir');
+  e.etapas();
+  assert.equal(e.vozes().card, 1, 'a voz que esperou o motor se perdeu');
+});
+
+test('a voz que esperou o motor mais de 1,5 s não toca atrasada (o gesto já passou)', () => {
+  const e = navegador({ desktop: true });
+  e.gestoSeco();
+  e.passar(e.card);
+  e.t += 2;   /* o relógio passou sem as etapas rodarem (aba parada) */
+  e.etapas();
+  assert.equal(e.vozes().card || 0, 0, 'tocou com 2 s de atraso');
+});
+
+test('chegando pela travessia: o pouso espera o motor e toca nas etapas, o contexto ainda nasce no pouso', () => {
+  const e = chegandoComSom();
+  e.andar(0.9);
+  e.classes.delete('passagem-chega');
+  e.B.emit('passagem:chegou');
+  assert.equal(e.contextos.length, 1, 'o áudio não nasceu no pouso');
+  assert.equal(e.contextos[0].convolvers, 0, 'o motor nasceu na mesma tarefa do pouso');
+  assert.equal(e.vozes().pouso || 0, 0, 'o pouso tocou sem motor');
+  e.andar(1.2);
+  assert.equal(e.vozes().pouso, 1, 'o pouso não tocou depois das etapas: ' + JSON.stringify(e.vozes()));
+});
+
+test('desligar o som no meio das etapas não quebra: nenhuma voz toca e o motor termina quieto', () => {
+  const e = navegador({ desktop: true });
+  e.gestoSeco();
+  e.passar(e.card);   /* a voz entra na fila */
+  e.alternar();   /* desliga antes de o motor existir */
+  e.etapas();
+  assert.equal(e.vozes().card || 0, 0, 'tocou com o som desligado');
+  assert.equal(e.contextos[0].convolvers, 1, 'o motor não terminou quieto');
+});
+
+test('desligar e religar antes do motor: a voz velha da fila não toca depois do religar', () => {
+  const e = navegador({ desktop: true });
+  e.gestoSeco();
+  e.passar(e.card);
+  e.alternar();   /* desliga */
+  e.alternar();   /* religa, ainda antes das etapas */
+  e.etapas();
+  assert.equal(e.vozes().card || 0, 0, 'a voz velha tocou depois do religar');
+});
+
+test('uma etapa que falha (sem memória): o áudio desiste quieto, sem erro nos timers, e não tenta de novo', () => {
+  const e = navegador({ desktop: true });
+  e.falhaConvolver = true;
+  e.gestoSeco();
+  e.passar(e.card);
+  assert.doesNotThrow(() => e.andar(e.t + 15), 'timer ou ouvinte achou o contexto nulo');
+  assert.equal(e.vozes().card || 0, 0, 'tocou sem motor');
+  const antes = e.contextos.length;
+  e.gesto();
+  assert.equal(e.contextos.length, antes, 'tentou criar outro contexto depois de desistir');
+});
+
+test('uma voz da fila com defeito não derruba o áudio nem as outras vozes', () => {
+  const e = navegador({ desktop: true });
+  e.gestoSeco();
+  e.passar(e.card);
+  e.card.getBoundingClientRect = () => { throw new Error('elemento removido'); };
+  e.passar(e.card);
+  e.etapas();
+  e.passar(e.link);
+  assert.ok(e.contextos[0].convolvers === 1, 'o motor não nasceu');
+  assert.doesNotThrow(() => e.clicar(e.link), 'o áudio caiu junto com a voz defeituosa');
 });
