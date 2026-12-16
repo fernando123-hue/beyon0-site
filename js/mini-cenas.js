@@ -64,6 +64,28 @@
     }, { rootMargin: PERTO });
     Array.prototype.forEach.call(alvos, function (el) { io.observe(el); });
   }
-  if (document.readyState === 'complete') vigiar();
-  else window.addEventListener('load', vigiar);
+  /* ADIANTAR (medido a 4x de CPU lenta e 4G lento: 2,7 s da seção chegar perto até a cena montar; com isto, 0,25 s): os
+     arquivos vêm um depois do outro, então depois da carga, em momentos ociosos e um por vez, o motor já é carregado (só
+     define funções; montar() espera a seção). Sem economia de dados e sem 2G, nada muda. */
+  function adiantar() {
+    var rede = navigator.connection;
+    if (rede && (rede.saveData || /(^|-)2g$/.test(rede.effectiveType || ''))) return;
+    /* grupo por grupo, cada um na sua ordem (um arquivo depende do anterior) */
+    var fila = [], grupos = {};
+    Array.prototype.forEach.call(alvos, function (el) {
+      var nome = el.getAttribute('data-mini-cenas');
+      if (GRUPOS[nome] && !grupos[nome]) { grupos[nome] = 1; fila = fila.concat(GRUPOS[nome]); }
+    });
+    (function proximo() {
+      var u = fila.shift();
+      if (!u) return;
+      if (chegou[u] || naFila[u]) { proximo(); return; }   /* (a seção já chegou e pediu este arquivo) */
+      um(u, function () { aoOcioso(proximo); });
+    })();
+  }
+  function aoOcioso(f) { if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 5000 }); else setTimeout(f, 3000); }
+  function depoisDaCarga() { vigiar(); aoOcioso(adiantar); }
+
+  if (document.readyState === 'complete') depoisDaCarga();
+  else window.addEventListener('load', depoisDaCarga);
 })();

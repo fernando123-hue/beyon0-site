@@ -25,7 +25,7 @@ test('arquivos: cada pedaço do motor existe, tem no máximo 800 linhas e está 
 });
 
 test('carregador: pequeno, e sem seção marcada na página não pede nada nem observa nada', () => {
-  assert.ok(Buffer.byteLength(ler('js/mini-cenas.js')) < 3500, 'o carregador cresceu: ele é o único que pode entrar na abertura');
+  assert.ok(Buffer.byteLength(ler('js/mini-cenas.js')) < 4500, 'o carregador cresceu: ele é o único que pode entrar na abertura (15/12: +1,4 KB do adiantar, que carrega o motor no ocioso)');
   const m = mundo();
   m.rodar('js/mini-cenas.js');
   assert.equal(m.scripts.length, 0);
@@ -220,4 +220,13 @@ test('movimento aprovado: os tempos e as molas da prévia r10 não mudaram', () 
 test('abertura: nenhuma página pede os pedaços do motor no HTML (só o carregador pode entrar)', () => {
   for (const pagina of fs.readdirSync(RAIZ).filter((a) => a.endsWith('.html')))
     assert.doesNotMatch(ler(pagina), /js\/mini-cenas-/, pagina + ': o motor entra só sob demanda');
+});
+
+test("carregador: adianta o motor no ocioso, grupo por grupo na ordem, sem economia de dados nem 2G", () => {
+  const c = ler("js/mini-cenas.js");
+  assert.match(c, /function adiantar\(\)/);
+  assert.match(c, /saveData/);
+  assert.match(c, /2g/);
+  assert.match(c, /requestIdleCallback/);
+  assert.match(c, /fila = fila\.concat\(GRUPOS\[nome\]\)/, "cada grupo na própria ordem");
 });
