@@ -122,6 +122,14 @@
     });
   }
 
+  var TETO_COMPILAR = 3000;   /* ms */
+  function compilarEmSegundoPlano(c) {
+    return new Promise(function (ok) {
+      var fim = setTimeout(ok, TETO_COMPILAR);
+      var pronto = function () { clearTimeout(fim); ok(); };
+      try { c.preparar().then(pronto, pronto); } catch (e) { pronto(); }
+    });
+  }
   function carregar() {
     /* WebGL de verdade (GPU)? Testado no próprio canvas ANTES de baixar o
        three: quem não tem não paga os bytes, e o three nunca tenta um
@@ -133,18 +141,24 @@
     Promise.all([import('/js/nucleo/cena.js'), import('/js/nucleo/gesto.js')]).then(function (mods) {
       cena = mods[0].criarCena(canvas, gl, { celular: celular });
       if (!cena) { B.nucleoEstado = 'sem'; return; }
-      B.nucleoEstado = 'pronto';
-      gesto = mods[1].criarGesto(cena, canvas, hero, { fino: ponteiroFino, ouvir: ouvir });
-      /* o primeiro quadro desenha ANTES de o desenho em CSS sair: se algo
-         falhar aqui, o CSS continua lá */
-      if (B.reduced) pararMontado(); else cena.desenhar(estado);
-      html.classList.add('tem-nucleo');
-      esperarArte();
-      medirCaixa();
-      observar();
-      ligarEventos();
-      B.add('nucleo', quadro);
-      B.iniciar();
+      /* os shaders compilam em segundo plano ANTES do primeiro desenho. Sem isso o 1º quadro esperava o compilador da
+         placa de vídeo com a página parada (medido a 4x de CPU lenta, 15/12: um quadro de ~500 ms, em cima da entrada
+         do hero). Teto de TETO_COMPILAR: se o navegador não responder, segue como antes. */
+      return compilarEmSegundoPlano(cena).then(function () {
+        if (!cena) return;   /* (desistiu durante a compilação) */
+        B.nucleoEstado = 'pronto';
+        gesto = mods[1].criarGesto(cena, canvas, hero, { fino: ponteiroFino, ouvir: ouvir });
+        /* o primeiro quadro desenha ANTES de o desenho em CSS sair: se algo
+           falhar aqui, o CSS continua lá */
+        if (B.reduced) pararMontado(); else cena.desenhar(estado);
+        html.classList.add('tem-nucleo');
+        esperarArte();
+        medirCaixa();
+        observar();
+        ligarEventos();
+        B.add('nucleo', quadro);
+        B.iniciar();
+      });
     }).catch(function () { desistir(); });
   }
 

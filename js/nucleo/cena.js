@@ -99,6 +99,12 @@ export function criarCena(canvas, gl, { celular = false } = {}) {
     return null;
   }
 
+  /* compila os programas da cena sem bloquear (KHR_parallel_shader_compile): quem chama espera a promessa e só então desenha */
+  function preparar() {
+    if (typeof renderer.compileAsync !== 'function') return Promise.resolve();
+    return renderer.compileAsync(cena, camera).catch(function () {});
+  }
+
   function desenhar(estado) {
     esfera.atualizar(estado);
     renderer.render(cena, camera);
@@ -155,5 +161,5 @@ export function criarCena(canvas, gl, { celular = false } = {}) {
   const UNIDADES_NA_ALTURA = 2 * Math.tan((SPEC.camera.fov * Math.PI) / 360) * SPEC.camera.z;
   function pose() { const p = esfera.pose(); p.altura = UNIDADES_NA_ALTURA; p.camera = SPEC.camera.z; return p; }
 
-  return { medir, desenhar, projetar, pose, baixarResolucao, ajustarDpr, desmontar, info, tingir };
+  return { medir, preparar, desenhar, projetar, pose, baixarResolucao, ajustarDpr, desmontar, info, tingir };
 }
