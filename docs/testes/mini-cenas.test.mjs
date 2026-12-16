@@ -25,7 +25,7 @@ test('arquivos: cada pedaço do motor existe, tem no máximo 800 linhas e está 
 });
 
 test('carregador: pequeno, e sem seção marcada na página não pede nada nem observa nada', () => {
-  assert.ok(Buffer.byteLength(ler('js/mini-cenas.js')) < 3500, 'o carregador cresceu: ele é o único que pode entrar na abertura');
+  assert.ok(Buffer.byteLength(ler('js/mini-cenas.js')) < 5200, 'o carregador cresceu: ele é o único que pode entrar na abertura (15/12: +2 KB do adiantar, que carrega o motor no ocioso)');
   const m = mundo();
   m.rodar('js/mini-cenas.js');
   assert.equal(m.scripts.length, 0);
@@ -220,4 +220,62 @@ test('movimento aprovado: os tempos e as molas da prévia r10 não mudaram', () 
 test('abertura: nenhuma página pede os pedaços do motor no HTML (só o carregador pode entrar)', () => {
   for (const pagina of fs.readdirSync(RAIZ).filter((a) => a.endsWith('.html')))
     assert.doesNotMatch(ler(pagina), /js\/mini-cenas-/, pagina + ': o motor entra só sob demanda');
+});
+
+/* o ADIANTAR (15/12): depois da carga, no ocioso, o motor carrega arquivo por arquivo; montar() segue esperando a seção */
+function comAdiantar({ falhaEm = -1, rede = undefined, comIdle = false } = {}) {
+  const m = mundo();
+  const alvo = no('div', '', [0, 3000, 390, 900]);
+  alvo.setAttribute('data-mini-cenas', 'palco');
+  m.w.document.querySelectorAll = (s) => (s === '[data-mini-cenas]' ? [alvo] : []);
+  const agenda = [];
+  m.w.setTimeout = (f, ms) => { agenda.push({ f, ms }); return agenda.length; };
+  if (rede) m.w.navigator = { connection: rede };
+  if (comIdle) m.w.requestIdleCallback = (f) => agenda.push({ f, ms: 0 });
+  m.rodar('js/mini-cenas.js');
+  const passo = () => { const a = agenda.shift(); if (a) a.f(); return !!a; };
+  return { m, alvo, agenda, passo };
+}
+
+test('adiantar: no ocioso carrega o grupo inteiro, um arquivo por vez e na ordem, sem montar nada', () => {
+  const { m, passo } = comAdiantar();
+  const lista = gruposDoCarregador().palco;
+  assert.equal(m.scripts.length, 0, 'nada antes do ocioso');
+  passo();
+  for (let i = 0; i < lista.length; i++) {
+    assert.equal(m.scripts.length, i + 1, 'um por vez');
+    assert.equal(m.scripts[i].src, lista[i], 'na ordem do grupo');
+    m.scripts[i].onload();
+    passo();
+  }
+  assert.equal(m.scripts.length, lista.length);
+});
+
+test('adiantar: sem requestIdleCallback (Safari) a espera entre arquivos é curta, só a 1ª é de 3 s', () => {
+  const { m, agenda } = comAdiantar();
+  assert.equal(agenda[0].ms, 3000);
+  agenda.shift().f();
+  m.scripts[0].onload();
+  assert.equal(agenda[0].ms, 400);
+});
+
+test('adiantar: um arquivo que falha para o resto do grupo (o dependente quebraria) e a seção tenta de novo ao chegar', () => {
+  const { m, alvo, passo } = comAdiantar();
+  const lista = gruposDoCarregador().palco;
+  passo();
+  m.scripts[0].onerror();
+  assert.equal(passo(), false, 'nada mais agendado depois da falha');
+  assert.equal(m.scripts.length, 1, 'o 2º arquivo não foi pedido');
+  const [io] = m.observados;
+  io.cb([{ target: alvo, isIntersecting: true }]);
+  assert.equal(m.scripts.length, 2, 'a seção pede de novo');
+  assert.equal(m.scripts[1].src, lista[0]);
+});
+
+test('adiantar: com economia de dados ou 2G não baixa nada antes de a seção chegar', () => {
+  for (const rede of [{ saveData: true }, { effectiveType: '2g' }, { effectiveType: 'slow-2g' }]) {
+    const { m, passo } = comAdiantar({ rede });
+    passo();
+    assert.equal(m.scripts.length, 0, JSON.stringify(rede));
+  }
 });

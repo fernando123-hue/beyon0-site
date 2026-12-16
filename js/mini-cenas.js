@@ -64,6 +64,34 @@
     }, { rootMargin: PERTO });
     Array.prototype.forEach.call(alvos, function (el) { io.observe(el); });
   }
-  if (document.readyState === 'complete') vigiar();
-  else window.addEventListener('load', vigiar);
+  /* ADIANTAR (medido a 4x de CPU lenta e 4G lento: 2,7 s da seção chegar perto até a cena montar; com isto, 0,25 s): os
+     arquivos vêm um depois do outro, então depois da carga, em momentos ociosos e um por vez, o motor já é carregado (só
+     define funções; montar() espera a seção). Sem economia de dados e sem 2G, nada muda. */
+  function adiantar() {
+    var rede = navigator.connection;
+    if (rede && (rede.saveData || /(^|-)2g$/.test(rede.effectiveType || ''))) return;
+    var grupos = [], vistos = {};
+    Array.prototype.forEach.call(alvos, function (el) {
+      var nome = el.getAttribute('data-mini-cenas');
+      if (GRUPOS[nome] && !vistos[nome]) { vistos[nome] = 1; grupos.push(GRUPOS[nome]); }
+    });
+    /* grupo por grupo, cada arquivo na ordem (um depende do anterior): se um falha, o resto DESSE grupo não roda (o dependente
+       quebraria) e a seção, ao chegar, tenta de novo pelo caminho de sempre */
+    (function grupo(g) {
+      if (g >= grupos.length) return;
+      (function arquivo(i) {
+        var u = grupos[g][i];
+        if (!u) { grupo(g + 1); return; }
+        if (chegou[u]) { arquivo(i + 1); return; }
+        if (naFila[u]) { grupo(g + 1); return; }   /* (a seção já chegou e cuida do resto) */
+        um(u, function (ok) { if (ok) aoOcioso(function () { arquivo(i + 1); }, 400); else grupo(g + 1); });
+      })(0);
+    })(0);
+  }
+  /* sem requestIdleCallback (Safari), a espera entre arquivos é curta: 3 s cada somaria quase meio minuto */
+  function aoOcioso(f, espera) { if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 5000 }); else setTimeout(f, espera || 3000); }
+  function depoisDaCarga() { vigiar(); aoOcioso(adiantar); }
+
+  if (document.readyState === 'complete') depoisDaCarga();
+  else window.addEventListener('load', depoisDaCarga);
 })();

@@ -161,6 +161,7 @@
     for (i = 0; i < cenas.length; i++) if (cenas[i].el === el) { if (op && typeof cenas[i].controle.opcoes === 'function') cenas[i].controle.opcoes(op); return cenas[i].controle; }
     var tipo = el.getAttribute('data-mini-cenas') || 'palco';
     E.reduzido = !!B.reduced;
+    decidirLeve();   /* (o motor já pode estar carregado desde o ocioso: a largura e a economia de dados valem de agora, não da carga) */
     var cena = M.tipos[tipo](el, op);
     cena.visivel = false;
     cena.passos = todos('[data-mini-passos] li', el);

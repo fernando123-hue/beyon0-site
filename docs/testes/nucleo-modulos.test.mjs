@@ -57,3 +57,16 @@ test('nucleo: a lista do preload é exatamente o grafo de módulos da esfera', (
 
 /* o fundo do site sem máscara pela CPU da GPU a cada quadro (docs/testes/campo-camada.test.mjs): o testar do package.json é lista fechada, então ele roda daqui */
 import './campo-camada.test.mjs';
+
+/* O 1º desenho da esfera esperava o compilador de shaders da placa de vídeo com a página parada (15/12, medido a 4x de
+   CPU lenta: um quadro de ~500 ms em cima da entrada do hero). Agora os programas compilam em segundo plano antes. */
+test('a esfera compila os shaders em segundo plano antes do 1º desenho, com teto de espera', () => {
+  const cena = ler('/js/nucleo/cena.js'), boot = ler('/js/nucleo/boot.js');
+  assert.match(cena, /function preparar\(\)[\s\S]*?renderer\.compileAsync\(cena, camera\)/);
+  assert.match(cena, /return \{ medir, preparar,/);
+  assert.match(boot, /compilarEmSegundoPlano\(cena\)\.then\(/);
+  assert.match(boot, /var TETO_COMPILAR = 3000;/);
+  const depois = boot.slice(boot.indexOf('compilarEmSegundoPlano(cena).then('));
+  assert.ok(depois.indexOf("B.nucleoEstado = 'pronto'") < depois.indexOf('cena.desenhar(estado)'), 'pronto vem antes do 1º desenho');
+  assert.ok(boot.indexOf('compilarEmSegundoPlano(cena).then(') < boot.indexOf('cena.desenhar(estado)'), 'o 1º desenho só depois da compilação');
+});
