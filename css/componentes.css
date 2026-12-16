@@ -359,6 +359,10 @@ html.has-gsap:not(.menos-movimento) .instrumento:not(.is-lido) .instrumento__val
 
 /* a 2ª frase do fecho começa em linha própria (no celular "Eu" ficava pendurado) */
 .conversa h2 .h2-frase { display: block; }
+/* o título quebra por sentido: "Diga o que / precisa acontecer." (antes "precisa" e "acontecer." ficavam soltos) */
+.conversa h2 .h2-parte { display: block; white-space: nowrap; }
+#conversa-titulo { max-width: none; }
+@media (max-width: 860px) { #conversa-titulo { font-size: min(var(--fs-d2), calc((100vw - 2.5rem) / 8.7)); } }
 
 /* celular: a luz desce pela medida no instante em que ela acende (anima.js, luzMede) */
 .prova__item::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(180deg, transparent 49.6%, rgb(var(--ac-rgb) / .7) 49.6%, rgb(var(--ac-rgb) / .7) 50.4%, transparent 50.4%); transform: translateY(-50%); }
