@@ -137,6 +137,7 @@ test('as páginas a buscar: www ou não é o mesmo domínio; "/", "" e "/index.h
   assert.deepEqual(enderecosDoSite(BASE, sm), [BASE, BASE + 'servicos']);
   assert.deepEqual(enderecosDoSite('https://v1.bz-c-k7m3qa.pages.dev/', sm, 'exemplo-cliente.com.br'), ['https://v1.bz-c-k7m3qa.pages.dev/', 'https://v1.bz-c-k7m3qa.pages.dev/servicos']);
   assert.equal(caminho('https://x.com.br/a/index.html'), '/a');
+  assert.deepEqual(enderecosDoSite(BASE, '<urlset><url><loc>https://exemplo-cliente.com.br//evil.example/x</loc></url></urlset>'), [BASE], 'caminho "//host" não vira outro host');
   const so = conferirSite({ base: BASE, robots: 'User-agent: *\nAllow: /\nSitemap: ' + BASE + 'sitemap.xml', sitemap: '<urlset><url><loc>https://www.exemplo-cliente.com.br</loc></url></urlset>', paginas: [{ url: BASE, html: pagina() }] });
   assert.deepEqual(so, [], 'o sitemap com www e sem barra tem a página inicial');
 });

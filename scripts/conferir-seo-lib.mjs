@@ -236,7 +236,9 @@ const TEMPO_MS = 20000;
 
 export function enderecosDoSite(base, sitemap, dominio = hostDe(base)) {
   const caminhos = locsDoSitemap(sitemap).filter(l => hostDe(l) === dominio).map(l => { try { return caminho(l); } catch { return null; } }).filter(Boolean);
-  return [...new Set(['/', ...caminhos])].slice(0, LIMITE_PAGINAS).map(c => new URL(c, base).href);
+  /* "//outro.host/x" seria lido como endereço de outro host: só caminho de verdade, sempre sobre a origem conferida */
+  const origem = new URL(base).origin;
+  return [...new Set(['/', ...caminhos.filter(c => !c.startsWith('//'))])].slice(0, LIMITE_PAGINAS).map(c => origem + c);
 }
 
 export function finalizar({ base, dominio, robots, sitemap, paginas, previa = false }) {
