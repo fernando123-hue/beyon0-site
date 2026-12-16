@@ -692,3 +692,11 @@ test('chatModelosLigado: só BZ_CHAT_MODELOS="ligado" liga (os modelos e ajustes
     assert.equal(chatModelosLigado(env), false, JSON.stringify(env));
   }
 });
+
+test('chatResumoLigado: só BZ_CHAT_RESUMO="ligado" liga (o resumo e o pagamento na conversa)', async () => {
+  const { chatResumoLigado } = await import('../../api/_vendas/consultor.mjs');
+  assert.equal(chatResumoLigado({ BZ_CHAT_RESUMO: 'ligado' }), true);
+  for (const env of [undefined, null, {}, { BZ_CHAT_RESUMO: '' }, { BZ_CHAT_RESUMO: 'ligada' }, { BZ_CHAT_RESUMO: ' ligado' }, { BZ_CHAT_RESUMO: '1' }, { BZ_CHAT_RESUMO: true }, { BZ_CHAT_MODELOS: 'ligado' }]) {
+    assert.equal(chatResumoLigado(env), false, JSON.stringify(env));
+  }
+});

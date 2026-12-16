@@ -5,7 +5,7 @@
      BASE=http://127.0.0.1:8932 CHROMIUM=... node docs/e2e-chat-modelos.mjs
    Cobre, em 390 e 320 px (e em 1280, onde os blocos seguem fora da conversa): do caso ao valor, ao pedido e às três direções; os modelos moram DENTRO da conversa (#o-log), o carrossel, o visor e
    "Escolher este" seguem valendo; os ajustes entram na conversa depois dos modelos; sem rolagem lateral. Com a chave só do chat limpo (sem a dos
-   modelos) os blocos ficam onde sempre estiveram (rode com SEM_MODELOS=1 contra um servidor só com BZ_CHAT_LIMPO_LOCAL). CAPTURAS=<pasta> guarda as telas. Só servidor local (cria conversa e pedido de verdade).
+   modelos) os blocos ficam onde sempre estiveram (rode com SEM_MODELOS=1 contra um servidor só com BZ_CHAT_LIMPO_LOCAL). A parte 3 (o resumo; o pagamento fica de fora) entra com BZ_CHAT_RESUMO_LOCAL=ligada no servidor e RESUMO=1 aqui; sem a chave, o teste confere que ficam fora. CAPTURAS=<pasta> guarda as telas. Só servidor local (cria conversa e pedido de verdade).
    ========================================================================== */
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -18,6 +18,7 @@ if (!['127.0.0.1', 'localhost', '[::1]'].includes(hostDe(BASE))) {
   console.error('Recusado: BASE precisa ser o servidor local (127.0.0.1, localhost ou [::1]). Ver docs/PROCESSO.md, passo 4.');
   process.exit(2);
 }
+const RESUMO = process.env.RESUMO === '1';   /* a chave do resumo e do pagamento ligada (BZ_CHAT_RESUMO_LOCAL=ligada no servidor): a parte 3 também entra na conversa */
 const SEM_MODELOS = process.env.SEM_MODELOS === '1';   /* a chave dos modelos desligada: os blocos nunca vão para a conversa */
 const CAPTURAS = process.env.CAPTURAS || '';
 if (CAPTURAS) await mkdir(CAPTURAS, { recursive: true });
@@ -103,13 +104,33 @@ async function caminho(nav, largura) {
   ok(await espera(page, d => { const a = document.getElementById('o-ajustes'); return !!a && !a.hidden && !!a.closest('#o-log > li.orc-na-conversa') === d; }, 30000, dentro), t + 'depois de recarregar, os ajustes ' + (dentro ? 'voltam dentro da conversa' : 'seguem fora dela'));
   ok(await naConversa(page, 'o-direcoes') === dentro, t + 'depois de recarregar, os modelos também');
   ok(await semRolagemLateral(page), t + 'sem rolagem lateral depois de recarregar');
+  /* parte 3: o resumo (com o aceite) entra na conversa; o pagamento do sinal fica onde sempre esteve. Sem a chave do resumo, o resumo também fica */
+  const resumoDentro = dentro && RESUMO;
+  await page.click('#o-fechar-escopo-topo');
+  ok(await espera(page, () => { const e = document.getElementById('o-escopo'); return !!e && !e.hidden; }, 15000), t + 'ver o resumo abre o resumo');
+  ok(await naConversa(page, 'o-escopo') === resumoDentro, t + (resumoDentro ? 'o resumo mora dentro da conversa' : 'o resumo fica fora da conversa'));
+  ok(await page.evaluate(() => /R\$/.test(document.getElementById('o-esc-total').textContent) && !document.getElementById('o-esc-numero').hidden), t + 'o resumo traz o investimento');
+  ok(await semRolagemLateral(page), t + 'sem rolagem lateral com o resumo');
+  await capturar(page, 'chat-modelos-' + largura + '-3-resumo', '#o-escopo');
+  await page.click('#o-esc-form button[type=submit]');
+  ok((await page.textContent('#o-esc-erro')).length > 0, t + 'sem marcar o aceite, o resumo recusa (a regra do servidor segue valendo)');
+  await page.check('#o-confirmo');
+  await page.click('#o-esc-form button[type=submit]');
+  ok(await espera(page, () => { const e = document.getElementById('o-pagamento'); return !!e && !e.hidden; }, 20000), t + 'aceitar o resumo abre o pagamento do sinal');
+  ok(!(await naConversa(page, 'o-pagamento')), t + 'o pagamento fica fora da conversa, sempre (restante e iframes do cartão; ver GRUPOS em js/orcamento-na-conversa.js)');
+  if (resumoDentro) ok(await page.evaluate(() => [...document.querySelectorAll('#o-log > li.orc-na-conversa')].map(x => x.dataset.bloco).join() === 'o-direcoes,o-ajustes,o-escopo'), t + 'a ordem na conversa: modelos, ajustes, resumo');
+  ok(await semRolagemLateral(page), t + 'sem rolagem lateral com o pagamento');
+  await capturar(page, 'chat-modelos-' + largura + '-4-pagamento', '#o-pagamento');
+  await page.reload({ waitUntil: 'load' });
+  ok(await espera(page, () => { const e = document.getElementById('o-pagamento'); return !!e && !e.hidden && !e.closest('#o-log > li.orc-na-conversa'); }, 30000), t + 'depois de recarregar, o pagamento segue fora da conversa');
+  ok(await semRolagemLateral(page), t + 'sem rolagem lateral com o pagamento depois de recarregar');
   ok(!erros.length, t + 'sem erro de console' + (erros.length ? ': ' + erros.slice(0, 3).join(' | ') : ''));
   await ctx.close();
 }
 
 const nav = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 try {
-  for (const largura of [390, 320, 1280]) await caminho(nav, largura);
+  for (const largura of (process.env.LARGURAS || '390,320,1280').split(',').map(Number)) await caminho(nav, largura);
 } catch (e) {
   ok(false, 'o teste quebrou: ' + (e && e.message));
 } finally {
