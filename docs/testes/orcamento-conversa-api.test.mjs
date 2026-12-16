@@ -372,3 +372,14 @@ test('chat modelos: sessao-config diz chat_modelos só com a chave, o chat limpo
   assert.equal('chat_modelos' in (await configDe({ ...LIMPO, BZ_CHAT_MODELOS: 'ligada' }, deps)), false, 'só "ligado" liga');
   assert.equal('chat_modelos' in (await configDe(MODELOS, { ...deps, ia: null })), false, 'sem consultor, os botões continuam');
 });
+
+test('chat resumo: sessao-config diz chat_resumo só com a chave E os modelos na conversa (e o chat limpo e o consultor)', async () => {
+  const MODELOS = { ...LIMPO, BZ_CHAT_MODELOS: 'ligado' };
+  const RESUMO = { ...MODELOS, BZ_CHAT_RESUMO: 'ligado' };
+  const c = await configDe(RESUMO, deps);
+  assert.equal(c.chat_modelos, true); assert.equal(c.chat_resumo, true);
+  assert.equal('chat_resumo' in (await configDe(MODELOS, deps)), false, 'sem a chave nova, nenhum campo novo');
+  assert.equal('chat_resumo' in (await configDe({ ...LIMPO, BZ_CHAT_RESUMO: 'ligado' }, deps)), false, 'sem os modelos na conversa, o resumo não vai sozinho');
+  assert.equal('chat_resumo' in (await configDe({ ...MODELOS, BZ_CHAT_RESUMO: 'ligada' }, deps)), false, 'só "ligado" liga');
+  assert.equal('chat_resumo' in (await configDe(RESUMO, { ...deps, ia: null })), false, 'sem consultor, os botões continuam');
+});

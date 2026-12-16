@@ -401,6 +401,31 @@ test('na conversa: sem a chave (ou com o chat limpo caído) cada bloco volta exa
   assert.equal(m.log.children.length, 1, 'os itens vazios saem da conversa'); assert.equal(m.pagina.children.length, 3, 'e os marcadores escondidos também');
 });
 
+test('na conversa (parte 3): o resumo entra só no nível 2, depois dos ajustes; o pagamento NUNCA entra (restante e iframes do cartão); 2→0 e 0→2 devolvem e levam', () => {
+  const m = miniDom();
+  const pagamento = m.no('section', 'o-pagamento'); m.porId['o-pagamento'] = pagamento; pagamento.hidden = true; m.pagina.appendChild(pagamento);
+  m.direcoes.hidden = false; m.ajustes.hidden = false; m.escopo.hidden = false;
+  m.N.atualizar(true);   /* (true = nível 1, a parte 2 sozinha) */
+  assert.deepEqual(m.log.children.slice(1).map(c => c.children[0].id), ['o-direcoes', 'o-ajustes'], 'nível 1: o resumo segue fora da conversa');
+  assert.equal(m.escopo.parentNode, m.pagina);
+  m.N.atualizar(2);
+  assert.deepEqual(m.log.children.slice(1).map(c => c.children[0].id), ['o-direcoes', 'o-ajustes', 'o-escopo'], 'nível 2: o resumo entra depois dos ajustes');
+  m.escopo.hidden = true; pagamento.hidden = false;   /* (a etapa andou: o resumo foi aceito, o pagamento chegou) */
+  m.N.atualizar(2);
+  assert.equal(pagamento.parentNode, m.pagina, 'o pagamento fica onde está, mesmo à vista, no nível 2');
+  assert.equal(m.escopo.parentNode.hidden, true, 'o resumo já aceito sai de cena sem deixar vão');
+  /* o BZRestante realoca o pagamento: o módulo não pode tocar nele (nem na volta nem no giro da tela) */
+  const fora = m.no('div'); m.pagina.appendChild(fora); fora.appendChild(pagamento);
+  m.N.atualizar(2); m.N.atualizar(0); m.N.atualizar(2);
+  assert.equal(pagamento.parentNode, fora, 'um pagamento realocado por outro módulo continua onde ele o pôs');
+  assert.ok(!pagamento.hidden);
+  m.N.atualizar(0);
+  assert.deepEqual(m.pagina.children.filter(c => c.id).map(c => c.id), ['o-direcoes', 'o-ajustes', 'o-escopo'], 'tudo de volta, na ordem de antes');
+  assert.equal(m.log.children.length, 1);
+  m.escopo.hidden = false; m.N.atualizar(2);
+  assert.deepEqual(m.log.children.slice(1).map(c => c.children[0].id), ['o-direcoes', 'o-ajustes', 'o-escopo'], 'e leva de novo');
+});
+
 test('na conversa: só em tela estreita (< 900 px); no desktop os blocos ficam onde sempre estiveram, e girar a janela refaz o lugar', () => {
   const m = miniDom(1280);
   m.direcoes.hidden = false; m.ajustes.hidden = false;
