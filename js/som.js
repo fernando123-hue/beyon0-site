@@ -83,6 +83,8 @@
   var ctx = null, mestre = null, sobe = null, fundo = null, motor = null;
   var subiu = false, semAudio = false, saindo = false, timerFolego = 0, timerPulso = 0, pulsoDepois = 0, acordaAte = 0;
   var ultimo = {}, vivas = {}, carga = null, enche = null, ouro = { sobe: null, reina: null };
+  var esperando = [];   /* as vozes pedidas antes de o motor ficar pronto (montar): [tipo, toca, info, Date.now()] */
+  var ESPERA_MAX_MS = 1500;   /* a voz que esperou mais que isso não toca: o gesto dela já passou */
   /* o gancho dos testes (docs/testes/som-imersao.test.mjs, docs/sons/medir.mjs, docs/sons/contar.mjs): só com
      ?som=teste na URL, e nas páginas seguintes da mesma aba (a travessia é contada na página que chega) */
   var teste = null;
@@ -100,17 +102,26 @@
   function reduzido() { return !!(B && B.reduced) || html.classList.contains('menos-movimento'); }
 
   /* ---------- O MOTOR (o mesmo da prévia): destino recebe tudo; uma parte vai para um espaço curto ---------- */
-  function criarMotor(c, destino) {
-    function buffer(canais, dura, f) {
-      var n = Math.round(c.sampleRate * dura), b = c.createBuffer(canais, n, c.sampleRate);
-      for (var ch = 0; ch < canais; ch++) { var d = b.getChannelData(ch); for (var i = 0; i < n; i++) d[i] = f(i / n); }
-      return b;
-    }
-    var ruidoBuf = buffer(1, 2, function () { return Math.random() * 2 - 1; });
+  function fazerBuffer(c, canais, dura, f) {
+    var n = Math.round(c.sampleRate * dura), b = c.createBuffer(canais, n, c.sampleRate);
+    for (var ch = 0; ch < canais; ch++) { var d = b.getChannelData(ch); for (var i = 0; i < n; i++) d[i] = f(i / n); }
+    return b;
+  }
+  /* o ruído e o eco do motor (os dois buffers do motor, a parte mais cara de gerar) */
+  function buffersDoMotor(c) {
+    return {
+      ruido: fazerBuffer(c, 1, 2, function () { return Math.random() * 2 - 1; }),
+      eco: fazerBuffer(c, 2, 1.6, function (k) { return (Math.random() * 2 - 1) * Math.pow(1 - k, 3); })
+    };
+  }
+  /* (pre: os buffers já prontos, de buffersDoMotor; sem ele o motor os gera aqui, como sempre) */
+  function criarMotor(c, destino, pre) {
+    pre = pre || buffersDoMotor(c);
+    var ruidoBuf = pre.ruido;
     var vozes = c.createGain(), espaco = c.createConvolver(), escuro = c.createBiquadFilter(), envio = c.createGain();
     vozes.gain.value = ESCOLHA.intensidade; vozes.connect(destino);
     /* o eco gerado (1,6 s, escuro): sem ele os sons secos soavam de brinquedo */
-    espaco.buffer = buffer(2, 1.6, function (k) { return (Math.random() * 2 - 1) * Math.pow(1 - k, 3); });
+    espaco.buffer = pre.eco;
     escuro.type = 'lowpass'; escuro.frequency.value = 4200; envio.gain.value = 0.5;
     envio.connect(espaco); espaco.connect(escuro); escuro.connect(vozes);
     /* saturação leve: dá ao grave os harmônicos que o alto-falante do celular toca */
@@ -358,16 +369,54 @@
       sobe = ctx.createGain();
       sobe.gain.value = PISO;
       sobe.connect(mestre);
-      fundo = montarFundo(ctx, sobe);
-      motor = criarMotor(ctx, mestre);
+      etapasDoAudio(ctx);
       return true;
     } catch (e) {
-      if (ctx && ctx.close) ctx.close().catch(function () { /* já fechado */ });
-      ctx = mestre = sobe = fundo = motor = null;
-      semAudio = true;
-      botoes.forEach(function (b) { b.hidden = true; });
+      desistirDoAudio();
       return false;
     }
+  }
+  function desistirDoAudio() {
+    /* (pode vir no meio das etapas, com o fôlego e o pulso já agendados: nada deles pode achar o contexto nulo) */
+    clearTimeout(timerFolego);
+    clearTimeout(timerPulso);
+    subiu = false;
+    try { soltarCarga(); pararOuro(); } catch (e) { /* o contexto já estava quebrado */ }
+    var velho = ctx;
+    ctx = mestre = sobe = fundo = motor = null;
+    if (velho && velho.close) velho.close().catch(function () { /* já fechado */ });
+    esperando = [];
+    semAudio = true;
+    botoes.forEach(function (b) { b.hidden = true; });
+  }
+  /* O fundo, os buffers e o motor nascem DEPOIS do gesto, cada um na sua tarefa (um quadro pode passar entre elas).
+     Criar tudo de uma vez parava a página 100 a 150 ms com a CPU 4x mais lenta (75 a 103 ms no Chrome do dono): no 1º
+     toque, que costuma ser o clique do link, e no pouso da travessia (dono, 2026-12-16: "a transição ainda trava um
+     pouco"). Quem pede voz nesse meio tempo espera (soa): o pouso toca uns 50 ms depois, sem trava */
+  function etapasDoAudio(c) {
+    var pre = null;
+    var etapas = [
+      function () { fundo = montarFundo(c, sobe); },
+      function () { pre = buffersDoMotor(c); },
+      function () { motor = criarMotor(c, mestre, pre); pre = null; }
+    ];
+    (function proxima(i) {
+      if (i >= etapas.length) return;
+      setTimeout(function () {
+        if (ctx !== c) return;   /* o áudio desistiu (ou recomeçou) no meio das etapas */
+        try { etapas[i](); } catch (e) { desistirDoAudio(); return; }
+        if (i === etapas.length - 1) soltarEsperando();   /* (fora do try: uma voz com defeito não derruba o áudio todo) */
+        proxima(i + 1);
+      }, 0);
+    })(0);
+  }
+  function soltarEsperando() {
+    var fila = esperando, agora = Date.now();
+    esperando = [];
+    fila.forEach(function (v) {
+      if (agora - v[3] > ESPERA_MAX_MS) return;
+      try { soa(v[0], v[1], v[2]); } catch (e) { /* uma voz com defeito não impede as outras */ }
+    });
   }
 
   function montarFundo(c, para) {
@@ -410,6 +459,10 @@
   /* TODA voz passa por aqui: só com o som ligado e acordado, e dentro do limite do tipo dela */
   function soa(tipo, toca, info) {
     if (!tocando()) return false;
+    if (!motor) {   /* o motor ainda nasce em etapas (montar): a voz espera por ele, no máximo uma dúzia */
+      if (esperando.length < 12) esperando.push([tipo, toca, info, Date.now()]);
+      return true;
+    }
     var lim = LIMITE[tipo] || UMA, agora = ctx.currentTime, v = vivas[tipo] || (vivas[tipo] = []);
     while (v.length && v[0] <= agora) v.shift();
     if (agora - (tipo in ultimo ? ultimo[tipo] : -1e9) < lim[0] || v.length >= lim[1]) return false;
@@ -424,9 +477,10 @@
   function inspira() { return (B && B.FOLEGO && B.FOLEGO.inspira) || 0.42; }
   function respirar() {
     clearTimeout(timerFolego);
-    if (!ligado || !subiu || document.hidden) return;
+    if (!ligado || !subiu || document.hidden || !ctx) return;
     /* contexto ainda acordando (Safari) ou interrompido (ligação no iPhone): o statechange religa o ciclo */
     if (ctx.state !== 'running') return;
+    if (!fundo) { respirarEmFase(); return; }   /* o fundo ainda nasce em etapas (montar): tenta no ciclo seguinte */
     var t = ctx.currentTime, tIn = periodo() * inspira(), tEx = periodo() - tIn;
     fundo.filtro.frequency.setTargetAtTime(FUNDO.filtro.inspira, t, tIn / 3);
     fundo.saida.gain.setTargetAtTime(FUNDO.vol * FOLEGO_VOL.inspira, t, tIn / 3);
@@ -480,7 +534,8 @@
     if (!ctx) {
       if (!montar()) return;
       /* acordou (no Safari o contexto novo começa suspenso) ou voltou de uma interrupção: o fôlego recomeça */
-      ctx.addEventListener('statechange', function () { if (ctx.state === 'running' && ligado && subiu) { respirarEmFase(); pulsarEmFase(); } });
+      var este = ctx;
+      ctx.addEventListener('statechange', function () { if (ctx === este && este.state === 'running' && ligado && subiu) { respirarEmFase(); pulsarEmFase(); } });
     }
     retomar();
     if (subiu) return;
@@ -501,6 +556,7 @@
 
   function calar() {
     subiu = false;
+    esperando = [];   /* (desligar e religar logo depois não toca a voz velha) */
     clearTimeout(timerFolego);
     clearTimeout(timerPulso);
     soltarCarga();
@@ -510,7 +566,7 @@
     segurar(mestre, t);
     mestre.gain.setTargetAtTime(PISO, t, DESCE / 4);
     /* em silêncio, o contexto para de vez: não gasta bateria tocando nada */
-    setTimeout(function () { if (!ligado && ctx.state === 'running') ctx.suspend(); }, DESCE * 1000 + 100);
+    setTimeout(function () { if (!ligado && ctx && ctx.state === 'running') ctx.suspend(); }, DESCE * 1000 + 100);
   }
 
   function rotular() { botoes.forEach(function (b) { b.setAttribute('aria-pressed', ligado ? 'true' : 'false'); }); }
