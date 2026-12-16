@@ -70,20 +70,26 @@
   function adiantar() {
     var rede = navigator.connection;
     if (rede && (rede.saveData || /(^|-)2g$/.test(rede.effectiveType || ''))) return;
-    /* grupo por grupo, cada um na sua ordem (um arquivo depende do anterior) */
-    var fila = [], grupos = {};
+    var grupos = [], vistos = {};
     Array.prototype.forEach.call(alvos, function (el) {
       var nome = el.getAttribute('data-mini-cenas');
-      if (GRUPOS[nome] && !grupos[nome]) { grupos[nome] = 1; fila = fila.concat(GRUPOS[nome]); }
+      if (GRUPOS[nome] && !vistos[nome]) { vistos[nome] = 1; grupos.push(GRUPOS[nome]); }
     });
-    (function proximo() {
-      var u = fila.shift();
-      if (!u) return;
-      if (chegou[u] || naFila[u]) { proximo(); return; }   /* (a seção já chegou e pediu este arquivo) */
-      um(u, function () { aoOcioso(proximo); });
-    })();
+    /* grupo por grupo, cada arquivo na ordem (um depende do anterior): se um falha, o resto DESSE grupo não roda (o dependente
+       quebraria) e a seção, ao chegar, tenta de novo pelo caminho de sempre */
+    (function grupo(g) {
+      if (g >= grupos.length) return;
+      (function arquivo(i) {
+        var u = grupos[g][i];
+        if (!u) { grupo(g + 1); return; }
+        if (chegou[u]) { arquivo(i + 1); return; }
+        if (naFila[u]) { grupo(g + 1); return; }   /* (a seção já chegou e cuida do resto) */
+        um(u, function (ok) { if (ok) aoOcioso(function () { arquivo(i + 1); }, 400); else grupo(g + 1); });
+      })(0);
+    })(0);
   }
-  function aoOcioso(f) { if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 5000 }); else setTimeout(f, 3000); }
+  /* sem requestIdleCallback (Safari), a espera entre arquivos é curta: 3 s cada somaria quase meio minuto */
+  function aoOcioso(f, espera) { if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 5000 }); else setTimeout(f, espera || 3000); }
   function depoisDaCarga() { vigiar(); aoOcioso(adiantar); }
 
   if (document.readyState === 'complete') depoisDaCarga();
