@@ -12,6 +12,11 @@ export const VERSAO_ACEITE = R.ACEITE.versao;
 export const TEXTO_ACEITE = R.ACEITE.texto;
 export const VERSAO_ACEITE_ZAP = R.ACEITE_ZAP.versao;
 export const TEXTO_ACEITE_ZAP = R.ACEITE_ZAP.texto;
+/* as condições aceitas no "Li e confirmo" do resumo (a versão é a data de /condicoes; o hash, o do texto dela) */
+export const VERSAO_CONDICOES = R.CONDICOES.versao;
+export const HASH_CONDICOES = R.CONDICOES.hash;
+export const CONDICOES_MUDARAM = 'As condições foram atualizadas. Recarregue a página, confira o resumo e as condições de novo e confirme.';
+export const condicoesVigentes = versao => versao === VERSAO_CONDICOES;
 export const ACEITE_MUDOU = 'O texto do aceite foi atualizado. Recarregue a página e confira de novo antes de enviar.';
 
 const TEXTOS = Object.freeze({ [VERSAO_ACEITE]: TEXTO_ACEITE, [VERSAO_ACEITE_ZAP]: TEXTO_ACEITE_ZAP });

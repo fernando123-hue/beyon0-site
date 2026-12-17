@@ -17,6 +17,7 @@ import { criarConfirmacao } from '../../api/_pagamentos/confirmacao.mjs';
 import { criarServicoPagamentos } from '../../api/_pagamentos/servico.mjs';
 import { criarTestePix } from '../../api/_pagamentos/teste-pix.mjs';
 import { LIMITES_DE_TESTE, detalhesEConfirmar, zerarRegistroDeIa } from './_pedido.mjs';
+import { VERSAO_CONDICOES } from '../../api/_vendas/aceite.mjs';
 
 const BASE = 'http://127.0.0.1:8899';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -59,7 +60,7 @@ async function pedidoAteCobranca() {
   for (const d of g.corpo.direcoes) await chamar('POST', 'gerar-direcao', { conversa_id: c, direcao_id: d.id });
   await chamar('POST', 'escolher', { conversa_id: c, direcao_id: g.corpo.direcoes[0].id });
   const esc = await chamar('POST', 'escopo', { conversa_id: c });
-  await chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true });
+  await chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true, condicoes_versao: VERSAO_CONDICOES });
   return { chamar, c };
 }
 
