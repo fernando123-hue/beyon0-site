@@ -246,7 +246,11 @@
     desfazer: function () { return chamar('POST', 'desfazer', comConversa(), undefined, ESTADO_MS); },
     pedidoLivre: function (texto) { return chamar('POST', 'pedido-livre', comConversa({ texto: texto }), undefined, ESTADO_MS); },
     escopo: function () { return chamar('POST', 'escopo', comConversa()); },
-    confirmar: function (propostaId, inicioImediato) { return chamar('POST', 'confirmar', comConversa({ proposta_id: propostaId, confirmo: true, inicio_imediato: inicioImediato })); },
+    /* (17/12) a versão das condições que a tela mostrou (js/orcamento-rotulos.js): o servidor só aceita a vigente e grava a versão e o hash */
+    confirmar: function (propostaId, inicioImediato) {
+      var R = window.BZOrcRotulos;
+      return chamar('POST', 'confirmar', comConversa({ proposta_id: propostaId, confirmo: true, inicio_imediato: inicioImediato, condicoes_versao: R && R.CONDICOES ? R.CONDICOES.versao : null }));
+    },
     /* o valor NUNCA vai daqui: o servidor tira da proposta aceita */
     pagar: function (metodo, pagador, cartao) { return chamar('POST', 'pagar', comConversa({ metodo: metodo, pagador: pagador, cartao: cartao })); },
     pagamento: function () {

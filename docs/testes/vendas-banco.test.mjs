@@ -279,3 +279,27 @@ test('respostas do formulário: gravam o briefing sem turno (sem mensagem, sem c
   assert.equal((await erroDe(rpc('vendas_registrar_respostas', { conversa_id: depois.conversa, visitante_id: V1, briefing: {}, confianca: 0 })))?.codigo, ETAPA, 'depois do contato: recusado');
   assert.equal((await erroDe(rpc('vendas_registrar_respostas', { conversa_id: ids.conversa, visitante_id: V2, briefing: {}, confianca: 0 })))?.codigo, NAO_ACHOU, 'conversa de outro visitante');
 });
+
+/* (17/12, dono) as condições no "Li e confirmo": a proposta aceita guarda a versão (data) e o hash do texto de /condicoes, na mesma transação */
+test('confirmar com as condições: versão e hash na proposta aceita; mal formados não gravam nada; só o backend executa', async () => {
+  const HASH = 'a'.repeat(64);
+  const ids = await conversaAte(V1, 'escopo');
+  const b = { conversa_id: ids.conversa, visitante_id: V1, proposta_id: ids.proposta, confirmo: true, inicio_imediato: true };
+  const proposta = async () => (await db.query('select status, condicoes_versao::text v, condicoes_hash h from app.propostas where id = $1', [ids.proposta])).rows[0];
+  for (const ruim of [{ condicoes_versao: '17/12/2026', condicoes_hash: HASH }, { condicoes_versao: '2026-12-17', condicoes_hash: 'A'.repeat(64) }, { condicoes_hash: HASH }, { condicoes_versao: '2026-12-17' }])
+    assert.equal((await erroDe(rpc('vendas_confirmar_escopo_com_condicoes', { ...b, ...ruim })))?.codigo, INVALIDO, JSON.stringify(ruim));
+  assert.deepEqual(await proposta(), { status: 'enviada', v: null, h: null }, 'nada gravado com versão ou hash mal formados');
+  assert.equal((await erroDe(rpc('vendas_confirmar_escopo_com_condicoes', { ...b, visitante_id: V2, condicoes_versao: '2026-12-17', condicoes_hash: HASH })))?.codigo, NAO_ACHOU, 'conversa de outro visitante');
+  assert.equal((await erroDe(rpc('vendas_confirmar_escopo_com_condicoes', { ...b, confirmo: false, condicoes_versao: '2026-12-17', condicoes_hash: HASH })))?.codigo, INVALIDO, 'sem confirmação explícita, como a função de hoje');
+  assert.deepEqual(await proposta(), { status: 'enviada', v: null, h: null });
+  await rpc('vendas_confirmar_escopo_com_condicoes', { ...b, condicoes_versao: '2026-12-17', condicoes_hash: HASH });
+  assert.deepEqual(await proposta(), { status: 'aceita', v: '2026-12-17', h: HASH });
+  /* (revisão técnica) a prova não muda depois de gravada, nem pelo backend; e a auditoria guarda os valores */
+  for (const troca of ["condicoes_versao = '2026-12-18'", 'condicoes_versao = null', "condicoes_hash = '" + 'b'.repeat(64) + "'", 'condicoes_hash = null'])
+    assert.equal((await erroDe(db.query('update app.propostas set ' + troca + ' where id = $1', [ids.proposta])))?.codigo, REGRA, troca);
+  assert.deepEqual(await proposta(), { status: 'aceita', v: '2026-12-17', h: HASH });
+  const aud = (await db.query("select valores from app.auditoria where tabela = 'propostas' and registro_id = $1 and acao = 'alterou' and 'condicoes_hash' = any(campos)", [ids.proposta])).rows;
+  assert.equal(aud.length, 1); assert.deepEqual([aud[0].valores.condicoes_versao, aud[0].valores.condicoes_hash], ['2026-12-17', HASH]);
+  for (const papel of ['anon', 'authenticated'])
+    assert.equal((await erroDe(como(db, papel, q => q('select app.vendas_confirmar_escopo_com_condicoes($1::jsonb)', [JSON.stringify({ ...b, condicoes_versao: '2026-12-17', condicoes_hash: HASH })]))))?.codigo, SEM_PERMISSAO, papel);
+});

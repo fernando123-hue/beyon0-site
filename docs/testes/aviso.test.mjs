@@ -113,6 +113,7 @@ test('recado: grava, chama o aviso com o tipo fixo (sem o conteúdo) e o aviso s
 
 /* o pedido: o aviso sai depois de gravar; a recusa por fila cheia/limite avisa com o texto urgente; recusa comum não avisa; o aviso sem canal não muda a resposta */
 import { criarAcoesDoPedido } from '../../api/_vendas/fluxo-pedido.mjs';
+import { VERSAO_CONDICOES } from '../../api/_vendas/aceite.mjs';
 const UUID = '11111111-1111-4111-8111-111111111111';
 const corpoPedido = () => ({ conversa_id: UUID, negocio: 'Clínica Sol', vende: 'Consultas e exames', telefone: '(21) 98765-4321', nome: 'Rita', aceite: true, aceite_versao: 'a1' });
 /* o aviso vai em segundo plano: aqui o segundo plano é uma lista, e cada chamada espera a lista antes de devolver (para conferir os tipos) */
@@ -243,7 +244,7 @@ async function clienteEspiado({ avisarDoPasso, semEscolher = false } = {}) {
   const chegaram = async () => { await Promise.all(fundo); return avisos.filter(a => a.evento !== 'entrada_paga').map(a => ({ ...a })); };
   const aceitar = async () => {
     const esc = await n.chamar('POST', 'escopo', { conversa_id: c });
-    assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true })).status, 200);
+    assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true, condicoes_versao: VERSAO_CONDICOES })).status, 200);
   };
   const pix = () => n.chamar('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: PAGADOR });
   const pagarEntrada = async tentativa_id => {

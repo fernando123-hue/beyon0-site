@@ -13,6 +13,7 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { modelo } from './testes/_ajustes.mjs';
+import { VERSAO_CONDICOES } from '../api/_vendas/aceite.mjs';
 
 const PORTA = Number(process.env.PORTA || 8897);
 const BASE = 'http://127.0.0.1:' + PORTA;
@@ -58,7 +59,7 @@ const dirs = (await api('GET', 'estado', undefined, T, 'vendas', '&conversa=' + 
 for (const d of dirs) exigir(await painel({ entregar_direcao: d.id, conteudo: modelo(d.numero) }), 'entregar modelo ' + d.numero);
 exigir(await api('POST', 'escolher', { conversa_id: c, direcao_id: dirs.find(d => d.numero === 1).id }, T), 'escolher');
 const esc = exigir(await api('POST', 'escopo', { conversa_id: c }, T), 'escopo');
-exigir(await api('POST', 'confirmar', { conversa_id: c, proposta_id: esc.proposta_id, confirmo: true, inicio_imediato: true }, T), 'confirmar');
+exigir(await api('POST', 'confirmar', { conversa_id: c, proposta_id: esc.proposta_id, confirmo: true, inicio_imediato: true, condicoes_versao: VERSAO_CONDICOES }, T), 'confirmar');
 const pg = exigir(await api('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: { nome: 'Ana', sobrenome: 'Souza', email: 'ana@exemplo.com', documento: '52998224725' } }, T), 'pagar');
 exigir(await api('POST', 'simular', { tentativa_id: pg.tentativa.id }, undefined, 'pagamentos'), 'pagar o Pix no simulador');
 const antes = (await api('GET', 'estado', undefined, T, 'vendas', '&conversa=' + c)).corpo;

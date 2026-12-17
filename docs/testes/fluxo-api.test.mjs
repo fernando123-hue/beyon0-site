@@ -13,6 +13,7 @@ import { ErroIA } from '../../api/_ia/provedor.mjs';
 import { RECUPERACAO } from '../../api/_vendas/fluxo.mjs';
 import { SISTEMA } from '../../api/_vendas/agente.mjs';
 import { LIMITES_DE_TESTE, detalhesEConfirmar, telefoneDeTeste, zerarRegistroDeIa } from './_pedido.mjs';
+import { VERSAO_CONDICOES, HASH_CONDICOES, CONDICOES_MUDARAM } from '../../api/_vendas/aceite.mjs';
 
 let local, deps;
 const PAGADOR = { nome: 'Ana', sobrenome: 'Souza', email: 'ana@exemplo.com', documento: '52998224725' };
@@ -74,7 +75,7 @@ test('fluxo normal: visitante → conversa → estimativa → contato → 3 dire
   assert.equal(esc.status, 200);
   assert.equal(Number(esc.corpo.valor_total), 8350);
   assert.ok(esc.corpo.escopo.includes('ALTERAÇÕES PEDIDAS') && esc.corpo.escopo.includes('INVESTIMENTO'));
-  assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true })).status, 200);
+  assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true, condicoes_versao: VERSAO_CONDICOES })).status, 200);
   const pg = await n.chamar('POST', 'pagar', { conversa_id: c, valor: 1, metodo: 'pix', pagador: PAGADOR });
   assert.equal(Number(pg.corpo.pagamento.valor), 3340, 'o sinal vem da proposta (40% de 8350), não do corpo');
   assert.equal(pg.corpo.tentativa.status, 'aguardando', 'o Pix gerado');
@@ -971,7 +972,7 @@ test('retenção pelo caminho real: o lead que o agente cria ("em_conversa") é 
   /* até a cobrança: escolha → escopo → confirmação (proposta aceita, aguardando pagamento, nenhuma cobrança criada) */
   assert.equal((await n.chamar('POST', 'escolher', { conversa_id: c, direcao_id: dirs[0].id })).status, 200);
   const esc = await n.chamar('POST', 'escopo', { conversa_id: c });
-  assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true })).status, 200);
+  assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true, condicoes_versao: VERSAO_CONDICOES })).status, 200);
   const leadId = (await q('select lead_id from app.conversas where id = $1', [c])).rows[0].lead_id;
   await q("update app.leads set codigo_visita = 'TQ9RW', termo = 'site clinica niteroi' where id = $1", [leadId]);
   await q("update app.conversas set codigo_visita = 'TQ9RW', termo = 'site clinica niteroi' where id = $1", [c]);
@@ -1131,4 +1132,23 @@ test('origem da visita: e-mail ou telefone no endereço do link não entra na co
   const c = await navegador().iniciar({ meio: 'anuncio', fonte: 'maria@exemplo.com', campanha: 'cliente 11 98765-4321', termo: 'site para padaria' });
   const linha = (await local.db.query('select origem_fonte, campanha, termo from app.conversas where id = $1', [c.conversa_id])).rows[0];
   assert.deepEqual(linha, { origem_fonte: null, campanha: null, termo: 'site para padaria' });
+});
+
+/* (17/12, dono) as condições no "Li e confirmo": sem a versão vigente o servidor recusa com 409 (aba velha recarrega) e nada muda;
+   com ela, a proposta aceita guarda a data e o hash de /condicoes, calculados no servidor (o corpo não manda hash) */
+test('confirmar: só com a versão vigente das condições; a proposta guarda a data e o hash calculados no servidor', async () => {
+  const q = (sql, p) => local.db.query(sql, p);
+  const n = navegador();
+  const { c, dirs } = await ateDirecoes(n);
+  assert.equal((await n.chamar('POST', 'escolher', { conversa_id: c, direcao_id: dirs[0].id })).status, 200);
+  const esc = await n.chamar('POST', 'escopo', { conversa_id: c });
+  const corpo = { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true };
+  for (const v of [undefined, '2026-12-09', '']) {
+    const r = await n.chamar('POST', 'confirmar', { ...corpo, condicoes_versao: v });
+    assert.equal(r.status, 409, String(v)); assert.equal(r.corpo.erro, CONDICOES_MUDARAM);
+  }
+  assert.equal((await q('select status from app.propostas where id = $1', [corpo.proposta_id])).rows[0].status, 'enviada', 'nada aceito sem a versão vigente');
+  assert.equal((await n.chamar('POST', 'confirmar', { ...corpo, condicoes_versao: VERSAO_CONDICOES, condicoes_hash: 'f'.repeat(64) })).status, 200);
+  const p = (await q('select status, condicoes_versao::text v, condicoes_hash h from app.propostas where id = $1', [corpo.proposta_id])).rows[0];
+  assert.deepEqual(p, { status: 'aceita', v: VERSAO_CONDICOES, h: HASH_CONDICOES }, 'o hash é o do servidor, não o do corpo');
 });

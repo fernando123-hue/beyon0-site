@@ -18,6 +18,7 @@ import { criarConfirmacao, confirmacaoDoAmbiente, textoDaConfirmacao, escaparHtm
   from '../../api/_pagamentos/confirmacao.mjs';
 import { CODIGO_LINK, hashDoLink } from '../../api/_vendas/link-pedido.mjs';
 import { LIMITES_DE_TESTE, detalhesEConfirmar } from './_pedido.mjs';
+import { VERSAO_CONDICOES } from '../../api/_vendas/aceite.mjs';
 
 const BASE = 'http://127.0.0.1:8899';
 const CHAVE = 're_teste_0123456789abcdef';
@@ -173,7 +174,7 @@ async function ateOPix(servico) {
   for (const d of g.corpo.direcoes) await n.chamar('POST', 'gerar-direcao', { conversa_id: c, direcao_id: d.id });
   await n.chamar('POST', 'escolher', { conversa_id: c, direcao_id: g.corpo.direcoes[0].id });
   const esc = await n.chamar('POST', 'escopo', { conversa_id: c });
-  await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true });
+  await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true, condicoes_versao: VERSAO_CONDICOES });
   const r = await n.chamar('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: PAGADOR });
   assert.equal(r.status, 200, JSON.stringify(r.corpo));
   return { n, c, t: await tentativaDe(c) };
