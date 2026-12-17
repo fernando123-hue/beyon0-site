@@ -16,6 +16,7 @@ import { criarMercadoPago, ErroProvedor, retratoDe } from '../../api/_pagamentos
 import { criarServicoPagamentos, validarPagador } from '../../api/_pagamentos/servico.mjs';
 import { ferramentas } from '../../api/_vendas/agente.mjs';
 import { LIMITES_DE_TESTE, detalhesEConfirmar, zerarRegistroDeIa } from './_pedido.mjs';
+import { VERSAO_CONDICOES } from '../../api/_vendas/aceite.mjs';
 
 const BASE = 'http://127.0.0.1:8899';
 let local, sim, cfg, servico, deps, ip = 0, desvio = 0;
@@ -54,7 +55,7 @@ async function ateCobranca(n = navegador()) {
   for (const d of g.corpo.direcoes) await n.chamar('POST', 'gerar-direcao', { conversa_id: c, direcao_id: d.id });
   await n.chamar('POST', 'escolher', { conversa_id: c, direcao_id: g.corpo.direcoes[0].id });
   const esc = await n.chamar('POST', 'escopo', { conversa_id: c });
-  await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true });
+  await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true, condicoes_versao: VERSAO_CONDICOES });
   return { n, c };
 }
 const pagarPix = (n, c, extra = {}) => n.chamar('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: PAGADOR, ...extra });

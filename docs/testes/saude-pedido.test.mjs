@@ -15,6 +15,7 @@ import { criarAcoesDoPedido } from '../../api/_vendas/fluxo-pedido.mjs';
 import { AVISOS } from '../../api/_aviso.mjs';
 import { avisoRegulado, nichoRegulado } from '../../api/_vendas/zero.mjs';
 import { LIMITES_DE_TESTE, detalhesEConfirmar, telefoneDeTeste } from './_pedido.mjs';
+import { VERSAO_CONDICOES } from '../../api/_vendas/aceite.mjs';
 
 const BASE = 'http://127.0.0.1:8899';
 const PAGADOR = { nome: 'Ana', sobrenome: 'Souza', email: 'ana@exemplo.com', documento: '52998224725' };
@@ -60,7 +61,7 @@ test('saúde fecha pelo site: o pedido gera os 3 modelos (conferidos), e a escol
   assert.equal((await n.chamar('POST', 'escolher', { conversa_id: c, direcao_id: est.direcoes[0].id })).status, 200);
   const esc = await n.chamar('POST', 'escopo', { conversa_id: c });
   assert.equal(esc.status, 200, JSON.stringify(esc.corpo));
-  assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true })).status, 200);
+  assert.equal((await n.chamar('POST', 'confirmar', { conversa_id: c, proposta_id: esc.corpo.proposta_id, confirmo: true, inicio_imediato: true, condicoes_versao: VERSAO_CONDICOES })).status, 200);
   const pg = await n.chamar('POST', 'pagar', { conversa_id: c, metodo: 'pix', pagador: PAGADOR });
   assert.equal(pg.status, 200, JSON.stringify(pg.corpo));
   assert.equal(pg.corpo.tentativa.status, 'aguardando', 'o Pix gerado');

@@ -27,7 +27,8 @@ export const MIGRATIONS = [
   '20261209120000_origem_sai_na_retencao.sql',
   '20261210120000_desistencia_parada.sql',
   '20261211120000_pedido_de_quem_desistiu.sql',
-  '20261212120000_material_leva_direcao.sql'
+  '20261212120000_material_leva_direcao.sql',
+  '20261217120000_condicoes_no_aceite.sql'
 ];
 /* o endereço do envio assinado, token inteiro; o grupo 1 é o projeto */
 const SUPABASE_EXATO = /^https:\/\/([a-z0-9]{20})\.supabase\.co\/storage\/v1\/object\/upload\/sign\/$/;

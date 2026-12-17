@@ -129,6 +129,11 @@
       'Sem contrato, a conversa é apagada em 2 meses e o contato em 12 meses, ou antes, se você pedir. Para seguir, responda ACEITO.'
   });
 
+  /* (17/12, dono) as CONDIÇÕES que a pessoa aceita em "Li e confirmo este escopo, o valor, o prazo e as condições": a versão é a data de
+     "Última atualização" de /condicoes (a mesma condicoes_versao da captação) e o hash é o SHA-256 do texto visível da página. O servidor
+     só aceita a versão vigente e grava as duas junto da proposta aceita. Mudou a página, sobe a data e o hash (docs/testes/condicoes-aceite.test.mjs recalcula) */
+  var CONDICOES = congelar({ versao: '2026-12-17', hash: '7d4ff0916a2c9103cace99a170a758780c2577c0c2b7b9edd96f2633df35349e' });
+
   /* as sugestões do "o que você vende" (passo 8b do pedido), pelo ramo tocado; as mesmas de js/orcamento-detalhes.js */
   var VENDE_POR_RAMO = congelar({
     servicos: congelar(['Conserto e manutenção', 'Consultoria', 'Instalação', 'Atendimento em casa']),
@@ -145,6 +150,6 @@
     VENDE_POR_RAMO: VENDE_POR_RAMO,
     RAMOS: RAMOS, OBJETIVOS: OBJETIVOS, SITE_ATUAL: SITE_ATUAL, MATERIAL: MATERIAL, EQUIPE: EQUIPE,
     SUGESTOES: SUGESTOES, SUGESTOES_POR_RAMO: SUGESTOES_POR_RAMO,
-    MOLDE_MUDAR: MOLDE_MUDAR, falaDoMudar: falaDoMudar, resumoFixo: resumoFixo, ACEITE: ACEITE, ACEITE_ZAP: ACEITE_ZAP
+    MOLDE_MUDAR: MOLDE_MUDAR, falaDoMudar: falaDoMudar, resumoFixo: resumoFixo, ACEITE: ACEITE, ACEITE_ZAP: ACEITE_ZAP, CONDICOES: CONDICOES
   });
 });

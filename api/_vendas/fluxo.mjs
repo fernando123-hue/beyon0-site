@@ -38,6 +38,7 @@ import { criarAcoesDaRetomada } from './fluxo-retomada.mjs';
 import { criarAcoesDosAjustes } from './fluxo-ajustes.mjs';
 import { criarAcoesDosExtras } from './fluxo-extras.mjs';
 import { mesmoJson } from './json-igual.mjs';
+import { condicoesVigentes, CONDICOES_MUDARAM, VERSAO_CONDICOES, HASH_CONDICOES } from './aceite.mjs';
 import { escolhasDe, reaplicarEscolhas } from './escolhas-extras.mjs';
 import { PEDIDOS } from './pedido.mjs';
 import { soltarAbandonadasComFreio } from './abandonadas.mjs';
@@ -839,7 +840,11 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       const vid = await visitante(request);
       exigir(ehUuid(corpo?.conversa_id) && ehUuid(corpo?.proposta_id), 400, 'Dados inválidos.');
       exigir(corpo?.confirmo === true, 400, 'É preciso confirmar o escopo.');
-      return banco('vendas_confirmar_escopo', { conversa_id: corpo.conversa_id, visitante_id: vid, proposta_id: corpo.proposta_id, confirmo: true, inicio_imediato: corpo.inicio_imediato === true });
+      /* (17/12, dono) as condições de /condicoes fazem parte do que se confirma: só a versão vigente, e o banco grava a versão e o hash
+         (calculado do texto da página, js/orcamento-rotulos.js; o cliente só diz qual viu). Uma aba velha recebe 409 e recarrega */
+      exigir(condicoesVigentes(corpo?.condicoes_versao), 409, CONDICOES_MUDARAM);
+      return banco('vendas_confirmar_escopo_com_condicoes', { conversa_id: corpo.conversa_id, visitante_id: vid, proposta_id: corpo.proposta_id, confirmo: true,
+        inicio_imediato: corpo.inicio_imediato === true, condicoes_versao: VERSAO_CONDICOES, condicoes_hash: HASH_CONDICOES });
     },
 
     /* pagar o sinal (Pix ou cartão) pelo serviço de pagamentos. O navegador escolhe o MEIO e manda os dados do

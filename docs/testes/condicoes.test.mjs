@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DOMINIO, HOST_DO_DOMINIO } from './dominio.mjs';
+import './condicoes-aceite.test.mjs';   /* (17/12) as condições no "Li e confirmo": versão, hash e a caixa do resumo */
 
 const RAIZ = new URL('../../', import.meta.url);
 const ler = arquivo => readFileSync(new URL(arquivo, RAIZ), 'utf8');
@@ -149,9 +150,10 @@ test('privacidade: diz que um segundo modelo pode ler a conversa só para medir 
     'dessa leitura ficam guardados só números e rótulos, nunca o texto']) assert.ok(priv.includes(trecho), 'privacidade sem: ' + trecho);
 });
 
-/* (21/11, dono) sem a oferta de lançamento não há vaga: aceitar é responder "ok"; nada de "lançamento" nem "vaga" na página */
-test('condições: aceitar é responder "ok" na conversa, sem vaga nem lançamento', () => {
-  assert.match(texto, /Como aceitar Responda “ok” na conversa\./);
+/* (21/11, dono) sem a oferta de lançamento não há vaga; (17/12, dono) aceitar é a caixa do resumo, não mais o "ok" da conversa */
+test('condições: aceitar é marcar a caixa do resumo, com a data guardada no pedido; sem vaga nem lançamento', () => {
+  assert.match(texto, /Como aceitar No resumo do seu pedido, na página do orçamento, marque “Li e confirmo este escopo, o valor, o prazo e as condições” e confirme o escopo\./);
+  assert.doesNotMatch(texto, /Responda “ok”/);
   assert.doesNotMatch(html, /lançamento|vaga/i);
 });
 
