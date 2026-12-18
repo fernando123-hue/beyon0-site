@@ -42,6 +42,7 @@ export const ACOES = {
     simular: 'simular', 'confirmar-pacote': 'confirmarPacote', detalhes: 'detalhes',
     'extras-sugeridos': 'extrasSugeridos', 'alternar-extra': 'alternarExtra',   /* (24/11) os extras na conversa com o Zero: api/_vendas/fluxo-extras.mjs */
     reagir: 'reagir',   /* (mapa vivo, fase 1b) a anotação enquanto a pessoa digita: api/_vendas/fluxo-reacao.mjs */
+    'ler-site': 'lerSite',   /* (P2 da identidade) as cores do site atual da empresa, só com BZ_IDENTIDADE ligada: api/_vendas/fluxo-site.mjs */
     'material-salvar': 'materialSalvar', 'material-reservar': 'materialReservar', 'material-conferir': 'materialConferir',
     'material-remover': 'materialRemover', 'material-enviar': 'materialEnviar',
     'aviso-email': 'avisoEmail',   /* (avisos automáticos, saída A) o e-mail em que o cliente quer receber os avisos do pedido: api/_vendas/fluxo-material.mjs */
