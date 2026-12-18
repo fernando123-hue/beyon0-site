@@ -133,7 +133,8 @@
   var LOGO_PROP_MIN = 0.25, LOGO_PROP_MAX = 6;   /* largura / altura */
   var LOGO_LADO_MIN = 24;
   var LOGO_BORDA_LISA = 0.9;                     /* a moldura precisa ser 90% da mesma cor (ou transparente) */
-  var MATTE_FUNDO = 20;                          /* até esta distância do fundo o pixel é fundo (transparente) */
+  var MATTE_FUNDO = DIST_FUNDO;                  /* até esta distância do fundo o pixel é fundo (transparente): o mesmo limiar que extrair usa */
+  var LOGO_FUNDO_COLORIDO = 40;                  /* fundo com diferença entre o maior e o menor canal acima disto é COLORIDO (selo): fica como está, opaco */
   var LOGO_PARTE_MIN = 0.02, LOGO_PARTE_MAX = 0.8;
   var LOGO_ALFA_APARAR = 16, LOGO_MARGEM = 2;   /* o que tem alfa abaixo disto é fundo; fica 2 px de folga em volta do desenho */
   var canalLinear = function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -141,24 +142,23 @@
   /* quanto do pixel é desenho (0 = fundo puro, 1 = desenho puro). Perto do fundo: 0. Perto de uma cor do desenho: 1. Sobre a reta entre o fundo e uma
      cor do desenho: a posição na reta (a borda suave). Qualquer outro tom (cor que a lista não tem): fica opaco, como é */
   function misturaComFundo(p, fundo, centros) {
-    if (dist(p, fundo) <= MATTE_FUNDO) return 0;
-    var melhor = 1, menor = DIST_MEIO, k;
-    for (k = 0; k < centros.length; k++) if (dist(p, centros[k]) < DIST_FUNDIR / 2) return 1;
+    if (dist(p, fundo) <= MATTE_FUNDO) return { t: 0, c: null };
+    var melhor = 1, menor = DIST_MEIO, k, mais = null;
+    for (k = 0; k < centros.length; k++) if (dist(p, centros[k]) < DIST_FUNDIR / 2) return { t: 1, c: null };
     for (k = 0; k < centros.length; k++) {
       var c = centros[k], vx = c[0] - fundo[0], vy = c[1] - fundo[1], vz = c[2] - fundo[2], len2 = vx * vx + vy * vy + vz * vz;
       if (!len2) continue;
       var u = Math.max(0, Math.min(1, ((p[0] - fundo[0]) * vx + (p[1] - fundo[1]) * vy + (p[2] - fundo[2]) * vz) / len2));
       var res = dist(p, [fundo[0] + u * vx, fundo[1] + u * vy, fundo[2] + u * vz]);
-      if (res < menor) { menor = res; melhor = u; }
+      if (res < menor) { menor = res; melhor = u; mais = c; }
     }
-    return melhor;
+    return { t: melhor, c: mais };
   }
 
   function prepararLogo(q) {
     if (!quadroValido(q)) return { ok: false, motivo: 'quadro' };
-    var w = q.width, h = q.height, prop = w / h;
-    if (prop > LOGO_PROP_MAX || prop < LOGO_PROP_MIN) return { ok: false, motivo: 'proporcao' };
-    if (Math.min(w, h) < LOGO_LADO_MIN) return { ok: false, motivo: 'pequeno' };
+    var w = q.width, h = q.height;
+    if (Math.min(w, h) < LOGO_LADO_MIN) return { ok: false, motivo: 'pequeno' };   /* (a proporção só se confere depois de aparar: um recorte folgado de um logo comprido é válido) */
     var d = q.data, fundo = fundoDe(q), n = w * h, centros = [];
     if (fundo) {   /* fundo opaco: a moldura inteira tem de ser quase só dele (senão é foto ou fundo desenhado) */
       var lisa = 0, total = 0;
@@ -171,17 +171,21 @@
     if (fundo) {   /* as cores do desenho: a borda suave é uma mistura de uma delas com o fundo */
       centros = extrair(q).map(function (h6) { return [parseInt(h6.slice(1, 3), 16), parseInt(h6.slice(3, 5), 16), parseInt(h6.slice(5, 7), 16)]; });
       if (!centros.length) return { ok: false, motivo: 'vazio' };
+      /* fundo COLORIDO (selo, faixa de cor): tirar o fundo mudaria o logo (sobrariam só as letras). Fica o recorte inteiro, opaco, como é */
+      if (Math.max(fundo[0], fundo[1], fundo[2]) - Math.min(fundo[0], fundo[1], fundo[2]) > LOGO_FUNDO_COLORIDO) {
+        var pr = w / h;
+        if (pr > LOGO_PROP_MAX || pr < LOGO_PROP_MIN) return { ok: false, motivo: 'proporcao' };
+        var inteiro = new Uint8ClampedArray(d), lum = 0, pes = 0;
+        for (var z = 0; z < n; z++) { var o = z * 4, al = d[o + 3] / 255; lum += al * (0.2126 * canalLinear(d[o]) + 0.7152 * canalLinear(d[o + 1]) + 0.0722 * canalLinear(d[o + 2])); pes += al; }
+        return { ok: true, quadro: { data: inteiro, width: w, height: h }, luminancia: pes ? lum / pes : 0, recorte: { x: 0, y: 0, w: w, h: h } };
+      }
     }
     var saida = new Uint8ClampedArray(d.length), desenho = 0, somaL = 0, pesoL = 0;
     for (var p = 0; p < n; p++) {
       var i = p * 4, a = d[i + 3] / 255, r = d[i], g = d[i + 1], b = d[i + 2];
       if (fundo && a > 0) {
-        var t = misturaComFundo([r, g, b], fundo, centros);
-        if (t < 1 && t > 0) {   /* a borda é uma mistura do desenho com o fundo: tira o fundo da cor (p = t*desenho + (1-t)*fundo) */
-          r = Math.max(0, Math.min(255, fundo[0] + (r - fundo[0]) / t));
-          g = Math.max(0, Math.min(255, fundo[1] + (g - fundo[1]) / t));
-          b = Math.max(0, Math.min(255, fundo[2] + (b - fundo[2]) / t));
-        }
+        var mi = misturaComFundo([r, g, b], fundo, centros), t = mi.t;
+        if (t < 1 && t > 0 && mi.c) { r = mi.c[0]; g = mi.c[1]; b = mi.c[2]; }   /* a borda é uma mistura do desenho com o fundo: a cor volta a ser a do desenho (sem amplificar o ruído) e só o alfa é parcial */
         a = a * t;
       }
       saida[i] = Math.round(r); saida[i + 1] = Math.round(g); saida[i + 2] = Math.round(b); saida[i + 3] = Math.round(a * 255);

@@ -1,8 +1,9 @@
 /* O LOGO DO CLIENTE NA CONVERSA (P1a da identidade, 18/12/2026; desenho no cofre: 00 Entrada/desenho-pesquisa-identidade-antes-da-geracao-2026-12-18.md, etapa B).
    Só com o interruptor da identidade ligado no servidor (sessao-config: identidade) e o chat limpo: aparece "Enviar o logo" embaixo da caixa. A pessoa escolhe um
    arquivo OU um print/foto do logo, recorta só o desenho (um quadro com alças, que também anda pelo teclado), vê as cores que o navegador achou e tira as que
-   não são do logo. O ARQUIVO NÃO SAI DO APARELHO: nesta etapa só os códigos #rrggbb seguem, junto da próxima mensagem, em respostas.cores (js/orcamento.js,
-   enviar). As contas (cores, recorte) moram em js/orcamento-logo-cores.js, testadas sem navegador. Texto da pessoa e do arquivo só entram por textContent;
+   não são do logo. O ARQUIVO NÃO SAI DO APARELHO: só os códigos #rrggbb seguem, junto da próxima mensagem, em respostas.cores (js/orcamento.js, enviar).
+   P1b: o mesmo recorte vira um PNG pequeno (se passar na conferência) que fica só neste aparelho, em sessionStorage, para a prévia desenhá-lo; nada dele
+   vai para a rede. As contas (cores, recorte) moram em js/orcamento-logo-cores.js, testadas sem navegador. Texto da pessoa e do arquivo só entram por textContent;
    a imagem é decodificada pelo próprio navegador e descartada ao fechar. ES5 sintático, como os outros módulos do orçamento. */
 (function (raiz, fabrica) {
   'use strict';
@@ -26,9 +27,11 @@
     grande: 'Essa imagem é grande demais para abrir aqui. Mande uma menor ou um print dela.',
     abrir: 'Não consegui abrir essa imagem. Tente outra.',
     vazio: 'Não achei cores nesse recorte. Chegue o quadro mais perto do logo.',
-    tudoTirado: 'Você tirou todas as cores. Volte ao recorte ou cancele.'
+    tudoTirado: 'Você tirou todas as cores. Volte ao recorte ou cancele.',
+    logoVai: 'O seu logo vai no topo dos modelos.',
+    logoNao: 'Esse logo não dá para desenhar nos modelos (fundo com várias cores ou formato muito comprido). Eles usam o nome da empresa, nas cores que você escolheu.'
   };
-  var s = { ligado: false, bitmap: null, rect: null, cores: [], fundo: null, pendentes: null, gesto: null, aberto: false, seq: 0 };
+  var s = { ligado: false, bitmap: null, rect: null, cores: [], fundo: null, logoPrevio: null, pendentes: null, gesto: null, aberto: false, seq: 0 };
   var C = function () { return raiz && raiz.BZOrcLogoCores; };
   var $ = function (id) { return raiz && raiz.document ? raiz.document.getElementById(id) : null; };
 
@@ -190,13 +193,19 @@
     var t = tirarCores();
     s.cores = t.cores; s.fundo = t.fundo;
     if (!s.cores.length) { erro(FRASES.vazio); return; }
+    s.logoPrevio = logoParaPrevia();   /* (já aqui, com a imagem aberta: a pessoa sabe se o logo vai para os modelos) */
     passo(2);
     pintarCores();
+    var nota = $('o-logo-nota');
+    if (nota) nota.textContent = s.logoPrevio ? FRASES.logoVai : FRASES.logoNao;
     $('o-logo-lista').querySelector('button').focus();
   }
   /* O LOGO PARA A PRÉVIA (P1b): o mesmo recorte vira um PNG pequeno, com o fundo liso transparente, SE passar na conferência (js/orcamento-logo-cores.js,
      prepararLogo). Fica só neste aparelho (a prévia o desenha daqui) e nunca vai para a rede. Não passou: a prévia usa o nome do negócio em texto. */
   function logoParaPrevia() {
+    try { return montarLogo(); } catch (e) { return null; }   /* (canvas sem memória no celular, por exemplo: a prévia usa o nome; as cores seguem) */
+  }
+  function montarLogo() {
     var b = s.bitmap, r = s.rect, tela = $('o-logo-tela');
     if (!b || !r || !tela || !C()) return null;
     var escala = larguraDe(b) / (tela.clientWidth || tela.width || 1);
@@ -209,6 +218,7 @@
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(b, o.sx, o.sy, o.sw, o.sh, 0, 0, w, h);
       var pronto = C().prepararLogo(ctx.getImageData(0, 0, w, h));
+      c.width = 0; c.height = 0;   /* (devolve a memória do canvas de trabalho) */
       if (!pronto.ok) return null;
       /* (o quadro pronto vem APARADO: outro tamanho, canvas novo do tamanho dele) */
       var qw = pronto.quadro.width, qh = pronto.quadro.height, c2 = raiz.document.createElement('canvas');
@@ -217,6 +227,7 @@
       saida.data.set(pronto.quadro.data);
       ctx2.putImageData(saida, 0, 0);
       var url = c2.toDataURL('image/png');
+      c2.width = 0; c2.height = 0;
       if (url.length <= LOGO_MAX_CHARS) return { url: url, lum: pronto.luminancia };
     }
     return null;
@@ -226,7 +237,15 @@
     if (previa && typeof previa.definirLogo === 'function') previa.definirLogo(logo ? logo.url : null, logo ? logo.lum : 0);
     try {
       if (logo) raiz.sessionStorage.setItem(CHAVE_LOGO, JSON.stringify(logo)); else raiz.sessionStorage.removeItem(CHAVE_LOGO);
-    } catch (e) { /* (aba privada ou sem espaço: o logo vale só até recarregar) */ }
+    } catch (e) {   /* (aba privada ou sem espaço: o logo vale só até recarregar; e o antigo não pode voltar no lugar dele) */
+      try { raiz.sessionStorage.removeItem(CHAVE_LOGO); } catch (e2) { /* (sem armazenamento) */ }
+    }
+  }
+  function esquecerLogo() {
+    s.logoPrevio = null;
+    var previa = raiz.BZPrevia;
+    if (previa && typeof previa.definirLogo === 'function') previa.definirLogo(null, 0);
+    try { raiz.sessionStorage.removeItem(CHAVE_LOGO); } catch (e) { /* (sem armazenamento) */ }
   }
   function lembrarLogo() {
     try {
@@ -238,7 +257,7 @@
   function usarCores() {
     if (!s.cores.length) return;
     s.pendentes = { cores: s.cores.slice() };
-    guardarLogo(logoParaPrevia());   /* (antes de fechar: o diálogo solta a imagem ao fechar) */
+    guardarLogo(s.logoPrevio);   /* (calculado com a imagem aberta: o diálogo a solta ao fechar) */
     fecharDialogo();
     var conversa = raiz.BZOrcConversa;
     if (!conversa || typeof conversa.enviar !== 'function') return;
@@ -292,6 +311,8 @@
     /* o que segue junto da próxima mensagem (null: nada) */
     pendentes: function () { return s.pendentes ? { cores: s.pendentes.cores.slice() } : null; },
     entregues: function () { s.pendentes = null; },
+    /* a conversa recomeçou (js/orcamento.js, recomecar): nem o logo nem as cores de antes podem ir para a conversa nova */
+    esquecer: function () { s.pendentes = null; esquecerLogo(); },
     TEXTO: TEXTO
   });
 });

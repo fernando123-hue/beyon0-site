@@ -319,6 +319,7 @@
     'o-d-facebook', 'o-d-tiktok', 'o-d-youtube', 'o-d-linkedin', 'o-d-admira', 'o-pag-nome', 'o-pag-sobrenome', 'o-pag-email', 'o-pag-doc', 'o-titular', 'o-pix-codigo'];
   function recomecar() {
     API.esquecer();
+    if (window.BZOrcLogo) window.BZOrcLogo.esquecer();   /* (o logo da conversa anterior não pode aparecer nas prévias da nova) */
     CAMPOS_PESSOAIS.forEach(function (id) { if ($(id)) $(id).value = ''; });
     ['o-aceite', 'o-d-redes-ok', 'o-confirmo', 'o-inicio'].forEach(function (id) { if ($(id)) $(id).checked = false; });
     location.reload();
