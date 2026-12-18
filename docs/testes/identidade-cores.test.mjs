@@ -108,3 +108,8 @@ test('sessao-config: avisa a tela da identidade só com o consultor E o interrup
   assert.equal(ligado.corpo.identidade, true);
   assert.ok(!('identidade' in desligado.corpo), 'desligado, o campo nem existe: a resposta é a de hoje');
 });
+
+test('respostasParciais: array esparso (buraco) não passa como código válido', () => {
+  const esparso = new Array(2); esparso[1] = '#aabbcc';
+  assert.equal(respostasParciais({ cores: esparso }).erro, 'Resposta fora da lista.');
+});

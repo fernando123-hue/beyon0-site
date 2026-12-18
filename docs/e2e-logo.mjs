@@ -110,6 +110,7 @@ async function caminho(nav, largura) {
   cores = await coresDaLista(page);
   ok(cores.length === 2 && cores.some(c => parecidoCom(c, [26, 43, 140])) && cores.some(c => parecidoCom(c, [201, 162, 39])), t + 'recortado, só o azul e o dourado (' + cores.join(' ') + ')');
   ok(!cores.some(c => parecidoCom(c, [43, 43, 43])), t + 'a barra escura saiu');
+  ok(!(await visivel(page, '#o-logo-fundo')), t + 'fundo branco: nenhuma oferta de cor de fundo');
   await capturar(page, 'logo-' + largura + '-cores');
 
   /* tirar uma cor: o x tem 44 px de alvo */
@@ -138,6 +139,26 @@ async function caminho(nav, largura) {
   await page.waitForTimeout(400);
   let segunda = {}; try { segunda = JSON.parse(envios[1].corpo); } catch { /* (fica vazio) */ }
   ok(envios.length === 2 && !(segunda.respostas && segunda.respostas.cores), t + 'a mensagem seguinte vai sem as cores');
+
+  /* selo: fundo azul encostado nas bordas; o azul sai da lista e volta pelo botão "Incluir a cor do fundo" */
+  const selo = Buffer.from((await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+    const x = c.getContext('2d');
+    x.fillStyle = '#1a2b8c'; x.fillRect(0, 0, 400, 300);
+    x.fillStyle = '#ffffff'; x.fillRect(80, 80, 240, 70);
+    x.fillStyle = '#c9a227'; x.fillRect(150, 190, 100, 50);
+    return c.toDataURL('image/png');
+  })).split(',')[1], 'base64');
+  await page.setInputFiles('#o-logo-arquivo', { name: 'selo.png', mimeType: 'image/png', buffer: selo });
+  await espera(page, () => document.getElementById('o-logo-dialogo').open && document.getElementById('o-logo-tela').width > 50);
+  await page.click('#o-logo-ver');
+  await espera(page, () => !document.getElementById('o-logo-cores').hidden);
+  ok(!(await coresDaLista(page)).some(c => parecidoCom(c, [26, 43, 140])), t + 'selo: o azul do fundo não entra sozinho');
+  ok(await visivel(page, '#o-logo-fundo') && /#1a2b8c/.test(await page.textContent('#o-logo-fundo')), t + 'selo: o botão oferece a cor do fundo');
+  await page.click('#o-logo-fundo');
+  ok((await coresDaLista(page)).some(c => parecidoCom(c, [26, 43, 140])) && !(await visivel(page, '#o-logo-fundo')), t + 'selo: incluir traz o azul e o botão some');
+  await page.click('#o-logo-cancelar');
+  await espera(page, () => !document.getElementById('o-logo-dialogo').open);
 
   /* teclado: o quadro anda com as setas */
   await page.setInputFiles('#o-logo-arquivo', { name: 'print.png', mimeType: 'image/png', buffer: print });

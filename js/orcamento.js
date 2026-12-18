@@ -62,6 +62,7 @@
       verConversa();
       /* a conversa retomada pode ter chegado antes desta resposta: o desenho de cima e o bloco do total entram agora */
       if (chatLimpo && E) { Toques.atualizar(E); extrasNaConversa(); }
+      if (window.BZOrcLogo && E) window.BZOrcLogo.atualizar(E);   /* (o botão do logo também só vale na etapa certa quando o estado chegou antes da configuração) */
     });
   function limpoAtivo() { return chatLimpo && Toques.comConsultor(); }
   /* a classe (css/orcamento-chat-limpo.css esconde botões, barra e radar), o recado de "sem valor automático" no fim da conversa e os detalhes do
@@ -492,7 +493,7 @@
         return false;
       }
       incerta = null;
-      if (entrouComTexto(velha)) { Toques.entregues(); if ($('o-texto').value === texto) $('o-texto').value = ''; return true; }   /* (o render já redesenhou a conversa com o turno) */
+      if (entrouComTexto(velha)) { Toques.entregues(); if (window.BZOrcLogo) window.BZOrcLogo.entregues(); if ($('o-texto').value === texto) $('o-texto').value = ''; return true; }   /* (o render já redesenhou a conversa com o turno) */
     }
     var antes = visitantesNoServidor(), totalAntes = E ? E.mensagens.length : 0;
     var minha = msg('visitante', texto);
@@ -538,6 +539,8 @@
     var gravada = visitantesNoServidor() > antes;
     var respondendo = e.status === 409 && /respondendo/i.test(e.message || '');   /* (a mensagem anterior ainda está com a IA) */
     incerta = !gravada && (repetivel(e) || respondendo) ? { texto: texto, antes: antes } : null;
+    /* o servidor recusou de vez as cores do logo (interruptor desligado ou etapa fechada): elas não podem prender as mensagens seguintes */
+    if (!gravada && window.BZOrcLogo && ((e.status === 400 && /fora da lista/i.test(e.message || '')) || (e.status === 409 && !respondendo))) window.BZOrcLogo.entregues();
     if (!gravada) {
       if (minha.isConnected) minha.remove();
       if (!$('o-texto').value) $('o-texto').value = texto;

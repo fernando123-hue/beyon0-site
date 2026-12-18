@@ -558,7 +558,7 @@ test('PR 3b: a mensagem leva o rascunho firme (orcamento.js pergunta ao esboço;
   const orc = lerFonte('js/orcamento.js'), api = lerFonte('js/orcamento-api.js');
   /* (Enter rápido, 29/11) o firme continua primeiro; sem ele, o da reação do envio (teste no fim do arquivo) */
   assert.match(orc, /var rasc = rascunhoFirme\(texto\);/);
-  assert.match(orc, /API\.mensagem\(texto, Toques\.pendentes\(\), rasc\)/);
+  assert.match(orc, /API\.mensagem\(texto, comCoresDoLogo\(Toques\.pendentes\(\)\), rasc\)/);
   assert.match(api, /mensagem: async function \(texto, respostas, rascunho\)/);
   assert.match(api, /rascunho && typeof rascunho === 'object'/);
 });
@@ -619,5 +619,5 @@ test('Enter rápido: rascunhoDoEnvio espera a reação da frase até 1,5 s; tard
 test('Enter rápido: o js/orcamento.js manda o rascunho firme ou, sem ele, o da reação do envio', () => {
   const fonte = lerFonte('js/orcamento.js');
   assert.match(fonte, /var rasc = rascunhoFirme\(texto\);\s*if \(!rasc\) rasc = await rascunhoDoEnvio\(texto\);/);
-  assert.match(fonte, /API\.mensagem\(texto, Toques\.pendentes\(\), rasc\)/);
+  assert.match(fonte, /API\.mensagem\(texto, comCoresDoLogo\(Toques\.pendentes\(\)\), rasc\)/);
 });

@@ -127,28 +127,46 @@
     return saida;
   }
 
+  /* a cor do FUNDO como oferta, para o logo "selo" (fundo colorido que encosta nas bordas: o azul do selo vira "fundo" e some da lista). Só se oferece quando o fundo
+     tem cor de verdade (não é branco nem quase branco, nem transparente) e nenhuma cor da lista já a representa */
+  function corDoFundo(q, cores) {
+    if (!quadroValido(q)) return null;
+    var f = fundoDe(q);
+    if (!f || (f[0] > 235 && f[1] > 235 && f[2] > 235)) return null;
+    var h = hex(f), lista = cores || [];
+    for (var i = 0; i < lista.length; i++) {
+      var v = [parseInt(lista[i].slice(1, 3), 16), parseInt(lista[i].slice(3, 5), 16), parseInt(lista[i].slice(5, 7), 16)];
+      if (dist(v, f) < DIST_FUNDIR) return null;
+    }
+    return h;
+  }
+
   /* ---------- A GEOMETRIA DO RECORTE (a tela só liga o dedo a estas contas; tudo em pixels da imagem como aparece na tela) ---------- */
   function recorteInicial(W, H) { return { x: 0, y: 0, w: W, h: H }; }
   var preso = function (v, min, max) { return Math.max(min, Math.min(max, v)); };
+  var numero = function (v) { return typeof v === 'number' && isFinite(v) ? v : 0; };   /* (entrada que não é número vira 0: o quadro fica onde estava) */
   /* anda sem mudar de tamanho e para na borda */
   function mover(r, dx, dy, W, H) {
-    return { x: preso(r.x + dx, 0, Math.max(0, W - r.w)), y: preso(r.y + dy, 0, Math.max(0, H - r.h)), w: r.w, h: r.h };
+    return { x: preso(r.x + numero(dx), 0, Math.max(0, W - r.w)), y: preso(r.y + numero(dy), 0, Math.max(0, H - r.h)), w: r.w, h: r.h };
   }
   /* um canto ('nw','ne','sw','se') anda; as outras duas bordas ficam. Nunca sai da imagem e nunca fica menor que o mínimo (a borda que anda trava contra a oposta) */
   function redimensionar(r, canto, dx, dy, W, H, min) {
     if (['nw', 'ne', 'sw', 'se'].indexOf(canto) < 0) return r;
+    dx = numero(dx); dy = numero(dy);
+    var piso = Math.min(min, W, H);   /* (numa tela menor que o mínimo, o mínimo é a própria tela) */
     var esq = r.x, dir = r.x + r.w, topo = r.y, base = r.y + r.h;
-    if (canto.charAt(1) === 'w') esq = preso(esq + dx, 0, dir - min); else dir = preso(dir + dx, esq + min, W);
-    if (canto.charAt(0) === 'n') topo = preso(topo + dy, 0, base - min); else base = preso(base + dy, topo + min, H);
+    if (canto.charAt(1) === 'w') esq = preso(esq + dx, 0, dir - piso); else dir = preso(dir + dx, esq + piso, W);
+    if (canto.charAt(0) === 'n') topo = preso(topo + dy, 0, base - piso); else base = preso(base + dy, topo + piso, H);
     return { x: esq, y: topo, w: dir - esq, h: base - topo };
   }
   /* o recorte da tela nos pixels da imagem de verdade: inteiros, dentro dela, com pelo menos 1 pixel */
   function paraOrigem(r, escala, largura, altura) {
+    if (!(escala > 0) || !isFinite(escala)) escala = 1;
     var sx = preso(Math.round(r.x * escala), 0, Math.max(0, largura - 1)), sy = preso(Math.round(r.y * escala), 0, Math.max(0, altura - 1));
     var sw = preso(Math.round(r.w * escala), 1, largura - sx), sh = preso(Math.round(r.h * escala), 1, altura - sy);
     return { sx: sx, sy: sy, sw: sw, sh: sh };
   }
 
-  return Object.freeze({ extrair: extrair, reduzir: reduzir, recorteInicial: recorteInicial, mover: mover, redimensionar: redimensionar, paraOrigem: paraOrigem,
+  return Object.freeze({ extrair: extrair, corDoFundo: corDoFundo, reduzir: reduzir, recorteInicial: recorteInicial, mover: mover, redimensionar: redimensionar, paraOrigem: paraOrigem,
     LADO_MAX: LADO_MAX, MAX_CORES: MAX_CORES });
 });

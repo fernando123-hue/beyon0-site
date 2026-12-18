@@ -155,3 +155,34 @@ test('paraOrigem: leva o recorte da tela para os pixels da imagem de verdade, em
   const fora = C.paraOrigem({ x: 90, y: 90, w: 100, h: 100 }, 1, 100, 100);
   assert.ok(fora.sx + fora.sw <= 100 && fora.sy + fora.sh <= 100 && fora.sw >= 1 && fora.sh >= 1, JSON.stringify(fora));
 });
+
+/* ---- a revisão independente do P1a (18/12): logo "selo", entrada ruim na geometria ---- */
+test('selo (fundo azul encostado nas bordas, letras brancas, detalhe ouro): o azul some da lista e vem como oferta de fundo', () => {
+  const q = quadro(80, 80, (x, y) => (dentro(x, y, 20, 20, 60, 36) ? BRANCO : dentro(x, y, 30, 50, 50, 62) ? OURO : AZUL));
+  const lista = C.extrair(q);
+  assert.ok(!lista.some(c => perto(c, AZUL)), 'o azul é o fundo: ' + lista.join());
+  const fundo = C.corDoFundo(q, lista);
+  assert.ok(fundo && perto(fundo, AZUL), 'a oferta é o azul: ' + fundo);
+});
+
+test('corDoFundo: fundo branco, transparente ou já representado na lista não vira oferta; entrada ruim é null', () => {
+  const branco = quadro(40, 40, (x, y) => (dentro(x, y, 10, 10, 30, 30) ? AZUL : BRANCO));
+  assert.equal(C.corDoFundo(branco, C.extrair(branco)), null);
+  const transparente = quadro(40, 40, (x, y) => (dentro(x, y, 10, 10, 30, 30) ? [...AZUL, 255] : [0, 0, 0, 0]));
+  assert.equal(C.corDoFundo(transparente, C.extrair(transparente)), null);
+  const azulComAzul = quadro(40, 40, () => AZUL);
+  assert.equal(C.corDoFundo(azulComAzul, ['#1a2b8c']), null);
+  assert.equal(C.corDoFundo(null, []), null);
+  assert.equal(C.corDoFundo({ data: [], width: 0, height: 0 }, []), null);
+});
+
+test('geometria com entrada ruim: NaN não move nem estraga; tela menor que o mínimo não gera quadro maior que a tela', () => {
+  const r = { x: 10, y: 10, w: 50, h: 50 };
+  assert.deepEqual(C.mover(r, NaN, undefined, 200, 200), r);
+  assert.deepEqual(C.redimensionar(r, 'se', 'x', null, 200, 200, 24), r);
+  const pequeno = C.redimensionar({ x: 0, y: 0, w: 10, h: 10 }, 'se', 5, 5, 10, 10, 24);
+  assert.ok(pequeno.w <= 10 && pequeno.h <= 10 && pequeno.x >= 0 && pequeno.y >= 0, JSON.stringify(pequeno));
+  const o = C.paraOrigem(r, NaN, 400, 400);
+  assert.ok([o.sx, o.sy, o.sw, o.sh].every(n => Number.isInteger(n) && n >= 0), JSON.stringify(o));
+  assert.ok(o.sw >= 1 && o.sh >= 1);
+});

@@ -17,8 +17,9 @@ const OUTRO_MAX = 60, SITUACAO_MAX = 6, CORES_MAX = 6;
 const CODIGO_DE_COR = /^#[0-9a-f]{6}$/i;
 const coresDe = v => {
   if (!Array.isArray(v) || v.length > CORES_MAX) return null;
-  if (!v.every(c => typeof c === 'string' && CODIGO_DE_COR.test(c))) return null;
-  return [...new Set(v.map(c => c.toLowerCase()))];
+  const itens = Array.from(v);   /* (buraco de array esparso vira undefined e é recusado abaixo) */
+  if (!itens.every(c => typeof c === 'string' && CODIGO_DE_COR.test(c))) return null;
+  return [...new Set(itens.map(c => c.toLowerCase()))];
 };
 const ERRO = 'Resposta fora da lista.';
 

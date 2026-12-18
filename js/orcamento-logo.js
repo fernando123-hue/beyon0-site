@@ -25,7 +25,7 @@
     vazio: 'Não achei cores nesse recorte. Chegue o quadro mais perto do logo.',
     tudoTirado: 'Você tirou todas as cores. Volte ao recorte ou cancele.'
   };
-  var s = { ligado: false, bitmap: null, escala: 1, rect: null, cores: [], pendentes: null, gesto: null, aberto: false };
+  var s = { ligado: false, bitmap: null, rect: null, cores: [], fundo: null, pendentes: null, gesto: null, aberto: false, seq: 0 };
   var C = function () { return raiz && raiz.BZOrcLogoCores; };
   var $ = function (id) { return raiz && raiz.document ? raiz.document.getElementById(id) : null; };
 
@@ -95,11 +95,10 @@
     var d = $('o-logo-dialogo'), palco = $('o-logo-palco'), tela = $('o-logo-tela'), b = s.bitmap;
     if (!d || !palco || !tela || !b) return;
     var w = larguraDe(b), h = alturaDe(b);
-    var maxW = Math.max(120, palco.clientWidth || 280), maxH = Math.max(120, Math.round((raiz.innerHeight || 600) * 0.5));
+    var maxW = Math.max(120, (palco.clientWidth || 282) - 2), maxH = Math.max(120, Math.round((raiz.innerHeight || 600) * 0.5));
     var f = Math.min(maxW / w, maxH / h, 1), cw = Math.max(1, Math.round(w * f)), ch = Math.max(1, Math.round(h * f));
     tela.width = cw; tela.height = ch;
     tela.getContext('2d').drawImage(b, 0, 0, cw, ch);
-    s.escala = w / cw;
     s.rect = C().recorteInicial(cw, ch);
     pintarRecorte();
   }
@@ -109,8 +108,10 @@
     campo.value = '';   /* (escolher o mesmo arquivo de novo também dispara) */
     if (!arquivo || !C()) return;
     erro('');
-    if (TIPOS.indexOf(arquivo.type) < 0 || arquivo.size > MAX_BYTES) { abrirDialogo(); passo(1); $('o-logo-palco').hidden = true; $('o-logo-ver').hidden = true; erro(FRASES.tipo); return; }
+    var minha = ++s.seq;   /* (dois arquivos em sequência: só vale o último escolhido, não o que resolver por último) */
+    if (TIPOS.indexOf(arquivo.type) < 0 || arquivo.size > MAX_BYTES) { semImagem(FRASES.tipo); return; }
     abrirBitmap(arquivo).then(function (bm) {
+      if (minha !== s.seq) { if (bm.close) bm.close(); return; }
       if (larguraDe(bm) * alturaDe(bm) > MAX_PIXELS || !larguraDe(bm) || !alturaDe(bm)) { if (bm.close) bm.close(); throw new Error('grande'); }
       soltarImagem();
       s.bitmap = bm;
@@ -119,9 +120,15 @@
       desenharNaTela();
       $('o-logo-recorte').focus();
     }).catch(function (e) {
-      abrirDialogo(); passo(1); $('o-logo-palco').hidden = true; $('o-logo-ver').hidden = true;
-      erro(e && e.message === 'grande' ? FRASES.grande : FRASES.abrir);
+      if (minha !== s.seq) return;
+      semImagem(e && e.message === 'grande' ? FRASES.grande : FRASES.abrir);
     });
+  }
+  /* sem imagem para recortar: a janela mostra só o motivo (sem a instrução de arrastar o quadro) */
+  function semImagem(motivo) {
+    abrirDialogo(); passo(1);
+    $('o-logo-palco').hidden = true; $('o-logo-ver').hidden = true; $('o-logo-ajuda').textContent = '';
+    erro(motivo);
   }
   function abrirDialogo() {
     var d = $('o-logo-dialogo');
@@ -134,15 +141,18 @@
 
   /* ---- as cores ---- */
   function tirarCores() {
-    var b = s.bitmap, r = s.rect;
-    if (!b || !r || !C()) return [];
-    var o = C().paraOrigem(r, s.escala, larguraDe(b), alturaDe(b)), red = C().reduzir(o.sw, o.sh);
-    if (!red.w || !red.h) return [];
+    var b = s.bitmap, r = s.rect, tela = $('o-logo-tela');
+    if (!b || !r || !tela || !C()) return { cores: [], fundo: null };
+    var escala = larguraDe(b) / (tela.clientWidth || tela.width || 1);   /* (a escala é a de AGORA: girar o aparelho com a janela aberta não desalinha o recorte) */
+    var o = C().paraOrigem(r, escala, larguraDe(b), alturaDe(b)), red = C().reduzir(o.sw, o.sh);
+    if (!red.w || !red.h) return { cores: [], fundo: null };
     var c = raiz.document.createElement('canvas');
     c.width = red.w; c.height = red.h;
     var ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(b, o.sx, o.sy, o.sw, o.sh, 0, 0, red.w, red.h);
-    return C().extrair(ctx.getImageData(0, 0, red.w, red.h));
+    var quadro = ctx.getImageData(0, 0, red.w, red.h), cores = C().extrair(quadro);
+    return { cores: cores, fundo: cores.length ? C().corDoFundo(quadro, cores) : null };
   }
   function pintarCores() {
     var lista = $('o-logo-lista'), doc = raiz.document;
@@ -164,11 +174,18 @@
       li.appendChild(amostra); li.appendChild(nome); li.appendChild(x);
       lista.appendChild(li);
     });
+    var fundo = $('o-logo-fundo');
+    if (fundo) {
+      var oferecer = !!s.fundo && s.cores.length < C().MAX_CORES && s.cores.indexOf(s.fundo) < 0;
+      fundo.hidden = !oferecer;
+      if (oferecer) fundo.textContent = 'Incluir a cor do fundo ' + s.fundo;
+    }
     erro(s.cores.length ? '' : FRASES.tudoTirado);
     $('o-logo-usar').disabled = !s.cores.length;
   }
   function verCores() {
-    s.cores = tirarCores();
+    var t = tirarCores();
+    s.cores = t.cores; s.fundo = t.fundo;
     if (!s.cores.length) { erro(FRASES.vazio); return; }
     passo(2);
     pintarCores();
@@ -179,12 +196,17 @@
     s.pendentes = { cores: s.cores.slice() };
     fecharDialogo();
     var conversa = raiz.BZOrcConversa;
-    if (conversa && typeof conversa.enviar === 'function') conversa.enviar(TEXTO);
+    if (!conversa || typeof conversa.enviar !== 'function') return;
+    /* a conversa estava ocupada (enviar devolve false sem avisar): o texto vai para a caixa e as cores seguem junto do que ela mandar */
+    Promise.resolve(conversa.enviar(TEXTO)).then(function (entrou) {
+      var caixa = $('o-texto');
+      if (entrou === false && caixa && !caixa.value) caixa.value = TEXTO;
+    });
   }
 
   function ligar() {
     var abrir = $('o-logo-abrir'), arquivo = $('o-logo-arquivo'), d = $('o-logo-dialogo'), rec = $('o-logo-recorte');
-    if (!abrir || !arquivo || !d || !rec) return false;
+    if (!abrir || !arquivo || !d || !rec || !$('o-logo-fundo')) return false;
     abrir.addEventListener('click', function () { arquivo.click(); });
     arquivo.addEventListener('change', aoEscolher);
     rec.addEventListener('pointerdown', aoApertar);
@@ -195,6 +217,11 @@
     $('o-logo-ver').addEventListener('click', verCores);
     $('o-logo-usar').addEventListener('click', usarCores);
     /* (voltar guarda o recorte que ela já fez: a imagem e o quadro seguem como estavam) */
+    $('o-logo-fundo').addEventListener('click', function () {
+      if (s.fundo && s.cores.indexOf(s.fundo) < 0 && s.cores.length < C().MAX_CORES) s.cores.push(s.fundo);
+      pintarCores();
+      $('o-logo-lista').querySelector('button').focus();
+    });
     $('o-logo-voltar').addEventListener('click', function () { passo(1); pintarRecorte(); $('o-logo-recorte').focus(); });
     $('o-logo-cancelar').addEventListener('click', fecharDialogo);
     d.addEventListener('close', function () { s.aberto = false; s.gesto = null; soltarImagem(); var a = $('o-logo-abrir'); if (a && !$('o-logo').hidden) a.focus(); });

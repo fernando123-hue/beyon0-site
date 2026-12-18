@@ -6,6 +6,7 @@
 .orc-logo__abrir { min-height: 44px; padding: 0 1rem; border: 1px solid var(--line-hi); border-radius: var(--raio); background: none; color: var(--t1); font: inherit; font-size: var(--fs-s); cursor: pointer; }
 .orc-logo__abrir:hover { border-color: var(--t2); }
 .orc-logo__abrir:focus-visible, .orc-logo__recorte:focus-visible, .orc-logo__tirar:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.orc-logo__recorte:focus-visible { outline-offset: -4px; }   /* (o quadro nasce do tamanho da imagem: o contorno de fora seria cortado pelo overflow) */
 .orc-logo__dica { flex: 1 1 14rem; color: var(--t2, var(--t3)); font-size: var(--fs-s); }
 
 .orc-logo__dialogo { width: min(92vw, 520px); max-width: min(92vw, 520px); max-height: 92vh; overflow-y: auto; }
@@ -16,7 +17,8 @@
 .orc-logo__tela { display: block; max-width: 100%; background: var(--s2, #1a1a1a); }
 .orc-logo__recorte { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2px solid var(--ac); box-shadow: 0 0 0 9999px rgb(0 0 0 / .6); cursor: move; touch-action: none; }
 /* (as alças são cantos de 40 px: o dedo acerta; o traço do canto é fino e nítido) */
-.orc-logo__alca { position: absolute; width: 40px; height: 40px; touch-action: none; }
+/* (44 px, ou um terço do quadro quando ele é pequeno: sobra miolo livre para arrastar) */
+.orc-logo__alca { position: absolute; width: min(44px, 34%); height: min(44px, 34%); touch-action: none; }
 .orc-logo__alca::after { content: ""; position: absolute; width: 16px; height: 16px; border: 0 solid var(--ac); }
 .orc-logo__alca--nw { left: 0; top: 0; cursor: nwse-resize; }
 .orc-logo__alca--ne { right: 0; top: 0; cursor: nesw-resize; }
@@ -31,6 +33,8 @@
 .orc-logo__cor { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .1rem .3rem .5rem; border: 1px solid var(--line-hi); border-radius: var(--raio); }
 .orc-logo__amostra { width: 28px; height: 28px; border: 1px solid var(--line-hi); border-radius: 4px; }
 .orc-logo__codigo { font-family: var(--mono); font-size: var(--fs-s); }
+.orc-logo__fundo { margin: 0 0 1rem; }
+.orc-logo__fundo[hidden] { display: none; }
 .orc-logo__tirar { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--t1); font-size: 1.3rem; line-height: 1; cursor: pointer; }
 .orc-logo__dialogo .orc-aviso__acoes { display: flex; flex-wrap: wrap; gap: .6rem; }
 .orc-logo__dialogo .orc-aviso__acoes [hidden] { display: none; }

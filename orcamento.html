@@ -196,7 +196,7 @@
           <div class="orc-logo__palco" id="o-logo-palco">
             <div class="orc-logo__quadro">
               <canvas class="orc-logo__tela" id="o-logo-tela" width="1" height="1" aria-hidden="true"></canvas>
-              <div class="orc-logo__recorte" id="o-logo-recorte" tabindex="0" role="group" aria-label="Quadro de recorte do logo">
+              <div class="orc-logo__recorte" id="o-logo-recorte" tabindex="0" role="group" aria-label="Quadro de recorte do logo" aria-describedby="o-logo-ajuda">
                 <span class="orc-logo__alca orc-logo__alca--nw" data-canto="nw" aria-hidden="true"></span>
                 <span class="orc-logo__alca orc-logo__alca--ne" data-canto="ne" aria-hidden="true"></span>
                 <span class="orc-logo__alca orc-logo__alca--sw" data-canto="sw" aria-hidden="true"></span>
@@ -204,7 +204,10 @@
               </div>
             </div>
           </div>
-          <div id="o-logo-cores" hidden><ul class="orc-logo__lista" id="o-logo-lista"></ul></div>
+          <div id="o-logo-cores" hidden>
+            <ul class="orc-logo__lista" id="o-logo-lista"></ul>
+            <button class="btn btn--ghost orc-logo__fundo" type="button" id="o-logo-fundo" hidden></button>
+          </div>
           <p class="orc-erro" id="o-logo-erro" role="alert"></p>
           <div class="orc-aviso__acoes">
             <button class="btn btn--primary" type="button" id="o-logo-ver">Ver as cores</button>
