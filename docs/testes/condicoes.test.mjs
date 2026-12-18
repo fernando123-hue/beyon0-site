@@ -217,7 +217,7 @@ test('privacidade: não afirma o que o código não faz nem o que o dono ainda n
     [/dois códigos embaralhados|um do número e outro do e-mail/, 'o programa guarda um resumo por contato usado, e nem sempre são dois'],
     [/um código embaralhado do contato usado no envio/, 'com o WhatsApp depois do e-mail são dois contatos, e fica um resumo de cada um'],
     /* (18/12: só a frase da TypeSafe, que vem do contrato dela, pode falar de treino; da Anthropic o dono ainda vai confirmar) */
-    [/(?<!não usa o texto para )trein/i, 'a opção de treino da Anthropic o dono ainda vai confirmar'],
+    [/(?<!A TypeSafe atua como operadora da Beyon Zero e, pelo contrato dela, não usa o texto para )trein/i, 'a opção de treino da Anthropic o dono ainda vai confirmar'],
     [/[0-9]+ anos/, 'o prazo legal de guarda de comprovantes não leva número de anos']]) assert.ok(!re.test(priv), 'privacidade ainda diz algo falso: ' + porque);
 });
 
