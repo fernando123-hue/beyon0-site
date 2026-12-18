@@ -647,3 +647,56 @@ test('arte do topo: as 3 estratégias do mesmo negócio põem ícones diferentes
   });
   assert.equal(new Set(trios).size, 3, 'os 3 trios diferentes: ' + trios.join(' | '));
 });
+
+/* ---- P1b da identidade (18/12): o logo do cliente no topo da prévia, só se passou na conferência; senão o nome em texto ---- */
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const marcaDe = raiz => comClasse(raiz, 'pv-marca')[0];
+
+test('logo: sem logo definido, a marca é só o texto (o desenho de hoje)', () => {
+  const P = carregar();
+  const m = marcaDe(P.desenhar(direcao()));
+  assert.equal(m.textContent, 'Doce Ateliê da Ana');
+  assert.equal(todos(m, n => n.tag === 'img').length, 0);
+});
+
+test('logo: com logo válido, o topo mostra a imagem (alt = o nome do negócio) no lugar do texto', () => {
+  const P = carregar();
+  assert.equal(P.definirLogo(PNG, 0.05), true);
+  const m = marcaDe(P.desenhar(direcao()));
+  const img = todos(m, n => n.tag === 'img')[0];
+  assert.ok(img, 'tem <img>');
+  assert.equal(img.attrs.src, PNG);
+  assert.equal(img.attrs.alt, 'Doce Ateliê da Ana');
+  assert.ok(m._classe.split(' ').includes('pv-marca--logo'));
+  assert.equal(m.textContent, '', 'sem o nome repetido ao lado do logo');
+  assert.equal(typeof img.onerror, 'function', 'se a imagem não abrir, volta ao nome em texto');
+  img.onerror();
+  assert.equal(m.textContent, 'Doce Ateliê da Ana');
+  assert.equal(todos(m, n => n.tag === 'img').length, 0);
+});
+
+test('logo: endereço que não é PNG em data URL (http, javascript, svg, html, enorme) é recusado e o texto segue', () => {
+  const P = carregar();
+  for (const ruim of ['http://exemplo.com/logo.png', 'javascript:alert(1)', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'data:text/html;base64,PGgxPg==', 'data:image/png;base64,' + 'A'.repeat(200001), 'data:image/png;base64,ab"onerror="x', '', null, 42, {}]) {
+    assert.equal(P.definirLogo(ruim, 0.1), false, String(ruim).slice(0, 40));
+    assert.equal(marcaDe(P.desenhar(direcao())).textContent, 'Doce Ateliê da Ana');
+  }
+});
+
+test('logo: definirLogo(null) tira o logo; logo escuro em fundo escuro ganha a placa, em fundo claro não', () => {
+  const P = carregar();
+  const escuro = direcao({ identidade: { ...direcao().identidade, paleta: { ...direcao().identidade.paleta, fundo: '#101418', superficie: '#1B2128', texto: '#F2F2F2' } } });
+  P.definirLogo(PNG, 0.02);
+  assert.ok(marcaDe(P.desenhar(escuro))._classe.split(' ').includes('pv-marca--placa'), 'azul escuro sobre fundo escuro: placa');
+  assert.ok(!marcaDe(P.desenhar(direcao()))._classe.split(' ').includes('pv-marca--placa'), 'azul escuro sobre fundo claro: sem placa');
+  P.definirLogo(PNG, 0.9);
+  assert.ok(!marcaDe(P.desenhar(escuro))._classe.split(' ').includes('pv-marca--placa'), 'logo claro sobre fundo escuro: sem placa');
+  P.definirLogo(null);
+  assert.equal(marcaDe(P.desenhar(direcao())).textContent, 'Doce Ateliê da Ana');
+});
+
+test('logo: o css tem a regra do logo (altura contida, nada de blur) e a placa', () => {
+  assert.match(CSS, /\.pv-logo\s*\{[^}]*max-height/);
+  assert.match(CSS, /\.pv-marca--placa\b/);
+  assert.doesNotMatch(CSS.slice(CSS.indexOf('.pv-logo')), /blur\(/);
+});

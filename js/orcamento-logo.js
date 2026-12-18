@@ -17,6 +17,9 @@
   var MIN_RECORTE = 24;                   /* o menor quadro, em pixels da tela */
   var PASSO_TECLA = 8;
   var ETAPAS = ['descoberta', 'estimativa'];
+  var CHAVE_LOGO = 'bz-logo-previa';       /* sessionStorage: o PNG pequeno do logo, só neste aparelho e só nesta aba */
+  var LADOS_LOGO = [320, 200, 120];        /* tenta o maior que cabe em LOGO_MAX_CHARS */
+  var LOGO_MAX_CHARS = 150000;
   var TEXTO = 'Enviei o logo da minha empresa. Pode usar as cores dele nos modelos.';
   var FRASES = {
     tipo: 'Esse arquivo não serve. Use uma imagem JPG, PNG ou WebP de até 5 MB.',
@@ -191,9 +194,51 @@
     pintarCores();
     $('o-logo-lista').querySelector('button').focus();
   }
+  /* O LOGO PARA A PRÉVIA (P1b): o mesmo recorte vira um PNG pequeno, com o fundo liso transparente, SE passar na conferência (js/orcamento-logo-cores.js,
+     prepararLogo). Fica só neste aparelho (a prévia o desenha daqui) e nunca vai para a rede. Não passou: a prévia usa o nome do negócio em texto. */
+  function logoParaPrevia() {
+    var b = s.bitmap, r = s.rect, tela = $('o-logo-tela');
+    if (!b || !r || !tela || !C()) return null;
+    var escala = larguraDe(b) / (tela.clientWidth || tela.width || 1);
+    var o = C().paraOrigem(r, escala, larguraDe(b), alturaDe(b));
+    for (var i = 0; i < LADOS_LOGO.length; i++) {
+      var f = Math.min(1, LADOS_LOGO[i] / Math.max(o.sw, o.sh)), w = Math.max(1, Math.round(o.sw * f)), h = Math.max(1, Math.round(o.sh * f));
+      var c = raiz.document.createElement('canvas');
+      c.width = w; c.height = h;
+      var ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(b, o.sx, o.sy, o.sw, o.sh, 0, 0, w, h);
+      var pronto = C().prepararLogo(ctx.getImageData(0, 0, w, h));
+      if (!pronto.ok) return null;
+      /* (o quadro pronto vem APARADO: outro tamanho, canvas novo do tamanho dele) */
+      var qw = pronto.quadro.width, qh = pronto.quadro.height, c2 = raiz.document.createElement('canvas');
+      c2.width = qw; c2.height = qh;
+      var ctx2 = c2.getContext('2d'), saida = ctx2.createImageData(qw, qh);
+      saida.data.set(pronto.quadro.data);
+      ctx2.putImageData(saida, 0, 0);
+      var url = c2.toDataURL('image/png');
+      if (url.length <= LOGO_MAX_CHARS) return { url: url, lum: pronto.luminancia };
+    }
+    return null;
+  }
+  function guardarLogo(logo) {
+    var previa = raiz.BZPrevia;
+    if (previa && typeof previa.definirLogo === 'function') previa.definirLogo(logo ? logo.url : null, logo ? logo.lum : 0);
+    try {
+      if (logo) raiz.sessionStorage.setItem(CHAVE_LOGO, JSON.stringify(logo)); else raiz.sessionStorage.removeItem(CHAVE_LOGO);
+    } catch (e) { /* (aba privada ou sem espaço: o logo vale só até recarregar) */ }
+  }
+  function lembrarLogo() {
+    try {
+      var guardado = JSON.parse(raiz.sessionStorage.getItem(CHAVE_LOGO) || 'null');
+      if (guardado && typeof guardado.url === 'string' && raiz.BZPrevia) raiz.BZPrevia.definirLogo(guardado.url, guardado.lum);
+    } catch (e) { /* (guardado ruim: some sozinho na próxima vez) */ }
+  }
+
   function usarCores() {
     if (!s.cores.length) return;
     s.pendentes = { cores: s.cores.slice() };
+    guardarLogo(logoParaPrevia());   /* (antes de fechar: o diálogo solta a imagem ao fechar) */
     fecharDialogo();
     var conversa = raiz.BZOrcConversa;
     if (!conversa || typeof conversa.enviar !== 'function') return;
@@ -235,6 +280,7 @@
     configurar: function (o) {
       s.ligado = !!(o && o.identidade === true && o.chatLimpo === true && raiz && raiz.document && !!C());
       if (s.ligado && !ligar()) s.ligado = false;
+      if (s.ligado) lembrarLogo();
       mostrar(s.ligado);
     },
     /* o estado chegou: o botão só vale enquanto o preço está aberto (o servidor recusa cores depois do pedido) */

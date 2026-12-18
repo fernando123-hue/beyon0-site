@@ -7,6 +7,7 @@
    canto de cima para baixo (dedo/mouse) tira a barra; tirar uma cor da lista; "Usar estas cores" manda a mensagem com respostas.cores (só códigos #rrggbb, nada de
    imagem no corpo) e o Zero responde; sem rolagem lateral; a janela cabe na tela; teclado (setas movem o quadro); arquivo que não é imagem recusado.
    Só servidor local: o teste cria conversa e usa o consultor SIMULADO (de graça). CAPTURAS=<pasta> guarda as telas.
+   O servidor local tem o freio diário de conversas por IP: cada rodada abre 3; depois de umas duas rodadas, reinicie o servidor (banco em memória).
    ========================================================================== */
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -133,6 +134,33 @@ async function caminho(nav, largura) {
   ok(/logo/i.test(await page.locator('#o-log .msg--visitante').last().textContent()), t + 'a fala dela com o logo aparece na conversa');
   ok(erros.length === 0, t + 'sem erro no console (' + erros.join(' | ') + ')');
 
+  /* P1b: o logo recortado vai para a prévia, só neste aparelho (sessionStorage), e a imagem carrega sob a CSP da página */
+  const guardado = await page.evaluate(() => sessionStorage.getItem('bz-logo-previa'));
+  ok(!!guardado && /^data:image\/png;base64,/.test(JSON.parse(guardado).url), t + 'o logo passou na conferência e ficou guardado como PNG no aparelho');
+  ok(!envios.some(e => /data:image|base64/i.test(e.corpo)), t + 'nada do logo foi para a rede');
+  const topo = await page.evaluate(async () => {
+    const d = { nome_conceito: 'Teste', estrategia: 'conversao',
+      identidade: { paleta: { fundo: '#101418', superficie: '#1B2128', texto: '#F2F2F2', texto_suave: '#B8BEC6', destaque: '#C9A227', destaque_texto: '#101418' }, tipografia: { titulos: 'sans_geometrica', texto: 'sans_humanista' } },
+      navegacao: { marca: 'Marcenaria Exemplo', itens: ['Móveis', 'Contato'], cta: 'Orçamento' },
+      secoes: [{ tipo: 'hero', variante: 'split', rotulo: '', titulo: 'Móveis sob medida', subtitulo: '', texto: '', itens: [], cta: 'Orçamento' }], rodape: { texto: 'Marcenaria Exemplo' } };
+    const caixa = document.createElement('div');
+    caixa.id = 'teste-previa'; caixa.className = 'pv-teste';
+    document.body.appendChild(caixa);
+    caixa.appendChild(window.BZPrevia.desenhar(d));
+    const img = caixa.querySelector('.pv-logo');
+    if (img && !img.complete) await new Promise(r => { img.onload = r; setTimeout(r, 3000); });
+    const nav = caixa.querySelector('.pv-nav').getBoundingClientRect();
+    return { temImg: !!img, carregou: !!img && img.naturalWidth > 0, proporcao: img && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0, placa: !!caixa.querySelector('.pv-marca--placa'), altura: img ? img.getBoundingClientRect().height : 0,
+      cabe: nav.right <= innerWidth + 0.5 && document.documentElement.scrollWidth <= innerWidth, texto: caixa.querySelector('.pv-marca').textContent };
+  });
+  ok(topo.temImg && topo.carregou, t + 'o topo da prévia desenha o logo e a imagem carrega (CSP ok)');
+  ok(topo.proporcao > 0.8 && topo.proporcao < 1.4, t + 'a imagem guardada é do logo, sem achatar nem listrar (proporção ' + topo.proporcao.toFixed(2) + ', o logo do teste é quase quadrado)');
+  ok(topo.altura > 0 && topo.altura <= 36.5, t + 'o logo tem altura contida (' + Math.round(topo.altura) + ' px)');
+  ok(topo.cabe, t + 'o topo com logo cabe na largura da tela');
+  ok(topo.texto === '', t + 'com o logo, o nome não se repete ao lado');
+  if (CAPTURAS) await page.locator('#teste-previa').screenshot({ path: path.join(CAPTURAS, 'logo-' + largura + '-previa.png') });
+  await page.evaluate(() => document.getElementById('teste-previa').remove());
+
   /* a próxima mensagem NÃO leva as cores de novo */
   await page.fill('#o-texto', 'Atendo em Campo Grande'); await page.click('#o-enviar');
   await espera(page, () => document.getElementById('o-pensando').hidden, 30000);
@@ -174,6 +202,22 @@ async function caminho(nav, largura) {
   await page.keyboard.press('Escape');
   ok(await espera(page, () => !document.getElementById('o-logo-dialogo').open), t + 'Esc fecha a janela');
   ok(await espera(page, () => document.activeElement && document.activeElement.id === 'o-logo-abrir'), t + 'o foco volta ao botão');
+  /* uma foto (xadrez de duas cores vivas, borda que muda) não vira logo: nada fica guardado e a prévia usa o nome em texto */
+  const foto = Buffer.from((await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 300; c.height = 200;
+    const x = c.getContext('2d'), im = x.createImageData(300, 200);
+    /* duas metades de cor viva, sem fundo liso nem borda uniforme: acha cores, mas não é logo */
+    for (let j = 0; j < 200; j++) for (let i = 0; i < 300; i++) { const k = (j * 300 + i) * 4; const azul = (i < 150) === (j < 100); im.data[k] = azul ? 26 : 201; im.data[k + 1] = azul ? 43 : 162; im.data[k + 2] = azul ? 140 : 39; im.data[k + 3] = 255; }
+    x.putImageData(im, 0, 0);
+    return c.toDataURL('image/png');
+  })).split(',')[1], 'base64');
+  await page.setInputFiles('#o-logo-arquivo', { name: 'foto.png', mimeType: 'image/png', buffer: foto });
+  await espera(page, () => document.getElementById('o-logo-dialogo').open && document.getElementById('o-logo-tela').width > 50);
+  await page.click('#o-logo-ver');
+  const achou = await espera(page, () => !document.getElementById('o-logo-cores').hidden, 4000);
+  ok(achou, t + 'foto: o navegador acha cores mesmo assim');
+  if (achou) { await page.click('#o-logo-usar'); await espera(page, () => document.getElementById('o-pensando').hidden, 30000); await page.waitForTimeout(400); }
+  ok((await page.evaluate(() => sessionStorage.getItem('bz-logo-previa'))) === null, t + 'foto não vira logo: nada guardado (o nome em texto na prévia)');
   await ctx.close();
 }
 
