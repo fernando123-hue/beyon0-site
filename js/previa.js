@@ -410,6 +410,34 @@
     return { itens: troca, assinatura: troca ? modoDosItens(tipo, troca) : assinatura };
   }
 
+  /* O LOGO DO CLIENTE (P1b da identidade, 18/12): o navegador da pessoa prepara o recorte do logo (js/orcamento-logo-cores.js, prepararLogo: só passa o que
+     tem tamanho, proporção e fundo liso; o fundo vira transparente) e entrega aqui um PNG pequeno como data URL, que NUNCA saiu do aparelho. Só PNG em
+     data URL e de tamanho contido entra no src (sem http, sem svg, sem html). Sem logo, ou se a imagem não abrir, a marca é o nome em texto, como sempre.
+     Logo parecido com o fundo da prévia (contraste abaixo de 2,5:1) vai sobre uma placa na cor do texto, que sempre contrasta com o fundo. */
+  var LOGO_URL = /^data:image\/png;base64,[A-Za-z0-9+\/]+={0,2}$/, LOGO_MAX_CHARS = 200000, LOGO_CONTRASTE_MIN = 2.5;
+  var logoAtual = null;
+  function definirLogo(url, lum) {
+    if (typeof url !== 'string' || url.length > LOGO_MAX_CHARS || !LOGO_URL.test(url)) { logoAtual = null; return false; }
+    logoAtual = { url: url, lum: typeof lum === 'number' && isFinite(lum) ? Math.max(0, Math.min(1, lum)) : 0.5 };
+    return true;
+  }
+  function marcaDoTopo(nome, fundo) {
+    var m = el('span', 'pv-marca', logoAtual ? '' : nome);
+    if (!logoAtual) return m;
+    var img = document.createElement('img');
+    img.className = 'pv-logo';
+    img.setAttribute('src', logoAtual.url);
+    img.setAttribute('alt', nome);
+    m.className = 'pv-marca pv-marca--logo';
+    if (HEX.test(str(fundo))) {
+      var f = luminancia(fundo), l = logoAtual.lum;
+      if ((Math.max(f, l) + 0.05) / (Math.min(f, l) + 0.05) < LOGO_CONTRASTE_MIN) m.className += ' pv-marca--placa';
+    }
+    img.onerror = function () { m.className = 'pv-marca'; m.textContent = nome; };   /* (a imagem não abriu: o nome em texto) */
+    m.appendChild(img);
+    return m;
+  }
+
   function desenhar(d) {
     var id = (d && d.identidade) || {};
     var est = id.estilo || {};
@@ -425,7 +453,7 @@
 
     var nav = d.navegacao || {};
     var barra = el('div', 'pv-nav');
-    barra.appendChild(el('span', 'pv-marca', nav.marca || 'Sua marca'));
+    barra.appendChild(marcaDoTopo(nav.marca || 'Sua marca', paleta.fundo));
     var menu = el('ul', 'pv-menu');
     (Array.isArray(nav.itens) ? nav.itens : []).slice(0, 6).forEach(function (i) { menu.appendChild(el('li', '', i)); });
     barra.appendChild(menu);
@@ -457,5 +485,5 @@
     return escala;
   }
 
-  window.BZPrevia = { desenhar: desenhar, encaixar: encaixar, FONTES: FONTES };
+  window.BZPrevia = { desenhar: desenhar, encaixar: encaixar, definirLogo: definirLogo, FONTES: FONTES };
 })();

@@ -33,6 +33,7 @@
 .orc-logo__cor { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .1rem .3rem .5rem; border: 1px solid var(--line-hi); border-radius: var(--raio); }
 .orc-logo__amostra { width: 28px; height: 28px; border: 1px solid var(--line-hi); border-radius: 4px; }
 .orc-logo__codigo { font-family: var(--mono); font-size: var(--fs-s); }
+.orc-logo__nota { margin: 0 0 1rem; color: var(--t2, var(--t3)); font-size: var(--fs-s); }
 .orc-logo__fundo { margin: 0 0 1rem; }
 .orc-logo__fundo[hidden] { display: none; }
 .orc-logo__tirar { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--t1); font-size: 1.3rem; line-height: 1; cursor: pointer; }

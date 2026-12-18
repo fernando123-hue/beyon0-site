@@ -186,3 +186,98 @@ test('geometria com entrada ruim: NaN não move nem estraga; tela menor que o m�
   assert.ok([o.sx, o.sy, o.sw, o.sh].every(n => Number.isInteger(n) && n >= 0), JSON.stringify(o));
   assert.ok(o.sw >= 1 && o.sh >= 1);
 });
+
+/* ---- P1b: a conferência do logo para ser desenhado na prévia (prepararLogo) ----
+   Entra o recorte (RGBA). Sai { ok, quadro, luminancia } ou { ok: false, motivo }. O fundo liso vira transparente (o logo aparece em qualquer fundo da prévia);
+   o que não passa (foto, fundo sujo, proporção estranha, pequeno demais, vazio) NÃO é desenhado: a prévia usa o nome do negócio em texto. */
+const alfaEm = (q, x, y) => q.data[(y * q.width + x) * 4 + 3];
+const corEm = (q, x, y) => { const i = (y * q.width + x) * 4; return [q.data[i], q.data[i + 1], q.data[i + 2]]; };
+
+test('prepararLogo: logo azul em fundo branco passa; o fundo vira transparente e o desenho fica opaco e azul', () => {
+  const q = quadro(120, 60, (x, y) => (dentro(x, y, 30, 15, 90, 45) ? AZUL : BRANCO));
+  const r = C.prepararLogo(q);
+  assert.equal(r.ok, true, r.motivo);
+  assert.deepEqual(r.recorte, { x: 28, y: 13, w: 64, h: 34 }, 'apara as margens vazias: o desenho (60x30) mais 2 px de folga');
+  assert.equal(r.quadro.width, 64); assert.equal(r.quadro.height, 34);
+  assert.equal(alfaEm(r.quadro, 0, 0), 0, 'o canto é folga: transparente');
+  assert.equal(alfaEm(r.quadro, 32, 17), 255, 'o miolo é desenho: opaco');
+  assert.ok(perto('#' + corEm(r.quadro, 32, 17).map(v => v.toString(16).padStart(2, '0')).join(''), AZUL, 3));
+  assert.ok(r.luminancia < 0.2, 'azul escuro: luminância baixa ' + r.luminancia);
+});
+
+test('prepararLogo: a borda suave (meio azul, meio branco) fica meio transparente e com a cor do desenho, sem aro branco', () => {
+  const meio = [140, 149, 197];   /* 50% azul + 50% branco */
+  const q = quadro(100, 50, (x, y) => (dentro(x, y, 31, 11, 69, 39) ? AZUL : dentro(x, y, 30, 10, 70, 40) ? meio : BRANCO));
+  const r = C.prepararLogo(q);
+  assert.equal(r.ok, true, r.motivo);
+  const ex = 30 - r.recorte.x, ey = 25 - r.recorte.y;   /* (a coluna da borda suave, no quadro aparado) */
+  const a = alfaEm(r.quadro, ex, ey);
+  assert.ok(a > 60 && a < 200, 'alfa de meio caminho: ' + a);
+  const [rr, gg, bb] = corEm(r.quadro, ex, ey);
+  assert.ok(bb > rr && rr < 90, 'a cor da borda é a do desenho, não cinza-claro: ' + [rr, gg, bb]);
+});
+
+test('prepararLogo: PNG já transparente passa sem mexer no alfa; logo branco em fundo preto tem luminância alta', () => {
+  const t = quadro(80, 40, (x, y) => (dentro(x, y, 20, 10, 60, 30) ? [...AZUL, 255] : [0, 0, 0, 0]));
+  const rt = C.prepararLogo(t);
+  assert.equal(rt.ok, true, rt.motivo);
+  assert.equal(alfaEm(rt.quadro, 22, 12), 255); assert.equal(alfaEm(rt.quadro, 0, 0), 0);
+  const claro = quadro(80, 40, (x, y) => (dentro(x, y, 20, 10, 60, 30) ? BRANCO : PRETO));
+  const rc = C.prepararLogo(claro);
+  assert.equal(rc.ok, true, rc.motivo);
+  assert.ok(rc.luminancia > 0.8, 'logo claro: ' + rc.luminancia);
+});
+
+test('prepararLogo: foto, fundo sujo, proporção estranha, pequeno e vazio não passam (a prévia usa o nome em texto)', () => {
+  let s = 7; const alea = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const foto = quadro(100, 60, () => [Math.floor(alea() * 255), Math.floor(alea() * 255), Math.floor(alea() * 255)]);
+  assert.deepEqual([C.prepararLogo(foto).ok, C.prepararLogo(foto).motivo], [false, 'fundo']);
+  const larguissimo = quadro(480, 40, (x, y) => (dentro(x, y, 20, 8, 460, 32) ? AZUL : BRANCO));
+  assert.equal(C.prepararLogo(larguissimo).motivo, 'proporcao');
+  const altissimo = quadro(40, 480, (x, y) => (dentro(x, y, 8, 20, 32, 460) ? AZUL : BRANCO));
+  assert.equal(C.prepararLogo(altissimo).motivo, 'proporcao');
+  const pequeno = quadro(16, 16, (x, y) => (dentro(x, y, 4, 4, 12, 12) ? AZUL : BRANCO));
+  assert.equal(C.prepararLogo(pequeno).motivo, 'pequeno');
+  const vazio = quadro(60, 60, () => BRANCO);
+  assert.equal(C.prepararLogo(vazio).motivo, 'vazio');
+  const cheio = quadro(60, 60, (x, y) => (dentro(x, y, 1, 1, 59, 59) ? AZUL : BRANCO));
+  assert.equal(C.prepararLogo(cheio).motivo, 'vazio', 'o desenho ocupa quase tudo: não dá para separar do fundo');
+});
+
+test('prepararLogo: entrada ruim devolve ok false sem lançar', () => {
+  for (const ruim of [null, undefined, {}, { data: [], width: 0, height: 0 }, { data: new Uint8ClampedArray(4), width: 5, height: 5 }, 'x']) {
+    const r = C.prepararLogo(ruim);
+    assert.equal(r.ok, false);
+    assert.equal(typeof r.motivo, 'string');
+  }
+});
+
+test('prepararLogo: recorte folgado (o logo numa quina da imagem) é aparado até o desenho; desenho minúsculo no meio de muito vazio não passa', () => {
+  const folgado = quadro(300, 200, (x, y) => (dentro(x, y, 200, 120, 260, 160) ? AZUL : BRANCO));
+  const r = C.prepararLogo(folgado);
+  assert.equal(r.ok, true, r.motivo);
+  assert.equal(r.quadro.width, 64); assert.equal(r.quadro.height, 44);
+  assert.deepEqual(r.recorte, { x: 198, y: 118, w: 64, h: 44 });
+  const minusculo = quadro(300, 200, (x, y) => (dentro(x, y, 150, 100, 160, 108) ? AZUL : BRANCO));
+  assert.equal(C.prepararLogo(minusculo).motivo, 'vazio', 'menos de 2% da imagem: vazio');
+  const fino = quadro(300, 200, (x, y) => (dentro(x, y, 20, 90, 280, 100) ? AZUL : BRANCO));
+  assert.equal(C.prepararLogo(fino).motivo, 'proporcao', 'depois de aparado vira uma faixa de 264x14: proporção fora');
+});
+
+test('prepararLogo: selo de fundo colorido fica inteiro e opaco (tirar o fundo deixaria só as letras)', () => {
+  const selo = quadro(100, 60, (x, y) => (dentro(x, y, 30, 20, 70, 40) ? BRANCO : AZUL));
+  const r = C.prepararLogo(selo);
+  assert.equal(r.ok, true, r.motivo);
+  assert.deepEqual(r.recorte, { x: 0, y: 0, w: 100, h: 60 });
+  assert.equal(alfaEm(r.quadro, 1, 1), 255, 'o fundo azul do selo continua opaco');
+  assert.equal(alfaEm(r.quadro, 50, 30), 255, 'as letras brancas também');
+  const largoDemais = quadro(480, 40, () => AZUL);
+  assert.equal(C.prepararLogo(largoDemais).ok, false, 'selo colorido comprido demais continua reprovado');
+});
+
+test('prepararLogo: logo comprido num recorte folgado passa depois de aparado (a proporção vale para o desenho, não para a moldura)', () => {
+  const q = quadro(200, 200, (x, y) => (dentro(x, y, 10, 90, 190, 120) ? AZUL : BRANCO));   /* desenho 180x30 = 6:1, moldura 1:1 */
+  const r = C.prepararLogo(q);
+  assert.equal(r.ok, true, r.motivo);
+  assert.ok(r.quadro.width / r.quadro.height <= 6.5);
+});
