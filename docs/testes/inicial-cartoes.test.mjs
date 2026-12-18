@@ -40,7 +40,7 @@ test('marcação que o motor espera em cada cartão: o lugar do desenho, as aç�
 test('textos: os da prévia r10, palavra por palavra', () => {
   assert.equal(visivel(doTipo('site')), 'Sites Fácil de ler no celular do seu cliente. Institucional Landing page Com a sua marca e o seu endereço. Quero o meu site Ver sites');
   assert.equal(visivel(doTipo('conversa')), 'Atendente de IA no seu site Seu site respondendo a qualquer hora. Estamos preparando o teste no nosso próprio site Seu cliente tira dúvidas sem esperar por você. O atendente usa as informações do seu negócio e chama você quando precisa de uma pessoa. Como funciona');
-  assert.equal(visivel(doTipo('medida')), 'Conte o que você precisa Quatro perguntas. Começar');
+  assert.equal(visivel(doTipo('medida')), 'Conte o que você precisa Uma conversa. Começar');
   const passos = secao().match(/<ol[^>]*data-mini-passos[^>]*>[\s\S]*?<\/ol>/)[0];
   assert.deepEqual([...passos.matchAll(/<li>[\s\S]*?<\/li>/g)].map((m) => visivel(m[0].replace(/<b>\d+<\/b>/, ''))),
     ['As partes do site saem do Mini.', 'O prazo entra no calendário.', 'Tudo vira o resumo do seu site.']);
@@ -229,4 +229,14 @@ test('revisão 9: cada botão "Mexer no desenho" aponta para o título do seu ca
   m.w.BZMiniCenas.montar(el);
   const alvo = el.querySelector('.mini-cenas__alvo');
   assert.equal(alvo.getAttribute('aria-describedby'), 'titulo-x');
+});
+
+/* DONO, 18/12/2026: nenhuma promessa de número de perguntas nem de tempo curto para ENTENDER a empresa, em lugar nenhum
+   (a conversa tem as perguntas e o tempo que forem necessários). Prazos em dias úteis e o tempo de GERAR os modelos ficam. */
+test('nenhuma página pública nem o prompt do consultor promete número de perguntas ou tempo curto para entender a empresa', () => {
+  const PROMESSA = /(?<![\p{L}])(?:duas?|tr[eê]s|quatro|cinco|seis|poucas|algumas|\d+)(?:&nbsp;|\s)+perguntas?(?![\p{L}])(?!\s+abertas)|(?:leva|levam|em|s[oó]|apenas)\s+(?:uns\s+|umas\s+)?(?:\d+|um|dois|tr[eê]s|cinco)\s+(?:minutos?|min)\b|bastam\s+perguntas|perguntas\s+bastam/iu;
+  for (const f of ['index.html', 'sites.html', 'automacao.html', 'orcamento.html', 'api/_vendas/consultor.mjs', 'docs/zero/prompt-efetivo.txt']) {
+    const achou = semComentarios(ler(f)).match(PROMESSA);
+    assert.equal(achou, null, f + ' promete: ' + (achou && achou[0]));
+  }
 });
