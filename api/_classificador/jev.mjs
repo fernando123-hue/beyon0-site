@@ -17,7 +17,7 @@ import { PRAZO_EM_LINHA_MS } from './index.mjs';
 import { DADO } from './perguntas.mjs';
 import { traducaoDe } from './jev-fio.mjs';
 
-export const MODELO_JEV = 'jev-1.14.0';   /* (versão fixa, nunca apelido: calibração não sobrevive a troca de modelo) */
+export const MODELO_JEV = 'jev-1.16.0';   /* (versão fixa, nunca apelido: calibração não sobrevive a troca de modelo) */
 export const ENDERECO_JEV = 'https://api.typesafe.ai/v1/systemone';
 export const PRECO_JEV_USD_POR_MILHAO_ENTRADA = 0.042;   /* a saída é grátis */
 /* a versão da TRADUÇÃO para o fio em uso (jev-fio.mjs). O teste fixa o hash do corpo: mudou, suba e meça de novo */

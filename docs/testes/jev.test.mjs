@@ -53,7 +53,7 @@ function semVazar(e) {
 
 test('fio: modelo fixo, state com chave nomeada, noul/choice/score a partir das perguntas congeladas', () => {
   const entrada = corpoDoPedidoJev(pedidoDe());
-  assert.equal(MODELO_JEV, 'jev-1.14.0');
+  assert.equal(MODELO_JEV, 'jev-1.16.0');
   assert.equal(ENDERECO_JEV, 'https://api.typesafe.ai/v1/systemone');
   assert.equal(entrada.model, MODELO_JEV);
   assert.deepEqual(Object.keys(entrada.state), ['mensagem']);
@@ -75,7 +75,7 @@ test('fio: modelo fixo, state com chave nomeada, noul/choice/score a partir das 
 test('fio: o hash do corpo está fixado (mudou a tradução, suba VERSAO_FIO e meça de novo)', () => {
   const corpos = ['saida_do_zero', 'entrada_do_visitante'].map(t => JSON.stringify(corpoDoPedidoJev(pedidoDe(t, 'texto de prova'))));
   assert.equal(VERSAO_FIO, 'fio-2');
-  assert.deepEqual(corpos.map(fnv), ['fdf157c2', '4f40e277']);
+  assert.deepEqual(corpos.map(fnv), ['44712d0c', '5f54b891']);
 });
 
 test('fio: pedido sem o portão de proteção (sem marcadores) é recusado', () => {

@@ -53,7 +53,7 @@ test('fio: fio-1 continua idêntico ao medido em 02/12 e o fio-2 só reescreve a
   assert.deepEqual(VERSOES_DE_FIO, ['fio-1', 'fio-2']);
   assert.equal(VERSAO_FIO, 'fio-2');
   const corpo = (t, fio) => corpoDoPedidoJev(montarPedido(t, 'texto de prova').pedido, { fio });
-  assert.deepEqual(TAREFAS_DE_SINAL.map(t => fnv(JSON.stringify(corpo(t, 'fio-1')))), ['9bee48e5', '93ca0807']);
+  assert.deepEqual(TAREFAS_DE_SINAL.map(t => fnv(JSON.stringify(corpo(t, 'fio-1')))), ['0181cb07', '0de6cdf1']);
   const mudaram = TAREFAS_DE_SINAL.flatMap(t => Object.keys(perguntasDe(t)).filter(n => JSON.stringify(corpo(t, 'fio-1').questions[n]) !== JSON.stringify(corpo(t, 'fio-2').questions[n])));
   assert.deepEqual(mudaram.sort(), REESCRITAS);
   for (const t of TAREFAS_DE_SINAL) {
