@@ -29,6 +29,15 @@ test('saúde: nicho de saúde da sessão, profissão no texto e palavras de saú
     'SAÚDE', 'saude', 'cuido de pacientes com câncer', 'a consulta do convênio', 'tomo remédio']) assert.equal(temSinalDeSaude({ textos: ['oi', t] }), true, t);
 });
 
+test('saúde: caractere invisível no meio da palavra, largura total, hífen suave, "dor" no singular e inglês não escapam; raízes curtas não pegam palavra comum', () => {
+  for (const t of ['tenho cânc​er', 'sa​ude ruim', 'sa­ude', 'ｓａｕｄｅ', 'c⁠ancer', 'tenho dor', 'estou com dor nas costas', 'dor de cabeça',
+    'my health', 'a disease', 'I am sick', 'leucemia', 'minha clínica', 'tive um AVC', 'pressão alta', 'o doutor Paulo',
+    'meu dentista', 'estou com febre', 'um consultório novo', 'peguei gripe', 'minha farmácia', 'tenho asma', 'sou nutricionista', 'transtorno de ansiedade'])
+    assert.equal(temSinalDeSaude({ textos: ['oi', t] }), true, JSON.stringify(t));
+  for (const t of ['o corredor da loja', 'vou dormir cedo', 'o painel de controle', 'pintura de parede', 'avançar no projeto', 'a dorsal da camisa', 'o aidsx', 'quero um site para vender bolos'])
+    assert.equal(temSinalDeSaude({ textos: [t] }), false, t);
+});
+
 test('saúde: só devolve sim ou não (nunca o trecho que casou)', () => {
   for (const r of [temSinalDeSaude({ textos: ['tenho diabetes'] }), temSinalDeSaude({ textos: ['padaria'] })]) assert.equal(typeof r, 'boolean');
 });
@@ -164,4 +173,16 @@ test('só o Jev ligado e sem fábrica do Haiku: nenhuma leitura do Haiku', async
   const b = bancoFalso(), jev = motorFalso({ modelo: MODELO_JEV });
   const r = await montar({ banco: b.banco, criarMotor: () => { throw new Error('o Haiku não devia nascer'); }, criarMotorJev: jev.criar }).observar(TURNO);
   assert.equal(r.chamadas, 2);
+});
+
+test('orçamento de tempo: nenhuma leitura nova começa se o prazo dela estouraria os 28 s do segundo plano (o waitUntil do Worker é ~30 s)', async () => {
+  let t = 0;
+  const agora = () => { const v = t; t += 12000; return v; };
+  const b = bancoFalso(), jev = motorFalso({ modelo: MODELO_JEV }), haiku = motorFalso({ modelo: 'claude-haiku-5-5' }), linhas = [];
+  const r = await montar({ config: { ...JEV_LIGADO, haiku: true }, banco: b.banco, criarMotor: haiku.criar, criarMotorJev: jev.criar, agora, log: l => linhas.push(l) }).observar(TURNO);
+  assert.equal(r.motivo, 'tempo');
+  assert.equal(r.chamadas, 1);
+  assert.ok(JSON.stringify(linhas).includes('tempo do segundo plano'));
+  const rapida = await montar({ config: { ...JEV_LIGADO, haiku: true }, banco: bancoFalso().banco, criarMotor: motorFalso({ modelo: 'claude-haiku-5-5' }).criar, criarMotorJev: motorFalso({ modelo: MODELO_JEV }).criar }).observar(TURNO);
+  assert.equal(rapida.chamadas, 5, 'com o relógio normal nada muda');
 });

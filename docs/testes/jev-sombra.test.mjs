@@ -14,6 +14,7 @@ import { DETECTORES, NICHO_DE_TESTE } from '../../scripts/detectores-do-gabarito
 import { nichoRegulado } from '../../api/_vendas/zero.mjs';
 import { criarRoteador, ROTAS } from '../../cloudflare/rotas.mjs';
 import { resumir } from '../../scripts/jev-sombra-resumo.mjs';
+import './jev.test.mjs';   /* (18/12) o motor do Jev: fica na suíte do CI junto da sombra que o liga */
 import './jev-sombra-jev.test.mjs';   /* (18/12) o Jev como segundo leitor da sombra */
 
 const fnv = s => { let h = 0x811c9dc5; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };

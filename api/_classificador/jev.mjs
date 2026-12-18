@@ -1,7 +1,7 @@
 /* ==========================================================================
-   O MOTOR DO JEV ORIGINAL (TypeSafe, POST /v1/systemone). DESLIGADO por padrão
-   e, hoje, não é chamado por nada no site: só a medição fora da linha
-   (scripts/medir-jev.mjs) e os testes o importam.
+   O MOTOR DO JEV ORIGINAL (TypeSafe, POST /v1/systemone). DESLIGADO por padrão.
+   Só a sombra (sombra.mjs) o liga, em segundo plano, depois da resposta ao visitante;
+   fora dela, só a medição fora da linha (scripts/medir-jev.mjs) e os testes o importam.
    • Mesma porta dos outros motores: { nome, chamar(pedido) } de sinalizar()
      (index.mjs). Ele só dá SINAL: as regras são a base, a política só
      acrescenta cuidado e nenhum modelo escolhe formato, preço ou desconto.
@@ -73,7 +73,7 @@ export function corpoDoPedidoJev(pedido, { fio = VERSAO_FIO } = {}) {
   const traducao = traducaoDe(fio);
   if (!traducao) throw new ErroDoJev('tradução desconhecida');
   const chave = CHAVE_DO_STATE[pedido?.tarefa];
-  if (!chave || typeof pedido.texto !== 'string' || !pedido.texto.startsWith('<<<DADO>>>')) throw new ErroDoJev('pedido sem o portão de proteção');
+  if (!chave || typeof pedido.texto !== 'string' || !pedido.texto.startsWith('<<<DADO>>>') || !pedido.texto.endsWith('<<<FIM>>>')) throw new ErroDoJev('pedido sem o portão de proteção');
   return {
     model: MODELO_JEV,
     state: { [chave]: pedido.texto },

@@ -38,7 +38,9 @@ export const LIMIAR_DA_COMPARACAO = 0.5;
 /* o prazo estourou: o provedor pode ter cobrado; conta a saída máxima (2000 tokens) para o teto não ficar cego */
 const PIOR_CASO_USD = custoUsd(MODELO_DO_MOTOR, { saida: 2000 });
 /* o Jev cobra só a entrada (US$ 0,042 por milhão): um pedido no teto de texto custa bem menos que isto */
-const PIOR_CASO_JEV_USD = 0.0005;
+/* a sombra roda em waitUntil (~30 s no Worker): nenhuma leitura nova começa se o prazo dela estouraria este orçamento total */
+export const ORCAMENTO_DE_TEMPO_MS = 28000;
+const PIOR_CASO_JEV_USD = 0.0013;   /* (texto de 2000 caracteres com as perguntas: custoPorCimaJevUsd dá cerca de US$ 0,00126) */
 
 const numeroEntre = (v, min, max, padrao) => {
   if (typeof v !== 'string' || v.trim() === '') return padrao;
@@ -114,7 +116,7 @@ function alvosDo(turno) {
 
 /* criarMotor(aoMedir) → { nome, modelo, chamar }: um motor por leitura, para o custo medido ser o DESTA leitura */
 export function criarSombra({ config, banco, criarMotor, criarMotorJev: fabricaJev = null, disjuntorDoJev = DISJUNTOR_DO_JEV, disjuntor = DISJUNTOR, disjuntorDoRegistro = DISJUNTOR_DO_REGISTRO, gastoLocal = GASTO_LOCAL, hoje = hojeEmBrasilia,
-  sortear = Math.random, adiar = proximaVolta, log = logPadrao, prazoMs = PRAZO_SOMBRA_MS }) {
+  sortear = Math.random, adiar = proximaVolta, log = logPadrao, prazoMs = PRAZO_SOMBRA_MS, agora = Date.now }) {
   function registroFalhou(e) {
     disjuntorDoRegistro.falhou();
     const abriu = disjuntorDoRegistro.aberto();
@@ -154,6 +156,7 @@ export function criarSombra({ config, banco, criarMotor, criarMotorJev: fabricaJ
   /* turno: { conversaId, visitanteId, requestId, mensagem, textoDoModelo, respostaFinal, nicho }. Nunca rejeita */
   async function observar(turno) {
     let chamadas = 0;
+    const inicio = agora();
     try {
       if (!config?.ligada || !turno) return { chamadas, motivo: 'desligada' };
       await adiar();
@@ -169,6 +172,7 @@ export function criarSombra({ config, banco, criarMotor, criarMotorJev: fabricaJ
         if (leitor.jev && comSaude) continue;
         for (const [tarefa, alvo, texto] of alvosDo(turno)) {
           if (!leitor.aceita(tarefa)) continue;
+          if (agora() - inicio + prazoMs > ORCAMENTO_DE_TEMPO_MS) { log({ evento: 'tempo do segundo plano', nivel: 'info' }); return { chamadas, motivo: 'tempo' }; }
           if (disjuntorDoRegistro.aberto()) return { chamadas, motivo: 'registro fora' };
           if (Math.max(usado, gastoLocal.de(hoje())) >= config.tetoDiaUsd) { log({ evento: 'teto do dia', nivel: 'info' }); return { chamadas, motivo: 'teto' }; }
           chamadas++;
