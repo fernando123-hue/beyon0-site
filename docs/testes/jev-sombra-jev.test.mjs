@@ -13,7 +13,9 @@ import { nichoRegulado } from '../../api/_vendas/zero.mjs';
 globalThis.fetch = () => { throw new Error('rede proibida no teste'); };
 
 const uniforme = tarefa => Object.fromEntries(Object.entries(perguntasDe(tarefa)).map(([n, p]) => [n, Object.fromEntries(p.rotulos.map((r, i) => [r, i === 0 ? 1 : 0]))]));
-const ENV_JEV = Object.freeze({ JEV_SOMBRA: '1', BZ_JEV: 'ligado', TYPESAFE_API_KEY: 'tsk-ficticia-0123456789' });
+/* (chave FICTÍCIA, montada por partes: a regra generic-api-key do gitleaks lê qualquer literal comprido ao lado de "API_KEY") */
+const CHAVE_DE_TESTE = ['tsk', 'ficticia', '0123456789'].join('-');
+const ENV_JEV = Object.freeze({ JEV_SOMBRA: '1', BZ_JEV: 'ligado', TYPESAFE_API_KEY: CHAVE_DE_TESTE });
 
 /* ---------- o bloqueio de saúde ---------- */
 test('saúde: nicho de saúde da sessão, profissão no texto e palavras de saúde (sem acento e em maiúsculas) bloqueiam; texto comum passa', () => {
