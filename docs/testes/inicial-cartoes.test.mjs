@@ -40,7 +40,7 @@ test('marcação que o motor espera em cada cartão: o lugar do desenho, as aç�
 test('textos: os da prévia r10, palavra por palavra', () => {
   assert.equal(visivel(doTipo('site')), 'Sites Fácil de ler no celular do seu cliente. Institucional Landing page Com a sua marca e o seu endereço. Quero o meu site Ver sites');
   assert.equal(visivel(doTipo('conversa')), 'Atendente de IA no seu site Seu site respondendo a qualquer hora. Estamos preparando o teste no nosso próprio site Seu cliente tira dúvidas sem esperar por você. O atendente usa as informações do seu negócio e chama você quando precisa de uma pessoa. Como funciona');
-  assert.equal(visivel(doTipo('medida')), 'Conte o que você precisa Quatro perguntas. Começar');
+  assert.equal(visivel(doTipo('medida')), 'Conte o que você precisa Uma conversa. Começar');
   const passos = secao().match(/<ol[^>]*data-mini-passos[^>]*>[\s\S]*?<\/ol>/)[0];
   assert.deepEqual([...passos.matchAll(/<li>[\s\S]*?<\/li>/g)].map((m) => visivel(m[0].replace(/<b>\d+<\/b>/, ''))),
     ['As partes do site saem do Mini.', 'O prazo entra no calendário.', 'Tudo vira o resumo do seu site.']);
