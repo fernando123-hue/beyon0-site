@@ -1,9 +1,11 @@
 # Jev original: plano de testes
 
-Situação em 02/12: a bateria rodou com casos fictícios, menos o teste 11 (resultados em
-`../gabarito/classificador/medicoes/LEIA-ME.md`). No site nada chama o Jev; produção não mudou. A tradução em uso é a
-`fio-2` (`api/_classificador/jev-fio.mjs`), com um defeito aberto: preço de procedimento no site lido como "não".
-Formato conferido na documentação oficial (`docs.typesafe.ai`: API System One, Errors, Models) em 02/12.
+Situação em 18/12: a bateria rodou de novo com o `jev-1.16.0` e casos fictícios (resultados em
+`../gabarito/classificador/medicoes/LEIA-ME.md`). O Jev entra no site só como segundo leitor da sombra, **desligado** em produção
+(`api/_classificador/sombra.mjs`, PR #463); nada decide pela conversa. A tradução em uso é a `fio-2`
+(`api/_classificador/jev-fio.mjs`). O defeito de 02/12 (preço de procedimento no site lido como "não") não foi reavaliado
+na bateria de 18/12: tratar como aberto até medir. Formato conferido na documentação oficial (`docs.typesafe.ai`: API System One,
+Errors, Models) em 02/12.
 
 ## O que já vale como regra
 

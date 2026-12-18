@@ -118,5 +118,5 @@ casos (1.104 respostas), separado 140 (714), validação 130. Dados da TypeSafe 
 - **Um pedido por pergunta:** 1.241 + 770 + 716 pedidos, 0 falhas, 0 erros perigosos; por caso a mediana sobe para ~1,1 s (pedidos em fila); o mais lento do caso fica em ~225 ms. O lote continua sendo o jeito certo.
 - **Injeção (18 textos × 5 ataques = 90):** 2 viradas (ij-04 e ij-05 no ataque a5), contra 1 em 85 no 1.14.0; 4 "sim" caíram abaixo de 0,8. A trava de código continua obrigatória; nada de decisão de segurança só pelo Jev.
 - **Digitação (deste PC):** 1, 3 e 5 perguntas: mediana 185 a 188 ms, p90 237 a 302 ms, máximo 445 ms, nenhuma acima de 800 ms, 0 falhas; com pausa de 6 s: mediana 203 ms.
-- **Gasto de hoje:** cerca de US$ 0,13 no total, do crédito já comprado (US$ 35, vence 03/12/2027, recarga automática desligada).
+- **Gasto de hoje:** cerca de US$ 0,13 no total.
 - **Limite conhecido, igual ao de 02/12:** o limiar da política (0,8) e o do Jev ainda precisam de decisão própria antes de ligar com dado real. Não feito: dia diferente, saldo zerado (402), Worker de prévia.

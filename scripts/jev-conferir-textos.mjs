@@ -78,6 +78,7 @@ async function principal(argv) {
   if (faltando.length) { console.error('arquivo não encontrado: ' + faltando.map(a => path.basename(a)).join(', ')); return 2; }
   if (!arquivos.length || !(teto > 0) || !(limiar > 0 && limiar < 1)) { console.error('uso: jev-conferir-textos.mjs arquivo.json|md|txt... [--teto US$] [--limiar 0-1]'); return 2; }
   const chave = process.env.TYPESAFE_API_KEY;
+  if (!chave) { console.error('falta a chave: rode por scripts/com-chave.mjs --so TYPESAFE_API_KEY node scripts/jev-conferir-textos.mjs ...'); return 2; }
   const r = await conferirTextos({ arquivos, chave, teto, limiar });
   console.log('Trechos lidos: ' + r.lidos + ' · alertas: ' + r.alertas.length + ' · falhas: ' + r.falhas.length + ' · gasto US$ ' + r.gasto.toFixed(5) + (r.parou ? ' · PAROU: ' + r.parou : ''));
   for (const a of r.alertas) console.log('\n[' + a.arquivo + ' ' + a.onde + '] ' + a.alertas.map(x => x.pergunta + ' ' + x.p).join(', ') + '\n  ' + a.trecho);
