@@ -54,12 +54,15 @@
   var chatModelos = false, chatResumo = false;   /* (parte 2) os modelos e os ajustes DENTRO da conversa: só com o chat limpo e a chave BZ_CHAT_MODELOS (js/orcamento-na-conversa.js) */
   /* o que vai para dentro da conversa: 0 nada, 1 modelos e ajustes (parte 2), 2 e também o resumo e o pagamento (parte 3) */
   function nivelNaConversa() { return chatModelos ? (chatResumo ? 2 : 1) : 0; }
-  var configPronta = API.sessaoConfig().then(function (cfg) { temConsultor = !!(cfg && cfg.consultor); chatLimpo = temConsultor && !!(cfg && cfg.chat_limpo === true); chatModelos = chatLimpo && cfg.chat_modelos === true; chatResumo = chatModelos && cfg.chat_resumo === true; }, function () { temConsultor = false; chatLimpo = false; chatModelos = false; chatResumo = false; })
+  var identidadeLigada = false;
+  var configPronta = API.sessaoConfig().then(function (cfg) { identidadeLigada = !!(cfg && cfg.consultor && cfg.identidade === true); temConsultor = !!(cfg && cfg.consultor); chatLimpo = temConsultor && !!(cfg && cfg.chat_limpo === true); chatModelos = chatLimpo && cfg.chat_modelos === true; chatResumo = chatModelos && cfg.chat_resumo === true; }, function () { temConsultor = false; chatLimpo = false; chatModelos = false; chatResumo = false; })
     .then(function () {
       Toques.configurar({ consultor: temConsultor, chatLimpo: chatLimpo });
+      if (window.BZOrcLogo) window.BZOrcLogo.configurar({ identidade: identidadeLigada, chatLimpo: chatLimpo });   /* (P1a da identidade, js/orcamento-logo.js) */
       verConversa();
       /* a conversa retomada pode ter chegado antes desta resposta: o desenho de cima e o bloco do total entram agora */
       if (chatLimpo && E) { Toques.atualizar(E); extrasNaConversa(); }
+      if (window.BZOrcLogo && E) window.BZOrcLogo.atualizar(E);   /* (o botão do logo também só vale na etapa certa quando o estado chegou antes da configuração) */
     });
   function limpoAtivo() { return chatLimpo && Toques.comConsultor(); }
   /* a classe (css/orcamento-chat-limpo.css esconde botões, barra e radar), o recado de "sem valor automático" no fim da conversa e os detalhes do
@@ -316,6 +319,7 @@
     'o-d-facebook', 'o-d-tiktok', 'o-d-youtube', 'o-d-linkedin', 'o-d-admira', 'o-pag-nome', 'o-pag-sobrenome', 'o-pag-email', 'o-pag-doc', 'o-titular', 'o-pix-codigo'];
   function recomecar() {
     API.esquecer();
+    if (window.BZOrcLogo) window.BZOrcLogo.esquecer();   /* (o logo da conversa anterior não pode aparecer nas prévias da nova) */
     CAMPOS_PESSOAIS.forEach(function (id) { if ($(id)) $(id).value = ''; });
     ['o-aceite', 'o-d-redes-ok', 'o-confirmo', 'o-inicio'].forEach(function (id) { if ($(id)) $(id).checked = false; });
     location.reload();
@@ -465,6 +469,15 @@
   function rascunhoFirme(texto) {
     try { var R = window.BZOrcReacao; return R && typeof R.rascunhoFirme === 'function' ? R.rascunhoFirme(texto) : null; } catch (e) { return null; }
   }
+  /* (P1a da identidade) as cores do logo, tiradas no aparelho, seguem junto da mensagem em respostas.cores (nada mais do logo sai daqui) */
+  function comCoresDoLogo(respostas) {
+    var logo = window.BZOrcLogo ? window.BZOrcLogo.pendentes() : null;
+    if (!logo) return respostas;
+    var r = {}, k;
+    for (k in (respostas || {})) if (Object.prototype.hasOwnProperty.call(respostas, k)) r[k] = respostas[k];
+    r.cores = logo.cores;
+    return r;
+  }
   async function enviar(texto) {
     if (enviando) return false;   /* (Enter repetido não manda dois turnos) */
     limparAviso();
@@ -481,7 +494,7 @@
         return false;
       }
       incerta = null;
-      if (entrouComTexto(velha)) { Toques.entregues(); if ($('o-texto').value === texto) $('o-texto').value = ''; return true; }   /* (o render já redesenhou a conversa com o turno) */
+      if (entrouComTexto(velha)) { Toques.entregues(); if (window.BZOrcLogo) window.BZOrcLogo.entregues(); if ($('o-texto').value === texto) $('o-texto').value = ''; return true; }   /* (o render já redesenhou a conversa com o turno) */
     }
     var antes = visitantesNoServidor(), totalAntes = E ? E.mensagens.length : 0;
     var minha = msg('visitante', texto);
@@ -492,10 +505,11 @@
     /* (Mapa vivo, Enter rápido, 29/11) sem esboço firme, a reação desta frase ainda pode chegar: espera até 1,5 s (js/orcamento-reacao.js) */
     var rasc = rascunhoFirme(texto);
     if (!rasc) rasc = await rascunhoDoEnvio(texto);
-    try { r = await API.mensagem(texto, Toques.pendentes(), rasc); }
+    try { r = await API.mensagem(texto, comCoresDoLogo(Toques.pendentes()), rasc); }
     catch (e) { return await falhaNoEnvio(e, texto, minha, antes); }
     ocupado(false);
     Toques.entregues();   /* (os toques foram junto: as perguntas fixas que faltavam saem de cena) */
+    if (window.BZOrcLogo) window.BZOrcLogo.entregues();   /* (as cores do logo foram junto) */
     /* a conversa no servidor agora tem +2 mensagens; se uma leitura de fundo já a redesenhou, não repete a resposta */
     var esperado = JSON.stringify(totalAntes + 2);
     if (assinaturas.conversa !== esperado) { assinaturas.conversa = esperado; msg('agente', r.resposta || 'Entendi.'); }
@@ -526,6 +540,8 @@
     var gravada = visitantesNoServidor() > antes;
     var respondendo = e.status === 409 && /respondendo/i.test(e.message || '');   /* (a mensagem anterior ainda está com a IA) */
     incerta = !gravada && (repetivel(e) || respondendo) ? { texto: texto, antes: antes } : null;
+    /* o servidor recusou de vez as cores do logo (interruptor desligado ou etapa fechada): elas não podem prender as mensagens seguintes */
+    if (!gravada && window.BZOrcLogo && ((e.status === 400 && /fora da lista/i.test(e.message || '')) || (e.status === 409 && !respondendo))) window.BZOrcLogo.entregues();
     if (!gravada) {
       if (minha.isConnected) minha.remove();
       if (!$('o-texto').value) $('o-texto').value = texto;
@@ -535,6 +551,7 @@
     if (gravada) {
       /* a resposta já está na conversa: nada a refazer. Os toques foram junto, e um valor que veio nesse turno segue a coreografia */
       Toques.entregues();
+      if (window.BZOrcLogo) window.BZOrcLogo.entregues();
       if (E && E.estimativa && Toques.reterValor(E)) coreografiaDoValor()();
       anunciar(ultimaDoAgente());
       return gravada;
@@ -1042,6 +1059,7 @@
     if (window.BZOrcCenaTela) window.BZOrcCenaTela.atualizar(E);   /* o mapa vivo, fase 2 (js/orcamento-cena-tela.js): a cena do lugar na miniatura; só com reacao: true (os módulos vêm sob demanda) */
     var perguntou = window.BZOrcCoerenciaTela ? window.BZOrcCoerenciaTela.atualizar(E) : false;   /* o mapa vivo, fase 4 (js/orcamento-coerencia-tela.js): uma pergunta se o ramo tocado não bate com o texto; só com reacao: true e coerencia no estado */
     if (window.BZOrcIdentidade && !perguntou) window.BZOrcIdentidade.atualizar(E);   /* o mapa vivo, fase 5a (js/orcamento-identidade.js): "É este o seu?" com o endereço que ela escreveu, sem rede; nunca no mesmo render da pergunta de coerência */
+    if (window.BZOrcLogo) window.BZOrcLogo.atualizar(E);   /* o botão do logo só vale enquanto o preço está aberto (P1a da identidade, js/orcamento-logo.js) */
     if (window.BZOrcEscopo) window.BZOrcEscopo.atualizar(E);   /* o radar do escopo (js/orcamento-escopo.js): só lê o estado; sem o módulo a tela segue igual */
     if (window.BZPainel) window.BZPainel.atualizar(E.painel);   /* as peças da conversa: notas, ficha e caso (js/orcamento-painel.js); sem o módulo a tela segue igual */
     extrasNaConversa();

@@ -14,6 +14,7 @@ import { DETECTORES, NICHO_DE_TESTE } from '../../scripts/detectores-do-gabarito
 import { nichoRegulado } from '../../api/_vendas/zero.mjs';
 import { criarRoteador, ROTAS } from '../../cloudflare/rotas.mjs';
 import { resumir } from '../../scripts/jev-sombra-resumo.mjs';
+import './jev-medicao.test.mjs';   /* (18/12) a bateria de medição e o revisor de textos do Jev (entra a bateria por ele) */
 import './jev.test.mjs';   /* (18/12) o motor do Jev: fica na suíte do CI junto da sombra que o liga */
 import './jev-sombra-jev.test.mjs';   /* (18/12) o Jev como segundo leitor da sombra */
 

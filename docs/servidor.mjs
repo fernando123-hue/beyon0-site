@@ -44,6 +44,8 @@ if (process.env.BZ_CHAT_LIMPO_LOCAL === 'ligada') process.env.BZ_CHAT_LIMPO = 'l
 if (process.env.BZ_CHAT_MODELOS_LOCAL === 'ligada') process.env.BZ_CHAT_MODELOS = 'ligado'; else delete process.env.BZ_CHAT_MODELOS;
 /* o resumo e o pagamento na conversa (parte 3): só com os modelos na conversa; BZ_CHAT_RESUMO_LOCAL=ligada liga */
 if (process.env.BZ_CHAT_RESUMO_LOCAL === 'ligada') process.env.BZ_CHAT_RESUMO = 'ligado'; else delete process.env.BZ_CHAT_RESUMO;
+/* a identidade antes dos três modelos (P0 e P1): DESLIGADA no servidor local por padrão; BZ_IDENTIDADE_LOCAL=ligada liga (docs/e2e-logo.mjs) */
+if (process.env.BZ_IDENTIDADE_LOCAL === 'ligada') process.env.BZ_IDENTIDADE = 'ligada'; else delete process.env.BZ_IDENTIDADE;
 delete process.env.SUPABASE_URL;    /* (teste local nunca grava no banco de produção) */
 delete process.env.SUPABASE_CHAVE_SECRETA;
 delete process.env.SUPABASE_CHAVE_PUBLICA;
