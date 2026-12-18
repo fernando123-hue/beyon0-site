@@ -175,3 +175,11 @@ test('apagar a conversa apaga as linhas da sombra dela (a retenção segue a da 
   await local.db.query('delete from app.conversas where id = $1', [c]);
   assert.equal((await linhasDa(c)).length, 0);
 });
+
+test('a linha do Jev (modelo jev-1.16.0, versão do fio) é aceita pelo banco, sem migration nova; fio com frase continua recusado', async () => {
+  const { v, c } = await conversaNova();
+  const doJev = { modelo: 'jev-1.16.0', versoes: { perguntas: 'saida-1', protecao: 'p1', politica: 'pol-1', fio: 'fio-2' }, custo_usd: 0.00002, ms: 190 };
+  assert.equal((await local.rpc('vendas_sombra_registrar', registro(c, v, doJev))).ok, true);
+  assert.ok(await falhaDe(local.rpc('vendas_sombra_registrar', registro(c, v, { ...doJev, versoes: { fio: 'o texto do cliente' } }))));
+  assert.ok(await falhaDe(local.rpc('vendas_sombra_registrar', registro(c, v, { ...doJev, modelo: 'Jev 1.16.0 (TypeSafe)' }))));
+});

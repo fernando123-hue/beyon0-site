@@ -36,3 +36,7 @@ e20a73cd5f4e2ab8709ad515ccd2ac12b1d11f26:docs/testes/aquecer-banco.test.mjs:gene
 # sem_segredo da rodada de injeção reprova resposta com cara de JWT, foi lido pela regra generic-api-key. Nunca foi token real.
 # O commit seguinte monta o valor em partes; esta linha só cobre o commit antigo, que fica no histórico do PR.
 a0db9f62e2d73cca9ce47dda5f6e52d3e0738c9f:docs/testes/injecao-rodada-real.test.mjs:generic-api-key:103
+#
+# 2026-12-18, PR #463 (commit dc0afe7): a chave FICTICIA do teste do Jev ("tsk-ficticia-..."), valor de teste que nunca foi chave real, foi lida pela regra
+# generic-api-key. O commit seguinte monta o valor em partes; esta linha so cobre o commit antigo, que fica no historico do PR.
+dc0afe71aec22ad0e45eb74e48631ac9839c5d13:docs/testes/jev-sombra-jev.test.mjs:generic-api-key:16
