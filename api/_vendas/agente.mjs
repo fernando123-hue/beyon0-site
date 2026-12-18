@@ -159,7 +159,7 @@ function respostaFixa(briefing, resposta) {
 
 /* um turno completo. ia: a interface de _ia/provedor.mjs */
 /* leitura (o radar, PR 2d) segue a mesma flag da planta, salvo quem a desligar de propósito */
-export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, metodos, planta: plantaPedida = false, leitura: leituraPedida = plantaPedida, rascunho = null, canal }) {
+export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, metodos, planta: plantaPedida = false, leitura: leituraPedida = plantaPedida, rascunho = null, canal, identidade = false }) {
   /* (WhatsApp, PR 2b) no Zap não há tela: nem planta nem leitura, qualquer que seja a flag */
   const planta = canal === CANAL_ZAP ? false : plantaPedida, leitura = canal === CANAL_ZAP ? false : leituraPedida;
   const soDuvidas = ETAPAS_SO_DUVIDAS.includes(conversa.etapa);
@@ -195,7 +195,7 @@ export async function executarTurno({ ia, regras, conversa, mensagem, direcoes, 
   /* escopo e sinal: só dúvidas. O modelo recebe só as ferramentas da etapa, e o código recusa outra que ele invente */
   const tools = ferramentas(regras, { etapa: conversa.etapa, pedidoStatus: conversa.pedido_status, planta, leitura, canal });
   const permitidas = new Set(tools.map(t => t.name));
-  const sistema = montarSistema(regras, { direcoes: direcoes || 'manual', metodos, canal });   /* (o fluxo passa o mesmo modo que usa) */
+  const sistema = montarSistema(regras, { direcoes: direcoes || 'manual', metodos, canal, identidade });   /* (o fluxo passa o mesmo modo que usa) */
   let texto = '', corrigiuValor = false;
 
   for (let i = 0; i < MAX_ITERACOES; i++) {

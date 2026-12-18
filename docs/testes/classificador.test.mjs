@@ -3,7 +3,6 @@
    sinalizar(). Spec: docs/specs/2026-10-11-orcamento-sem-ia.md §2 e §8; estudo do JEV (Vault, Pesquisas, 03/11/2026). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { classificar, configClassificador, sinalizar, criarDisjuntor } from '../../api/_classificador/index.mjs';
 import { validarRespostas } from '../../api/_classificador/contrato.mjs';
 import { perguntasDe, hashDasPerguntas, montarPedido, TAREFAS_DE_SINAL, VERSAO_PERGUNTAS } from '../../api/_classificador/perguntas.mjs';
@@ -73,8 +72,10 @@ test('o formato do site vem SEMPRE das regras: um adaptador de modelo passado po
   const r = await classificar('recomendar_pacote', entrada, { adaptadores: { jev: quer, modelo: quer, regras: quer }, cfg: { jev: true } });
   assert.equal(r.motor, 'regras');
   assert.equal(r.dados.formato, 'institucional', 'a tabela explícita decide; o modelo não troca');
-  assert.equal(configClassificador().jev, undefined, 'a chave BZ_JEV não existe mais');
-  assert.ok(!existsSync(new URL('../../api/_classificador/jev.mjs', import.meta.url)), 'o adaptador que devolvia formato saiu');
+  assert.equal(configClassificador().jev, undefined, 'a recomendação do formato não tem interruptor do Jev');
+  /* (18/12: o jev.mjs voltou, agora só como motor de SINAL no contrato de sinalizar(), lido pela sombra; o adaptador que devolvia formato continua fora) */
+  assert.equal((await import('../../api/_classificador/jev.mjs')).jev, undefined, 'o adaptador que devolvia formato saiu');
+  assert.doesNotMatch(readFileSync(new URL('../../api/_classificador/index.mjs', import.meta.url), 'utf8'), /jev\.mjs/, 'a porta do classificador não conhece o motor');
   await assert.rejects(classificar('tarefa_inventada', entrada), /tarefa/);
 });
 

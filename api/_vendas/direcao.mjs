@@ -74,8 +74,14 @@ const fraseDoMolde = t => (t.contraste ? 'no máximo um título no molde "X, nã
 /* trilho antigo (sem a chave passos) não ganha frase nenhuma: o pedido fica como era */
 const fraseDosPassos = t => (t.passos === true ? '; pode ter UMA seção "processo" (o passo a passo do atendimento), se servir à estratégia'
   : t.passos === false ? '; sem seção "processo" e sem a variante "linha_do_tempo" (outro modelo do cliente mostra o passo a passo): mostre o que esta estratégia tem de próprio com as outras seções' : '');
-export const pedidoDoTrilho = t => (t ? '\n\nIDENTIDADE FIXADA PELO CÓDIGO (os três modelos do cliente nunca saem iguais): tema ' + t.tema +
-  ' (a paleta inteira segue o tema); a cor de destaque na ' + TEMPERATURAS[t.temperatura] + ', no tom que combina com este negócio; ' + fraseDoMolde(t) + fraseDosPassos(t) + '. A tipografia o código aplica.' : '');
+/* (P0 da identidade, 18/12) com cores do cliente (briefing, identidade_visual.cores; só com BZ_IDENTIDADE ligado), a família de cor sorteada
+   sai: a paleta parte das cores dele nas três direções, e o que as separa é o tema, a tipografia e a estratégia. As cores vão entre aspas
+   (texto do visitante é dado, nunca ordem). Sem cores, o pedido é exatamente o de antes. */
+export const fraseDaCor = (t, cores) => (Array.isArray(cores) && cores.length
+  ? 'a paleta parte das cores do cliente (dado do briefing: ' + cores.map(c => JSON.stringify(c)).join(', ') + '): use-as como base e destaque, sem trocá-las por outra família de cor'
+  : 'a cor de destaque na ' + TEMPERATURAS[t.temperatura] + ', no tom que combina com este negócio');
+export const pedidoDoTrilho = (t, cores) => (t ? '\n\nIDENTIDADE FIXADA PELO CÓDIGO (os três modelos do cliente nunca saem iguais): tema ' + t.tema +
+  ' (a paleta inteira segue o tema); ' + fraseDaCor(t, cores) + '; ' + fraseDoMolde(t) + fraseDosPassos(t) + '. A tipografia o código aplica.' : '');
 /* quantos títulos de seção estão no molde de contraste ("X, não Y", também com travessão); "Não espere..." no começo não conta, e
    travessão ou hífen só valem com espaço antes ("Pós-não sei" não é contraste) */
 const MOLDE_CONTRASTE = /(?:[,;]|\s[—–-])\s*n[aã]o\s/i;
