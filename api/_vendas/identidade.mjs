@@ -26,7 +26,7 @@ const PALAVRAS_DE_COR = new Set((
 const semAcento = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 function corValida(c) {
-  const texto = c.trim().replace(/\s+/g, ' ');
+  const texto = c.normalize('NFC').trim().replace(/\s+/g, ' ');
   if (HEXADECIMAL.test(texto)) return texto;
   if (!/^[A-Za-z\u00C0-\u00FF -]+$/.test(texto)) return null;
   const palavras = semAcento(texto).replace(/-/g, ' ').split(' ').filter(Boolean);
@@ -41,7 +41,7 @@ export function coresDoCliente(briefing) {
   const vistas = [];
   for (const c of cores) {
     const v = typeof c === 'string' ? corValida(c) : null;
-    if (v && !vistas.includes(v)) vistas.push(v);
+    if (v && !vistas.some(x => x.toLowerCase() === v.toLowerCase())) vistas.push(v);
     if (vistas.length === MAX_CORES) break;
   }
   return vistas;

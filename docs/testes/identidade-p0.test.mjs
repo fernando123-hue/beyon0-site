@@ -141,3 +141,7 @@ test('fila manual: com o interruptor ligado a cor de destaque parte das cores do
     assert.ok(!Object.values(TEMPERATURAS).some(f => lig.includes(f)));
   } finally { if (antes === undefined) delete process.env.BZ_IDENTIDADE; else process.env.BZ_IDENTIDADE = antes; }
 });
+
+test('cores do cliente: acento decomposto (teclado de Mac) vale e hexadecimal repetido sai uma vez', () => {
+  assert.deepEqual(coresDoCliente(briefing(['salma\u0303o'.normalize('NFD').replace('a\u0303o', 'a\u0303o'), '#FFF', '#fff'])), ['salmao', '#FFF']);
+});
