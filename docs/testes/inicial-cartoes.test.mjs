@@ -230,3 +230,13 @@ test('revisão 9: cada botão "Mexer no desenho" aponta para o título do seu ca
   const alvo = el.querySelector('.mini-cenas__alvo');
   assert.equal(alvo.getAttribute('aria-describedby'), 'titulo-x');
 });
+
+/* DONO, 18/12/2026: nenhuma promessa de número de perguntas nem de tempo curto para ENTENDER a empresa, em lugar nenhum
+   (a conversa tem as perguntas e o tempo que forem necessários). Prazos em dias úteis e o tempo de GERAR os modelos ficam. */
+test('nenhuma página pública nem o prompt do consultor promete número de perguntas ou tempo curto para entender a empresa', () => {
+  const PROMESSA = /(?<![\p{L}])(?:duas?|tr[eê]s|quatro|cinco|seis|poucas|algumas|\d+)(?:&nbsp;|\s)+perguntas?(?![\p{L}])(?!\s+abertas)|(?:leva|levam|em|s[oó]|apenas)\s+(?:uns\s+|umas\s+)?(?:\d+|um|dois|tr[eê]s|cinco)\s+(?:minutos?|min)\b|bastam\s+perguntas|perguntas\s+bastam/iu;
+  for (const f of ['index.html', 'sites.html', 'automacao.html', 'orcamento.html', 'api/_vendas/consultor.mjs', 'docs/zero/prompt-efetivo.txt']) {
+    const achou = semComentarios(ler(f)).match(PROMESSA);
+    assert.equal(achou, null, f + ' promete: ' + (achou && achou[0]));
+  }
+});
