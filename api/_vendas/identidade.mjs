@@ -8,22 +8,43 @@
      tem (cores, logo, site, Instagram) e guardar no briefing. Não promete ler nada: logo, site e Instagram são as etapas
      seguintes (P1 a P3) e só mudam o que o Zero diz quando existirem.
    ========================================================================== */
-import { pareceInjecao } from './seguranca.mjs';
 
 export const identidadeLigada = env => !!env && env.BZ_IDENTIDADE === 'ligada';
 
-const MAX_CORES = 6, MAX_CARACTERES = 40;
-const INVISIVEIS = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g;
-const CONTROLE = /[\u0000-\u001f\u007f\u2028\u2029]+/g;
+/* LISTA FECHADA (revisão de segurança, 18/12): a cor entra no pedido como instrução do código, então só passa o que é cor de verdade:
+   código hexadecimal (#RGB ou #RRGGBB) ou até 4 palavras de uma lista de nomes de cor e ligações ("azul marinho", "dourado e preto").
+   Qualquer outra palavra, caractere escondido (tag U+E00xx, soft hyphen, ALM), marca ou pontuação descarta a cor inteira. A heurística
+   pareceInjecao não serve de defesa aqui: o próprio código diz que ela acerta menos da metade. */
+const MAX_CORES = 6, MAX_PALAVRAS = 4;
+const HEXADECIMAL = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const PALAVRAS_DE_COR = new Set((
+  'preto branco cinza prata dourado ouro amarelo laranja vermelho vinho bordo rosa roxo lilas violeta azul verde marrom bege creme nude ' +
+  'turquesa ciano magenta caramelo terracota salmao coral grafite chumbo petroleo marinho royal celeste musgo oliva esmeralda lavanda areia ' +
+  'cobre bronze champanhe mostarda goiaba pessego limao menta rubi safira ametista indigo anil carmim fucsia offwhite off white black gold ' +
+  'silver navy claro escuro forte suave vivo neon pastel fosco bebe agua pink gelo perolado metalico cafe chocolate telha tijolo ferrugem ' +
+  'e com de do da').split(' '));
+const semAcento = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+function corValida(c) {
+  const texto = c.trim().replace(/\s+/g, ' ');
+  if (HEXADECIMAL.test(texto)) return texto;
+  if (!/^[A-Za-z\u00C0-\u00FF -]+$/.test(texto)) return null;
+  const palavras = semAcento(texto).replace(/-/g, ' ').split(' ').filter(Boolean);
+  if (!palavras.length || palavras.length > MAX_PALAVRAS || !palavras.every(p => PALAVRAS_DE_COR.has(p))) return null;
+  if (palavras.every(p => p === 'e' || p === 'com' || p === 'de' || p === 'do' || p === 'da')) return null;
+  return palavras.join(' ');
+}
 
 export function coresDoCliente(briefing) {
   const cores = briefing && typeof briefing === 'object' ? briefing.identidade_visual?.cores : null;
   if (!Array.isArray(cores)) return [];
-  return cores
-    .filter(c => typeof c === 'string')
-    .map(c => c.replace(INVISIVEIS, '').replace(CONTROLE, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_CARACTERES))
-    .filter(c => c && !pareceInjecao(c))
-    .slice(0, MAX_CORES);
+  const vistas = [];
+  for (const c of cores) {
+    const v = typeof c === 'string' ? corValida(c) : null;
+    if (v && !vistas.includes(v)) vistas.push(v);
+    if (vistas.length === MAX_CORES) break;
+  }
+  return vistas;
 }
 
 export const BLOCO_IDENTIDADE = `IDENTIDADE DO NEGÓCIO (para os três modelos terem a cara da empresa)

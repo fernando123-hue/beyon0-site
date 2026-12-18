@@ -784,7 +784,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
           const nicho = nichoReguladoDaSessao({ briefing: p.briefing, mensagens: est.mensagens });
           /* (03/12) o que os modelos não podem prometer (a tabela ativa não vende e este orçamento não cobrou); sem a tabela, nada disso */
           const ativa = await regrasAtivas(banco, CACHE).catch(() => null);
-          const g = await gerarDirecaoGarantida({ ia, briefing: p.briefing, estrategia: p.estrategia, numero: p.numero, fatores: p.fatores, nicho, semente: String(corpo.conversa_id), identidade: identidadeLigada(env),hoje: new Date().toISOString().slice(0, 10), semOferta: naoPrometer(ativa?.regras ?? null, p.fatores),
+          const g = await gerarDirecaoGarantida({ ia, briefing: p.briefing, estrategia: p.estrategia, numero: p.numero, fatores: p.fatores, nicho, semente: String(corpo.conversa_id), identidade: identidadeLigada(env), hoje: new Date().toISOString().slice(0, 10), semOferta: naoPrometer(ativa?.regras ?? null, p.fatores),
             aoCair: ({ etapa, motivo }) => console.error(JSON.stringify({ origem: 'vendas', nivel: 'aviso', request_id: requestId || null, evento: 'degrau da geração caiu', etapa, motivo })) });
           if (g.degrau !== 'opus') console.error(JSON.stringify({ origem: 'vendas', nivel: 'aviso', request_id: requestId || null, evento: 'direção de reserva usada', degrau: g.degrau, motivos: g.motivos }));
           await somarCusto(corpo.conversa_id, vid, g.custo_usd);   /* (antes de gravar: a Opus já cobrou, dê certo ou não a gravação) */
