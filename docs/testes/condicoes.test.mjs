@@ -190,7 +190,7 @@ test('privacidade: cobre o primeiro contato, a busca na web com a Anthropic, o P
   /* 08/12 (dono): o 2º toque. A frase aprovada, inteira, antes da primeira mensagem sair */
   assert.ok(priv.includes('Se você não responder ao nosso e-mail, podemos mandar uma única mensagem de WhatsApp, à mão, ao celular do cadastro.'),
     'a política avisa da mensagem única de WhatsApp a quem não respondeu o e-mail');
-  assert.match(priv, /Última atualização: 10 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
+  assert.match(priv, /Última atualização: 18 de dezembro de 2026/, 'a política de privacidade mostra a data desta mudança');
   /* 03/12: o leitor automático das respostas por e-mail está na política antes de ser ligado */
   for (const trecho of ['um programa da Beyon Zero pode ler a resposta', 'sem inteligência artificial', 'por 90 dias', 'pedir que uma pessoa reveja o que o programa decidiu',
     /* revisão de 03/12: o texto diz o que o código faz, com as exceções, e tudo o que a leitura deixa guardado */
@@ -216,7 +216,8 @@ test('privacidade: não afirma o que o código não faz nem o que o dono ainda n
     [/hospedada na Cloudflare, fora do Google/, 'a parte 4 (prévias) ainda não tem código'],
     [/dois códigos embaralhados|um do número e outro do e-mail/, 'o programa guarda um resumo por contato usado, e nem sempre são dois'],
     [/um código embaralhado do contato usado no envio/, 'com o WhatsApp depois do e-mail são dois contatos, e fica um resumo de cada um'],
-    [/trein/i, 'a opção de treino da Anthropic o dono ainda vai confirmar'],
+    /* (18/12: só a frase da TypeSafe, que vem do contrato dela, pode falar de treino; da Anthropic o dono ainda vai confirmar) */
+    [/(?<!não usa o texto para )trein/i, 'a opção de treino da Anthropic o dono ainda vai confirmar'],
     [/[0-9]+ anos/, 'o prazo legal de guarda de comprovantes não leva número de anos']]) assert.ok(!re.test(priv), 'privacidade ainda diz algo falso: ' + porque);
 });
 
@@ -291,4 +292,22 @@ test('contato público: o JSON-LD da home tem o e-mail do domínio e o Gmail de 
   for (const f of [...paginas, 'api/_vendas/consultor.mjs', 'docs/zero/prompt-efetivo.txt', 'sitemap.xml']) {
     assert.ok(!/contato\.beyon\.zero|@gmail\./i.test(ler(f)), f + ' mostra o Gmail de destino');
   }
+});
+
+/* 18/12 (dono aprovou o texto): o Jev na política antes de ele ler qualquer mensagem real. Só mede, diz o que o portão deixa passar,
+   não afirma "garantias da lei" para a TypeSafe e diz que ela pode guardar o texto sem prazo fixo */
+test('privacidade: o Jev (TypeSafe) aparece inteiro e honesto, e fica fora da frase das garantias da lei', () => {
+  const priv = readFileSync(new URL('../../privacidade.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  for (const trecho of [
+    'Quando a medição do Jev estiver ligada, outro programa de inteligência artificial, o Jev, da TypeSafe AI, também pode ler a sua mensagem e a resposta do consultor.',
+    'Não muda a sua conversa e devolve só um sim ou não, uma nota ou uma opção.',
+    'Nome, endereço, datas e o que você contar do seu negócio podem ir junto.',
+    'não escreva dado de saúde na conversa',
+    'A TypeSafe pode guardar o texto e registros feitos a partir dele, e o contrato dela não fixa por quantos dias.',
+    'Medição do Jev sobre a conversa: o legítimo interesse',
+    'A TypeSafe AI (o Jev, explicado em "Monte o seu site") fica fora dessa frase',
+    'não afirmamos que elas sejam as aprovadas pela autoridade brasileira',
+    'Os números e rótulos da medição do Jev ficam ligados à sessão anônima']) assert.ok(priv.includes(trecho), 'falta: ' + trecho);
+  assert.ok(!/TypeSafe[^.]{0,200}garantias previstas/.test(priv), 'a TypeSafe não entra na frase das garantias da lei');
+  assert.ok(!/retenção zero|não guarda o texto depois/i.test(priv), 'não promete retenção zero que a TypeSafe não confirmou');
 });
