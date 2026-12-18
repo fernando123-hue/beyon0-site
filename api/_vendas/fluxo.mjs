@@ -47,6 +47,7 @@ import { criarAcoesDoLink } from './fluxo-link.mjs';
 import { criarAcoesDaPrevia } from './fluxo-previa.mjs';
 import { criarAcoesDoRecado } from './fluxo-recado.mjs';
 import { criarAcoesDaReacao } from './fluxo-reacao.mjs';
+import { criarAcoesDoSite } from './fluxo-site.mjs';   /* (P2 da identidade) ler o site atual: só as cores, nada guardado */
 import { reacaoLigada } from './reacao.mjs';
 import { coerenciaDaConversa } from './coerencia.mjs';
 import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
@@ -250,7 +251,7 @@ const PASSOS_JA_AVISADOS = new Set();
 const MAX_PASSOS_NA_MEMORIA = 500;
 export const esquecerAvisosDePassos = () => PASSOS_JA_AVISADOS.clear();
 
-export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoFreio, requestId, direcoes, env, limitesPedido = PEDIDOS, armazem, sombra = null, segundoPlano = soltar, avisar = avisarDono, avisarDoPasso = avisarDonoPagamento, canal }) {
+export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoFreio, requestId, direcoes, env, limitesPedido = PEDIDOS, armazem, sombra = null, segundoPlano = soltar, avisar = avisarDono, avisarDoPasso = avisarDonoPagamento, canal, leitorDeSite }) {
   /* as direções: geradas pela API na hora (a produção desde 2026-11-15), ou na FILA MANUAL (o dono produz no Claude Code,
      em até 24 horas úteis; a produção de 2026-10-08 a 2026-11-15, e hoje o staging). Os testes passam o modo; o site lê BZ_DIRECOES */
   const modo = direcoes === 'manual' || direcoes === 'api' ? direcoes : 'manual';
@@ -552,6 +553,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
     ...criarAcoesDoLink({ banco, visitante, visitantes, segredoFreio, env }),
     ...criarAcoesDaPrevia({ banco, visitante, estado, env, avisarPasso }),
     ...criarAcoesDoRecado({ banco, visitantes, segredoFreio, env, segundoPlano }),
+    ...criarAcoesDoSite({ env, visitante, donoDaConversa, etapas: CONVERSA_ABERTA, requestId, leitor: leitorDeSite }),
     ...criarAcoesDaReacao({ ia, env, custoDoDia: () => banco('vendas_custo_dia', { org_slug: ORG }).then(d => d.custo_usd), visitante, donoDaConversa, etapas: CONVERSA_ABERTA, gravarChamadas, somarCusto, segundoPlano, requestId, regras: () => regrasAtivas(banco, CACHE) }),
 
     /* começar: cria o visitante anônimo e a conversa, com a origem da visita (das métricas, sem dado pessoal) */

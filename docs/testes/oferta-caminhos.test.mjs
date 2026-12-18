@@ -406,6 +406,7 @@ const PERMITIDO = [
   [/^js\/mapa-ajuste\.js$/, /^(agenda no site|hor[aá]rios livres|marca ali|como chegar|com o mapa|cat[aá]logo no|blog|artigos no site)$/i, 'tabela de peças: não entram fora da oferta (A2)'],
   [/^js\/orcamento-escopo-estado\.js$/, /^(agendamento online|atendente de ia|cat[aá]logo de|blog|outro idioma|com urg[eê]ncia|antes do prazo)$/i, 'rótulos filtrados pela tabela (B4) e leitura de orçamento antigo'],
   [/^js\/orcamento-identidade\.js$/, /^blog$/i, 'lista de terminações de endereço'],
+  [/^api\/_vendas\/site-atual\.mjs$/, /^blog$/i, 'lista de sufixos públicos (blog.br) do leitor do site atual: recusa de endereço, não oferta'],
   [/^api\/_vendas\/(catalogo|oferta|consultor)\.mjs$/, /./, 'nome de item: só sai se a tabela ativa o traz (catálogo e prompt da v7 conferidos abaixo)'],
   [/^api\/_vendas\/(briefing|painel)\.mjs$/, /^(blog|atendente de ia)$/i, 'códigos e rótulos do pedido dela, filtrados pela tabela'],
   [/^(index|sites|orcamento|404)\.html$/, /^atendente de ia$/i, 'o link e a linha do teste (sem compra: conferido acima)'],
