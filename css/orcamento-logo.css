@@ -1,0 +1,36 @@
+/* O LOGO NA CONVERSA (P1a da identidade, js/orcamento-logo.js). Celular primeiro (390 e 320): o botão fica embaixo da caixa, a janela de recorte cabe na tela
+   e as alças são cantos grandes para o dedo. Sem blur e sem brilho: o escurecimento de fora do quadro é uma sombra DURA (sem desfoque), só traço nítido.
+   Nada se move: não há animação aqui. */
+.orc-logo { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: .8rem; }
+.orc-logo[hidden] { display: none; }
+.orc-logo__abrir { min-height: 44px; padding: 0 1rem; border: 1px solid var(--line-hi); border-radius: var(--raio); background: none; color: var(--t1); font: inherit; font-size: var(--fs-s); cursor: pointer; }
+.orc-logo__abrir:hover { border-color: var(--t2); }
+.orc-logo__abrir:focus-visible, .orc-logo__recorte:focus-visible, .orc-logo__tirar:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.orc-logo__dica { flex: 1 1 14rem; color: var(--t2, var(--t3)); font-size: var(--fs-s); }
+
+.orc-logo__dialogo { width: min(92vw, 520px); max-width: min(92vw, 520px); max-height: 92vh; overflow-y: auto; }
+.orc-logo__ajuda { margin: 0 0 .8rem; color: var(--t2, var(--t3)); font-size: var(--fs-s); }
+.orc-logo__palco { width: 100%; margin-bottom: 1rem; text-align: center; }
+.orc-logo__palco[hidden], #o-logo-cores[hidden] { display: none; }
+.orc-logo__quadro { position: relative; display: inline-block; max-width: 100%; overflow: hidden; line-height: 0; border: 1px solid var(--line-hi); }
+.orc-logo__tela { display: block; max-width: 100%; background: var(--s2, #1a1a1a); }
+.orc-logo__recorte { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2px solid var(--ac); box-shadow: 0 0 0 9999px rgb(0 0 0 / .6); cursor: move; touch-action: none; }
+/* (as alças são cantos de 40 px: o dedo acerta; o traço do canto é fino e nítido) */
+.orc-logo__alca { position: absolute; width: 40px; height: 40px; touch-action: none; }
+.orc-logo__alca::after { content: ""; position: absolute; width: 16px; height: 16px; border: 0 solid var(--ac); }
+.orc-logo__alca--nw { left: 0; top: 0; cursor: nwse-resize; }
+.orc-logo__alca--ne { right: 0; top: 0; cursor: nesw-resize; }
+.orc-logo__alca--sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.orc-logo__alca--se { right: 0; bottom: 0; cursor: nwse-resize; }
+.orc-logo__alca--nw::after { left: 4px; top: 4px; border-top-width: 4px; border-left-width: 4px; }
+.orc-logo__alca--ne::after { right: 4px; top: 4px; border-top-width: 4px; border-right-width: 4px; }
+.orc-logo__alca--sw::after { left: 4px; bottom: 4px; border-bottom-width: 4px; border-left-width: 4px; }
+.orc-logo__alca--se::after { right: 4px; bottom: 4px; border-bottom-width: 4px; border-right-width: 4px; }
+
+.orc-logo__lista { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.orc-logo__cor { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .1rem .3rem .5rem; border: 1px solid var(--line-hi); border-radius: var(--raio); }
+.orc-logo__amostra { width: 28px; height: 28px; border: 1px solid var(--line-hi); border-radius: 4px; }
+.orc-logo__codigo { font-family: var(--mono); font-size: var(--fs-s); }
+.orc-logo__tirar { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--t1); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.orc-logo__dialogo .orc-aviso__acoes { display: flex; flex-wrap: wrap; gap: .6rem; }
+.orc-logo__dialogo .orc-aviso__acoes [hidden] { display: none; }

@@ -140,6 +140,7 @@ import './modelos-passos.test.mjs';
 import './identidade-p0.test.mjs';
 import './identidade-fluxo.test.mjs';
 import './identidade-cores.test.mjs';
+import './logo-cores.test.mjs';
 import './banco-ajudante-pedido.test.mjs';
 import './suite-completa.test.mjs';
 

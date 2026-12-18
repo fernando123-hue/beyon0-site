@@ -54,6 +54,7 @@
   <link rel="stylesheet" href="css/orcamento-na-conversa.css" />
   <link rel="stylesheet" href="css/orcamento-chat-limpo.css" />
   <link rel="stylesheet" href="css/orcamento-anotacao.css" />
+  <link rel="stylesheet" href="css/orcamento-logo.css" />
   <link rel="stylesheet" href="css/passagem.css" />
   <link rel="stylesheet" href="css/passagem-destinos.css" />
   <noscript><link rel="stylesheet" href="css/orcamento-semjs.css" /></noscript>
@@ -183,6 +184,35 @@
           <button class="btn btn--primary orc-enviar" type="submit" id="o-enviar">Enviar<svg class="orc-enviar__seta" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3 8h9.5M8.75 4.25 12.5 8l-3.75 3.75"/></svg></button>
         </form>
         <button class="orc-escrever" type="button" id="o-escrever" hidden aria-controls="o-form">Escrever para o Zero</button>
+        <!-- O LOGO (P1a da identidade, js/orcamento-logo.js): só aparece com a identidade ligada no servidor; o arquivo não sai do aparelho -->
+        <div class="orc-logo" id="o-logo" hidden>
+          <button class="orc-logo__abrir" type="button" id="o-logo-abrir">Enviar o logo</button>
+          <span class="orc-logo__dica">Arquivo, foto ou print. Só as cores saem do seu aparelho.</span>
+          <input class="sr-only" type="file" id="o-logo-arquivo" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-label="Escolher a imagem do logo" />
+        </div>
+        <dialog class="orc-dialogo orc-logo__dialogo" id="o-logo-dialogo" aria-labelledby="o-logo-titulo">
+          <h3 id="o-logo-titulo">Recorte só o logo</h3>
+          <p class="orc-logo__ajuda" id="o-logo-ajuda"></p>
+          <div class="orc-logo__palco" id="o-logo-palco">
+            <div class="orc-logo__quadro">
+              <canvas class="orc-logo__tela" id="o-logo-tela" width="1" height="1" aria-hidden="true"></canvas>
+              <div class="orc-logo__recorte" id="o-logo-recorte" tabindex="0" role="group" aria-label="Quadro de recorte do logo">
+                <span class="orc-logo__alca orc-logo__alca--nw" data-canto="nw" aria-hidden="true"></span>
+                <span class="orc-logo__alca orc-logo__alca--ne" data-canto="ne" aria-hidden="true"></span>
+                <span class="orc-logo__alca orc-logo__alca--sw" data-canto="sw" aria-hidden="true"></span>
+                <span class="orc-logo__alca orc-logo__alca--se" data-canto="se" aria-hidden="true"></span>
+              </div>
+            </div>
+          </div>
+          <div id="o-logo-cores" hidden><ul class="orc-logo__lista" id="o-logo-lista"></ul></div>
+          <p class="orc-erro" id="o-logo-erro" role="alert"></p>
+          <div class="orc-aviso__acoes">
+            <button class="btn btn--primary" type="button" id="o-logo-ver">Ver as cores</button>
+            <button class="btn btn--primary" type="button" id="o-logo-usar" hidden>Usar estas cores</button>
+            <button class="btn btn--ghost" type="button" id="o-logo-voltar" hidden>Voltar ao recorte</button>
+            <button class="btn btn--ghost" type="button" id="o-logo-cancelar">Cancelar</button>
+          </div>
+        </dialog>
         <p class="orc-nota orc-voz" id="o-mic-aviso" hidden></p>
         <p class="orc-nota" id="o-conversa-fechada" hidden>A conversa com o Zero ficou registrada acima. Daqui em diante, o seu orçamento segue pelas etapas abaixo.</p>
         <!-- (lapidação 26/11, achado 29) os avisos de baixo da caixa num parágrafo só; a parte da voz aparece com o botão Falar (js/orcamento-voz.js) -->
@@ -799,6 +829,8 @@ Trazer cores ou uma seção de outro modelo conta como um ajuste.</p>
   <script src="js/orcamento-coerencia.js" defer></script>
   <script src="js/orcamento-coerencia-tela.js" defer></script>
   <script src="js/orcamento-identidade.js" defer></script>
+  <script src="js/orcamento-logo-cores.js" defer></script>
+  <script src="js/orcamento-logo.js" defer></script>
   <script src="js/orcamento-cena-tela.js" defer></script>
   <script src="js/orcamento-rolagem.js" defer></script>
   <script src="js/orcamento-palco.js" defer></script>
