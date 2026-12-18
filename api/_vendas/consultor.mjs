@@ -25,6 +25,7 @@ import { ferramentaLeitura, NOME_LEITURA } from './leitura.mjs';
 import { FRASES as FRASE_DO_EXTRA } from './catalogo.mjs';
 import { IDENTIFICACAO_ZAP } from './zero.mjs';
 import { temAdicional, temAtendente, temUrgencia, temMapa } from './oferta.mjs';
+import { BLOCO_IDENTIDADE } from './identidade.mjs';
 
 const ATENDENTE_EM_PREPARO = ' (o atendente de IA, um chat dentro do site do cliente, ainda está em preparo)';
 export const IDENTIDADE = `VOCÊ É O ZERO
@@ -183,8 +184,8 @@ Até a pessoa enviar os detalhes do pedido, se o escopo mudar (mais páginas, ou
    por dia ou por visitante. O texto é o aprovado pelo dono; só as partes que nascem dos dados (a tabela, a urgência, o modo
    das direções, a forma de pagamento) são montadas aqui. Preço em reais nunca entra: o Zero escreve [[total]], [[sinal]] e
    [[restante]] e o código troca pelo número do motor (api/_vendas/zero.mjs → comMarcadores) */
-export function montarSistema(regras, { direcoes = 'api', metodos, canal } = {}) {
-  const site = sistemaDoSite(regras, { direcoes, metodos });
+export function montarSistema(regras, { direcoes = 'api', metodos, canal, identidade = false } = {}) {
+  const site = sistemaDoSite(regras, { direcoes, metodos }) + (identidade === true ? '\n\n' + BLOCO_IDENTIDADE : '');   /* (P0 da identidade: BZ_IDENTIDADE ligado) */
   return canal === CANAL_ZAP ? site + '\n\n' + BLOCO_ZAP : site;
 }
 

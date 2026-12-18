@@ -52,6 +52,7 @@ import { coerenciaDaConversa } from './coerencia.mjs';
 import { entregaLigada, FRASE_DESLIGADA } from '../_material/interruptor.mjs';
 import { avisosHabilitados } from '../_entrega/avisos-automaticos.mjs';
 import { plantaLigada, semChavesDaPlanta, montarPlanta, leituraParaTela } from './planta.mjs';
+import { identidadeLigada } from './identidade.mjs';
 import { avisarDono, avisarDonoPagamento } from '../_aviso.mjs';
 import { respostasParciais, situacaoDeCodigos, ehFalaDoMudar, MOLDE_MUDAR } from './respostas.mjs';
 import { respostasParaBriefingParcial, respostasDoBriefing } from './catalogo.mjs';
@@ -425,7 +426,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
   async function turno(vid, conversaId, est, regras, msg, { respondeDor = false, rascunho = null } = {}) {
     let r;
     try {
-      r = await executarTurno({ ia, direcoes: modo, metodos: pagamentos?.metodos, planta: plantaLigada(env), canal, regras: regras.regras, conversa: { etapa: est.conversa.etapa, turnos: est.conversa.turnos, pedido_status: est.pedido?.status, briefing: est.conversa.briefing, mensagens: est.mensagens, estimativa: est.estimativa }, mensagem: msg, rascunho });
+      r = await executarTurno({ ia, direcoes: modo, metodos: pagamentos?.metodos, planta: plantaLigada(env), identidade: identidadeLigada(env), canal, regras: regras.regras, conversa: { etapa: est.conversa.etapa, turnos: est.conversa.turnos, pedido_status: est.pedido?.status, briefing: est.conversa.briefing, mensagens: est.mensagens, estimativa: est.estimativa }, mensagem: msg, rascunho });
     } catch (e) {
       await somarCusto(conversaId, vid, e && e.custo_usd);   /* (as rodadas pagas antes da falha, de qualquer tipo de erro) */
       if (e instanceof ErroIA) await banco('vendas_registrar_evento', { conversa_id: conversaId, visitante_id: vid, tipo: 'ia_falhou', dados: { motivo: e.motivo } }).catch(() => {});
@@ -783,7 +784,7 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
           const nicho = nichoReguladoDaSessao({ briefing: p.briefing, mensagens: est.mensagens });
           /* (03/12) o que os modelos não podem prometer (a tabela ativa não vende e este orçamento não cobrou); sem a tabela, nada disso */
           const ativa = await regrasAtivas(banco, CACHE).catch(() => null);
-          const g = await gerarDirecaoGarantida({ ia, briefing: p.briefing, estrategia: p.estrategia, numero: p.numero, fatores: p.fatores, nicho, semente: String(corpo.conversa_id), hoje: new Date().toISOString().slice(0, 10), semOferta: naoPrometer(ativa?.regras ?? null, p.fatores),
+          const g = await gerarDirecaoGarantida({ ia, briefing: p.briefing, estrategia: p.estrategia, numero: p.numero, fatores: p.fatores, nicho, semente: String(corpo.conversa_id), identidade: identidadeLigada(env),hoje: new Date().toISOString().slice(0, 10), semOferta: naoPrometer(ativa?.regras ?? null, p.fatores),
             aoCair: ({ etapa, motivo }) => console.error(JSON.stringify({ origem: 'vendas', nivel: 'aviso', request_id: requestId || null, evento: 'degrau da geração caiu', etapa, motivo })) });
           if (g.degrau !== 'opus') console.error(JSON.stringify({ origem: 'vendas', nivel: 'aviso', request_id: requestId || null, evento: 'direção de reserva usada', degrau: g.degrau, motivos: g.motivos }));
           await somarCusto(corpo.conversa_id, vid, g.custo_usd);   /* (antes de gravar: a Opus já cobrou, dê certo ou não a gravação) */
