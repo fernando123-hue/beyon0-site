@@ -16,7 +16,7 @@ const DA_VOZ = ['transcrever'];
 const DO_PRECO = ['extras-sugeridos', 'alternar-extra'];
 /* (mapa vivo, fase 1b) a anotação enquanto a pessoa digita: atrás do interruptor PRÓPRIO, BZ_REACAO; desligado, responde "sem reação" sem chamar nada (docs/testes/reacao.test.mjs) */
 const DA_REACAO = ['reagir'];
-const DA_IDENTIDADE = ['ler-site'];   /* (P2 da identidade: atrás de BZ_IDENTIDADE; desligado devolve { site: null, motivo: 'desligada' }, conferido em site-atual-fluxo.test.mjs) */
+const DA_IDENTIDADE = ['site-ler'];   /* (P2 da identidade: atrás de BZ_IDENTIDADE; desligado devolve { site: null, motivo: 'desligada' }, conferido em site-atual-fluxo.test.mjs) */
 const DA_ENTREGA = ['material-salvar', 'material-reservar', 'material-conferir', 'material-remover', 'material-enviar', 'aviso-email', 'link-pedido', 'sair-do-aparelho', 'outro-aparelho', 'abrir-pedido', 'previa-ajustes', 'previa-aprovar', 'desistir'];
 
 let local, cen;

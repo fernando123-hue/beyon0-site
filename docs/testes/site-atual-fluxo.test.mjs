@@ -1,4 +1,4 @@
-/* A AÇÃO `ler-site` (P2 da identidade, 18/12/2026): a pessoa digita o endereço do site que a empresa tem hoje, o servidor lê só as cores e devolve
+/* A AÇÃO `site-ler` (P2 da identidade, 18/12/2026): a pessoa digita o endereço do site que a empresa tem hoje, o servidor lê só as cores e devolve
    só elas. Nada fica guardado (nem endereço, nem página, nem cor), nada do site vai ao log, e tudo o que dá errado volta como "sem leitura".
    A lista de recusa, a busca e o extrator estão em site-atual.test.mjs; aqui o caminho inteiro pela API, com banco de teste e fetch/DNS de mentira.
    node --test docs/testes/site-atual-fluxo.test.mjs */
@@ -45,11 +45,11 @@ function navegador(env, extra = {}) {
   return { chamar, async iniciar() { const r = await chamar('POST', 'sessao', {}); token = r.corpo.token; return r.corpo.conversa_id; }, semSessao() { token = null; } };
 }
 const briefingDe = async c => (await local.db.query('select briefing from app.conversas where id = $1', [c])).rows[0].briefing;
-const ler = (n, c, endereco) => n.chamar('POST', 'ler-site', { conversa_id: c, endereco });
+const ler = (n, c, endereco) => n.chamar('POST', 'site-ler', { conversa_id: c, endereco });
 
-test('a ação existe só por POST e com o nome ler-site', () => {
-  assert.equal(ACOES.POST['ler-site'], 'lerSite');
-  assert.ok(!('ler-site' in ACOES.GET));
+test('a ação existe só por POST e com o nome site-ler', () => {
+  assert.equal(ACOES.POST['site-ler'], 'lerSite');
+  assert.ok(!('site-ler' in ACOES.GET));
 });
 
 test('desligado (sem BZ_IDENTIDADE): "sem leitura", e nada é buscado', async () => {
@@ -122,4 +122,23 @@ test('ligado: nem o endereço nem o nome do site vão ao log; só o motivo', asy
   const log = linhas.join('\n');
   assert.ok(/leitura do site/.test(log), 'registrou o evento');
   assert.ok(!/marcenaria|exemplo|127\.0\.0\.1|b8860b/i.test(log), 'sem endereço, nome nem cor no log: ' + log.slice(0, 300));
+});
+
+test('ligado: site que barra o leitor volta "bloqueado"; só estilo em outro domínio volta "estilo_externo"', async () => {
+  const bloq = navegador(LIGADA, mundo({ 'https://marcenaria-exemplo.com.br/': new Response('x', { status: 403, headers: HTML }) })), cb = await bloq.iniciar();
+  assert.deepEqual((await ler(bloq, cb, 'marcenaria-exemplo.com.br')).corpo, { site: null, motivo: 'bloqueado' });
+  const pagina = '<html><head><link rel="stylesheet" href="https://cdn.parastorage.com/a.css"></head><body></body></html>';
+  const ext = navegador(LIGADA, mundo({ 'https://marcenaria-exemplo.com.br/': new Response(pagina, { status: 200, headers: HTML }) })), ce = await ext.iniciar();
+  assert.deepEqual((await ler(ext, ce, 'marcenaria-exemplo.com.br')).corpo, { site: null, motivo: 'estilo_externo' });
+});
+
+test('ligado: o mesmo site não é martelado (20 leituras em 10 minutos, de qualquer sessão); endereço inválido não gasta a cota de quem digitou', async () => {
+  const w = mundo({ 'https://martelado-exemplo.com.br/': () => new Response('<html></html>', { status: 200, headers: HTML }) });
+  let ultimo;
+  for (let i = 0; i < 21; i++) { const n = navegador(LIGADA, w), c = await n.iniciar(); ultimo = await ler(n, c, 'martelado-exemplo.com.br'); }
+  assert.deepEqual(ultimo.corpo, { site: null, motivo: 'limite' });
+  assert.equal(w.buscas.length, 20);
+  const um = navegador(LIGADA, mundo(SITE_OK)), c1 = await um.iniciar();
+  for (let i = 0; i < 12; i++) assert.equal((await ler(um, c1, 'http://127.0.0.1/')).corpo.motivo, 'endereco');
+  assert.equal((await ler(um, c1, 'marcenaria-exemplo.com.br')).corpo.motivo, null, 'depois de 12 erros de digitação ainda lê: erro não gasta cota');
 });

@@ -4,13 +4,15 @@
    chamador busca pelo mesmo guarda). Título, texto, atributos e comentários da página nunca saem: não há por onde uma instrução embutida
    ("ignore as instruções…") chegar ao modelo. Nada é executado nem aberto: só varredura de texto.
    • Sem DOM e sem regex que dê backtracking: blocos e comentários são cortados com indexOf (linear), as cores por regex de classe simples.
-     Entrada limitada a 600 mil caracteres; script, noscript, textarea, template, svg e comentário saem ANTES de qualquer leitura.
+     Entrada limitada a 500 mil caracteres; script, noscript, textarea, template, svg e comentário saem ANTES de qualquer leitura.
    • url(...), @import e comentários de CSS não contam (e nada neles é seguido).
    • Peso: theme-color > variável de marca (--primary, --brand, --accent…) > contagem. Cinza, branco e preto ficam de fora (sem identidade).
+   • O padrão das plataformas não é cor do site: variáveis --wp--, --bs-, --tw-, --swiper- e --fa- não contam, e a paleta de fábrica do WordPress só vale se
+     o site a declarar como marca. Lacunas conhecidas (ficam para depois): nomes de cor (red), oklch() e hsl sem a palavra hsl (padrão shadcn) não são lidos.
    ========================================================================== */
 import { nomeDeSiteValido, mesmoSite } from './site-atual.mjs';
 
-const MAX_ENTRADA = 600000, MAX_CSS = 400000, MAX_CORES = 6, MAX_FOLHAS = 2, MAX_MARCA = 2000;
+const MAX_ENTRADA = 500000, MAX_CSS = 400000, MAX_CORES = 6, MAX_FOLHAS = 2, MAX_MARCA = 600;
 const PERTO = 28;   /* distância RGB abaixo da qual duas cores são "a mesma" */
 const PESO_TEMA = 1000, PESO_VAR = 500, PESO_ICONE = 300;
 const NOME_DE_MARCA = /(primary|brand|accent|main|theme|marca|principal|destaque|highlight|cta|color-?1\b|cor-?1\b)/i;
@@ -52,7 +54,9 @@ const limpar = html => ['script', 'noscript', 'textarea', 'template', 'svg', 'if
   .reduce((s, tag) => tirarBloco(s, tag), cortar(texto(html), '<!--', '-->'));
 
 /* as tags soltas (<meta …>, <link …>) como listas de atributos: fatia curta, regex simples */
-const ATRIBUTO = /([a-z][a-z0-9:_-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+/* (revisão de segurança, 18/12: o nome do atributo é limitado e só começa onde o caractere anterior não é de nome; sem isso a mesma regex era quadrática
+   numa tag de 2 mil letras: 2 a 4 s de CPU por página hostil) */
+const ATRIBUTO = /(?<![a-z0-9:_-])([a-z][a-z0-9:_-]{0,39})\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
 function tagsDe(s, tag) {
   const baixa = minusculas(s), saida = [];
   let i = 0;
@@ -106,12 +110,33 @@ function coresEm(s) {
   return saida;
 }
 const somar = (mapa, hex, peso) => mapa.set(hex, (mapa.get(hex) || 0) + peso);
+/* a paleta de fábrica do WordPress (editor de blocos): vem em todo site e não diz nada da marca, a não ser que o site a declare como marca */
+const PALETA_WORDPRESS = new Set(['#cf2e2e', '#ff6900', '#fcb900', '#7bdcb5', '#00d084', '#8ed1fc', '#0693e3', '#abb8c3', '#9b51e0', '#f78da7']);
+const PREFIXOS_PADRAO = ['--wp--', '--bs-', '--tw-', '--swiper-', '--fa-'];
+/* tira do CSS as declarações de variável das plataformas (até ; ou }), em passada única por prefixo */
+function tirarVariaveisPadrao(css) {
+  let s = css;
+  for (const p of PREFIXOS_PADRAO) {
+    let saida = '', i = 0;
+    for (let n = 0; n < 5000; n++) {
+      const a = s.indexOf(p, i);
+      if (a < 0) break;
+      saida += s.slice(i, a);
+      const limite = Math.min(s.length, a + 400);
+      let f = a;
+      while (f < limite && s[f] !== ';' && s[f] !== '}') f++;
+      i = f < limite && s[f] === ';' ? f + 1 : f;
+    }
+    s = saida + s.slice(i);
+  }
+  return s;
+}
 
 /* o CSS sem o que não vale: comentário e url(...) (a cor dentro de um endereço não é cor) */
 const cssLimpo = css => cortar(cortar(texto(css).slice(0, MAX_CSS), '/*', '*/'), 'url(', ')');
 
 function pesarCss(css, mapa) {
-  const c = cssLimpo(css);
+  const c = tirarVariaveisPadrao(cssLimpo(css));
   for (const hex of coresEm(c)) somar(mapa, hex, 1);
   /* variáveis de marca: --primary, --brand-color, --accent… */
   let i = 0;
@@ -130,7 +155,8 @@ function pesarCss(css, mapa) {
 
 /* o mapa de pesos -> até 6 cores, do maior peso, sem cinza e sem quase repetidas */
 function escolher(mapa) {
-  const ordenadas = [...mapa.entries()].filter(([hex]) => !semIdentidade(hex)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  /* (empate pela ordem em que apareceram: o sort é estável e o Map guarda a ordem de inserção) */
+  const ordenadas = [...mapa.entries()].filter(([hex, peso]) => !semIdentidade(hex) && !(PALETA_WORDPRESS.has(hex) && peso < PESO_VAR)).sort((a, b) => b[1] - a[1]);
   const saida = [];
   for (const [hex] of ordenadas) {
     if (saida.some(x => distancia(x, hex) < PERTO)) continue;
@@ -153,22 +179,30 @@ export function juntarCores(listas) {
 }
 
 /* ---------- os arquivos de estilo do MESMO site ---------- */
-export function folhasDeEstilo(html, base) {
+/* as pistas do nome: o CSS do tema vem antes do que é de biblioteca (WordPress põe block-library e classic-theme-styles primeiro no HTML) */
+const FOLHA_DE_BIBLIOTECA = /block-library|wp-includes|classic-theme|bootstrap|normalize|reset|font-?awesome|dashicons|googleapis|fonts?[./_-]|swiper|slick|owl\.|animate|aos\.|lightbox|jquery|admin-bar|emoji|elementor-icons|woocommerce-(?:layout|smallscreen)/i;
+const FOLHA_DO_TEMA = /style|main|theme|app|global|custom|site|estilo|tema/i;
+
+/* o HTML JÁ limpo -> { folhas: até 2 do mesmo site, melhores primeiro; externas: quantas outras (https, nome público) foram deixadas de fora por serem de OUTRO domínio } */
+function analisarFolhas(s, base) {
   let b;
-  try { b = new URL(base); } catch { return []; }
-  const saida = [];
-  for (const t of tagsDe(limpar(html), 'link')) {
+  try { b = new URL(base); } catch { return { folhas: [], externas: 0 }; }
+  const boas = [];
+  let externas = 0;
+  for (const t of tagsDe(s, 'link')) {
     if (!/(^|\s)stylesheet(\s|$)/i.test(t.rel || '') || !t.href || t.href.length > 600) continue;
     let u;
     try { u = new URL(t.href, b); } catch { continue; }
-    if (u.protocol !== 'https:' || u.username || u.password || u.port) continue;
-    if (!nomeDeSiteValido(u.hostname).ok || !mesmoSite(u.hostname, b.hostname)) continue;
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || !nomeDeSiteValido(u.hostname).ok) continue;
+    if (!mesmoSite(u.hostname, b.hostname)) { externas++; continue; }
     const url = u.origin + u.pathname;
-    if (!saida.includes(url)) saida.push(url);
-    if (saida.length === MAX_FOLHAS) break;
+    if (boas.some(x => x.url === url)) continue;
+    boas.push({ url, i: boas.length, pontos: (FOLHA_DO_TEMA.test(u.pathname) ? 1 : 0) - (FOLHA_DE_BIBLIOTECA.test(u.pathname) ? 1 : 0) });
   }
-  return saida;
+  const folhas = boas.sort((x, y) => y.pontos - x.pontos || x.i - y.i).slice(0, MAX_FOLHAS).map(x => x.url);
+  return { folhas, externas };
 }
+export const folhasDeEstilo = (html, base) => analisarFolhas(limpar(html), base).folhas;
 
 /* um arquivo de estilo -> até 6 cores */
 export function extrairDoCss(css) {
@@ -177,11 +211,12 @@ export function extrairDoCss(css) {
   return escolher(mapa);
 }
 
-/* a página -> { cores, folhas }: só cores #rrggbb e os endereços (do mesmo site) dos arquivos de estilo */
+/* a página -> { cores, folhas, externas }: só cores #rrggbb, os endereços (do mesmo site) dos arquivos de estilo e quantos outros ficaram de fora por serem de outro domínio */
 export function extrairDoHtml(html, base) {
   const s = limpar(html), mapa = new Map();
   for (const m of tagsDe(s, 'meta')) {
     const nome = String(m.name || '').toLowerCase();
+    if (/dark/i.test(m.media || '')) continue;   /* (o theme-color do modo escuro não é a cor da marca) */
     if ((nome === 'theme-color' || nome === 'msapplication-tilecolor') && m.content) for (const hex of coresEm(m.content.slice(0, 80))) somar(mapa, hex, nome === 'theme-color' ? PESO_TEMA : PESO_ICONE);
   }
   for (const m of tagsDe(s, 'link')) if (/mask-icon/i.test(m.rel || '') && m.color) for (const hex of coresEm(String(m.color).slice(0, 80))) somar(mapa, hex, PESO_ICONE);
@@ -200,5 +235,6 @@ export function extrairDoHtml(html, base) {
     i = f + 7;
   }
   pesarCss(css, mapa);
-  return { cores: escolher(mapa), folhas: base ? folhasDeEstilo(s, base) : [] };
+  const f = base ? analisarFolhas(s, base) : { folhas: [], externas: 0 };
+  return { cores: escolher(mapa), folhas: f.folhas, externas: f.externas };
 }

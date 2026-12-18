@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enderecoDoSite, ipPublico, mesmoSite } from '../../api/_vendas/site-atual.mjs';
-import { extrairDoHtml, extrairDoCss, folhasDeEstilo } from '../../api/_vendas/site-atual-extrator.mjs';
-import { buscarSite } from '../../api/_vendas/site-atual-busca.mjs';
+import { extrairDoHtml, extrairDoCss, folhasDeEstilo, juntarCores } from '../../api/_vendas/site-atual-extrator.mjs';
+import { buscarSite, resolverPublico } from '../../api/_vendas/site-atual-busca.mjs';
 
 /* ---------- o endereço ---------- */
 test('enderecoDoSite: aceita nome de site e normaliza para https, sem usuário, porta, consulta nem âncora', () => {
@@ -172,7 +172,7 @@ test('buscarSite: resposta enorme é cortada no limite (não lê além) e erro d
   for (const status of [400, 401, 403, 404, 410, 429, 500, 503]) {
     const e = robo({ 'https://empresa.com.br/': new Response('x', { status, headers: HTML }) });
     const o2 = await buscarSite('https://empresa.com.br/', e);
-    assert.equal(o2.ok, false, String(status)); assert.equal(o2.motivo, 'status');
+    assert.equal(o2.ok, false, String(status)); assert.equal(o2.motivo, [401, 403, 429].includes(status) ? 'bloqueado' : 'status');
   }
 });
 
@@ -233,7 +233,7 @@ test('extrairDoHtml: script, comentário, atributo de dado e texto da página N�
   for (const fora of ['#ff0000', '#00ff00', '#0000ff', '#ff00ff']) assert.ok(!r.cores.includes(fora), 'fora: ' + fora);
   const saida = JSON.stringify(r);
   assert.ok(!/ignore|instru|chave|R\$/i.test(saida), 'nenhum texto da página na saída: ' + saida);
-  assert.deepEqual(Object.keys(r).sort(), ['cores', 'folhas']);
+  assert.deepEqual(Object.keys(r).sort(), ['cores', 'externas', 'folhas']);
 });
 
 test('extrairDoHtml e extrairDoCss: entrada ruim, gigante ou binária não quebra nem trava', () => {
@@ -266,4 +266,75 @@ test('folhasDeEstilo: até 2 arquivos de estilo do MESMO site, https, sem usuár
   assert.deepEqual(folhasDeEstilo(html, 'https://empresa.com.br/').length <= 2, true);
   assert.deepEqual(folhasDeEstilo('<link rel=stylesheet href=/s.css>', 'https://empresa.com.br/a/b'), ['https://empresa.com.br/s.css']);
   assert.deepEqual(folhasDeEstilo(null, 'https://empresa.com.br/'), []);
+});
+
+/* ---------- revisões de 18/12 (segurança e técnica) ---------- */
+test('extrairDoHtml: tag de 2 mil letras repetida não trava a CPU (a regex de atributo era quadrática: 2 a 4 segundos por página hostil)', () => {
+  const t0 = Date.now();
+  extrairDoHtml('<meta ' + 'a'.repeat(1990) + '>'.padEnd(2, '>') + ('<meta ' + 'a'.repeat(1990) + '>').repeat(250), 'https://empresa.com.br/');
+  extrairDoHtml(('<link rel=stylesheet href=/a.css ' + 'a'.repeat(1990) + '>').repeat(250), 'https://empresa.com.br/');
+  extrairDoHtml(('<link ' + 'a'.repeat(40000)).repeat(12), 'https://empresa.com.br/');
+  assert.ok(Date.now() - t0 < 700, 'rápido: ' + (Date.now() - t0) + ' ms');
+  const normal = extrairDoHtml('<link rel="stylesheet" href="/s.css"><meta name="theme-color" content="#336699">', 'https://empresa.com.br/');
+  assert.deepEqual(normal.folhas, ['https://empresa.com.br/s.css']); assert.deepEqual(normal.cores, ['#336699']);
+});
+
+test('extrairDoHtml: o padrão do WordPress não é a cor do site (a marca fica na frente)', () => {
+  const wp = '<style id="global-styles-inline-css">:root{--wp--preset--color--vivid-red:#cf2e2e;--wp--preset--color--vivid-cyan-blue:#0693e3;--wp--preset--color--vivid-purple:#9b51e0;--wp--preset--gradient--x:linear-gradient(135deg,#7adcb4 0%,#00d082 100%)}.has-vivid-red-color{color:#cf2e2e}.btn{background:#8a2be2}.btn:hover{background:#8a2be2}</style>';
+  const r = extrairDoHtml(wp);
+  assert.equal(r.cores[0], '#8a2be2');
+  for (const padrao of ['#cf2e2e', '#0693e3', '#9b51e0', '#00d082']) assert.ok(!r.cores.includes(padrao), padrao);
+  const declarada = extrairDoHtml('<style>:root{--primary:#0693e3}</style>');
+  assert.deepEqual(declarada.cores, ['#0693e3'], 'se o site declara a cor de fábrica como marca, ela vale');
+  const bs = extrairDoHtml('<style>:root{--bs-blue:#0d6efd;--bs-primary:#0d6efd}.a{color:#aa3300}</style>');
+  assert.deepEqual(bs.cores, ['#aa3300']);
+});
+
+test('extrairDoHtml: theme-color do modo escuro não vale, e o empate fica na ordem em que apareceu', () => {
+  const r = extrairDoHtml('<meta name="theme-color" content="#0b5fff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a0a23" media="(prefers-color-scheme: dark)">');
+  assert.deepEqual(r.cores, ['#0b5fff']);
+  const empate = extrairDoHtml('<style>.a{color:#cc3300}.b{color:#0033cc}</style>');
+  assert.deepEqual(empate.cores, ['#cc3300', '#0033cc'], 'mesmo peso: a primeira que apareceu vem primeiro');
+});
+
+test('hsl vira o hex certo; #rrggbbaa e #rgba são ignorados; juntarCores revezam as fontes', () => {
+  assert.deepEqual(extrairDoCss('.a{color:hsl(210,80%,45%)}'), ['#1773cf']);
+  assert.deepEqual(extrairDoCss('.a{color:#ff000080}.b{color:#f008}'), []);
+  assert.deepEqual(juntarCores([['#aa0000', '#00aa00'], ['#0000aa', '#aaaa00'], []]), ['#aa0000', '#0000aa', '#00aa00', '#aaaa00']);
+  assert.deepEqual(juntarCores([['#aa0000'], ['#aa0101']]), ['#aa0000'], 'quase igual conta uma vez');
+  assert.deepEqual(juntarCores(null), []);
+  assert.deepEqual(juntarCores([['não é cor', 5, null]]), []);
+});
+
+test('folhasDeEstilo: o CSS do tema vem antes do que é de biblioteca; e extrairDoHtml conta as folhas de outro domínio', () => {
+  const html = '<link rel="stylesheet" href="/wp-includes/css/dist/block-library/style.min.css"><link rel="stylesheet" href="/wp-content/themes/x/classic-theme-styles.css">' +
+    '<link rel="stylesheet" href="/wp-content/themes/x/style.css"><link rel="stylesheet" href="https://cdn.parastorage.com/a.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css?x">';
+  assert.deepEqual(folhasDeEstilo(html, 'https://empresa.com.br/'), ['https://empresa.com.br/wp-content/themes/x/style.css', 'https://empresa.com.br/wp-includes/css/dist/block-library/style.min.css']);
+  assert.equal(extrairDoHtml(html, 'https://empresa.com.br/').externas, 2);
+  assert.equal(extrairDoHtml('<link rel="stylesheet" href="/a.css">', 'https://empresa.com.br/').externas, 0);
+});
+
+test('buscarSite: redirecionamento mantém a consulta (?lang=pt), mas o mesmo endereço de novo é laço; 401, 403 e 429 são "bloqueado"', async () => {
+  const r = robo({ 'https://empresa.com.br/': redirecao('/?lang=pt'), 'https://empresa.com.br/?lang=pt': resp('<html>ok</html>') });
+  const o = await buscarSite('https://empresa.com.br/', r);
+  assert.equal(o.ok, true); assert.equal(o.url, 'https://empresa.com.br/?lang=pt');
+  const laco = robo({ 'https://empresa.com.br/': redirecao('/') });
+  assert.equal((await buscarSite('https://empresa.com.br/', laco)).motivo, 'redirecionamento');
+  for (const status of [401, 403, 429]) {
+    const b = robo({ 'https://empresa.com.br/': new Response('x', { status, headers: HTML }) });
+    assert.equal((await buscarSite('https://empresa.com.br/', b)).motivo, 'bloqueado', String(status));
+  }
+  const queryGrande = robo({ 'https://empresa.com.br/': redirecao('/?' + 'a'.repeat(300)), 'https://empresa.com.br/': redirecao('/?' + 'a'.repeat(300)) });
+  assert.equal((await buscarSite('https://empresa.com.br/', queryGrande)).ok, false);
+});
+
+test('resolverPublico: se A ou AAAA falhar, a consulta inteira falha (o fetch podia usar o endereço que ficou sem conferir)', async () => {
+  const resposta = ips => ({ ok: true, json: async () => ({ Answer: ips.map(data => ({ type: data.includes(':') ? 28 : 1, data })) }) });
+  const ok = await resolverPublico('empresa.com.br', async url => (url.includes('type=AAAA') ? resposta(['2606:4700::1']) : resposta(['93.184.216.34'])));
+  assert.deepEqual(ok.sort(), ['2606:4700::1', '93.184.216.34']);
+  await assert.rejects(resolverPublico('empresa.com.br', async url => { if (url.includes('type=AAAA')) throw new Error('dns'); return resposta(['93.184.216.34']); }));
+  await assert.rejects(resolverPublico('empresa.com.br', async url => (url.includes('type=A&') || url.endsWith('type=A') ? { ok: false } : resposta(['::1']))));
+  assert.deepEqual(await resolverPublico('empresa.com.br', async () => ({ ok: true, json: async () => ({ Status: 3 }) })), [], 'NXDOMAIN: lista vazia (a busca recusa)');
+  assert.deepEqual(await resolverPublico('empresa.com.br', async () => ({ ok: true, json: async () => ({ Answer: [{ type: 5, data: 'outro.com.' }, { type: 1, data: 7 }] }) })), [], 'CNAME e dado que não é texto não viram endereço');
+  assert.equal(ipPublico('192.88.99.1'), false, 'relé 6to4 anycast, desativado');
 });

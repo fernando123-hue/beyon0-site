@@ -65,7 +65,8 @@ export function enderecoDoSite(entrada) {
   if (entrada.length > MAX_ENTRADA) return recusa('tamanho');
   const t = entrada.replace(/^ +| +$/g, '');   /* (só espaços das pontas; quebra de linha, tabulação e nulo no meio ou na ponta são recusados abaixo) */
   if (!t) return recusa('vazio');
-  if (/[\s\u0000-\u001f\u007f-\u009f\\@​-‏‪-‮⁠-⁯﻿]/.test(t)) return recusa('controle');
+  /* controle e invisíveis (U+200B a U+200F, U+202A a U+202E, U+2060 a U+206F, BOM), a barra invertida e o '@' (usuário@, truque host#@outro; custa o caminho raro /@perfil) */
+  if (/[\s\u0000-\u001f\u007f-\u009f\\@\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/.test(t)) return recusa('controle');
   let bruto = t;
   const comEsquema = /^([a-z][a-z0-9+.-]*):\/\//i.exec(t);
   if (comEsquema) {
@@ -105,6 +106,7 @@ function v4Publico(ip) {
   if (a === 172 && b >= 16 && b <= 31) return false;
   if (a === 192 && b === 168) return false;
   if (a === 192 && b === 0 && (c === 0 || c === 2)) return false;
+  if (a === 192 && b === 88 && c === 99) return false;   /* (relé 6to4 anycast, desativado) */
   if (a === 198 && (b === 18 || b === 19)) return false;
   if (a === 198 && b === 51 && c === 100) return false;
   if (a === 203 && b === 0 && c === 113) return false;

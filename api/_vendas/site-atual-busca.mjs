@@ -33,8 +33,9 @@ export async function resolverPublico(host, buscar = globalThis.fetch) {
   }).then(r => (r.ok ? r.json() : Promise.reject(new Error('dns'))))
     .then(j => (Array.isArray(j && j.Answer) ? j.Answer.filter(a => (a.type === 1 || a.type === 28) && typeof a.data === 'string').map(a => a.data) : []));
   const feitas = await Promise.allSettled([consulta('A'), consulta('AAAA')]);
-  if (feitas.every(f => f.status === 'rejected')) throw new Error('dns');
-  return feitas.flatMap(f => (f.status === 'fulfilled' ? f.value : []));
+  /* (revisão de segurança, 18/12) uma das duas consultas falhou = recusa: o fetch podia usar justamente o endereço que ficou sem conferir */
+  if (feitas.some(f => f.status === 'rejected')) throw new Error('dns');
+  return feitas.flatMap(f => f.value);
 }
 
 /* url JÁ normalizada (https) -> { ok:true, url, texto, cortado } | { ok:false, motivo } ; motivo: endereco rede redirecionamento status tipo prazo falha */
@@ -74,10 +75,13 @@ export async function buscarSite(url, opcoes = {}) {
         if (u.protocol !== 'https:') return recusa('redirecionamento');
         const e = enderecoDoSite(u.href);
         if (!e.ok || !mesmoSite(e.host, inicio.host)) return recusa('redirecionamento');
-        atual = e.url;
+        /* a consulta (?lang=pt) é inofensiva e muitos sites só respondem com ela: volta no salto; o mesmo endereço de novo é laço */
+        const proximo = e.url + (u.search && u.search.length <= 200 ? u.search : '');
+        if (proximo === atual) return recusa('redirecionamento');
+        atual = proximo;
         continue;
       }
-      if (r.status !== 200) { soltar(r.body); return recusa('status'); }
+      if (r.status !== 200) { soltar(r.body); return recusa([401, 403, 429].includes(r.status) ? 'bloqueado' : 'status'); }   /* (o site barrou o leitor: a tela diz outra coisa que "não existe") */
       const cab = r.headers.get('content-type') || '';
       if (!TIPOS[tipo].test(cab) || /attachment/i.test(r.headers.get('content-disposition') || '')) {
         soltar(r.body);
