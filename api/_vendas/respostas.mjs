@@ -9,9 +9,17 @@ import R from '../../js/orcamento-rotulos.js';
 import { textoLimpo } from '../_classificador/contrato.mjs';
 import { redigir, pareceInjecao, semInvisiveis } from './seguranca.mjs';
 
-const CAMPOS = new Set(['ramo', 'outro', 'objetivos', 'site_atual', 'material', 'equipe', 'situacao', 'responde']);
+const CAMPOS = new Set(['ramo', 'outro', 'objetivos', 'site_atual', 'material', 'equipe', 'situacao', 'responde', 'cores']);
 const RESPONDE = new Set(['dor']);
-const OUTRO_MAX = 60, SITUACAO_MAX = 6;
+const OUTRO_MAX = 60, SITUACAO_MAX = 6, CORES_MAX = 6;
+/* (P1a da identidade) as cores do logo, tiradas no navegador: só código #RRGGBB, nada de nome nem de texto (lista fechada por formato). O corpo
+   inteiro tem de ser um vetor de strings; qualquer item fora do formato recusa o campo todo. Em minúsculas e sem repetir. */
+const CODIGO_DE_COR = /^#[0-9a-f]{6}$/i;
+const coresDe = v => {
+  if (!Array.isArray(v) || v.length > CORES_MAX) return null;
+  if (!v.every(c => typeof c === 'string' && CODIGO_DE_COR.test(c))) return null;
+  return [...new Set(v.map(c => c.toLowerCase()))];
+};
 const ERRO = 'Resposta fora da lista.';
 
 const temChave = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
@@ -49,6 +57,10 @@ export function respostasParciais(bruto) {
       const l = k === 'objetivos' ? listaDe(R.OBJETIVOS, v, Object.keys(R.OBJETIVOS).length) : listaDe(R.SUGESTOES, v, SITUACAO_MAX);
       if (!l) return { erro: ERRO };
       if (l.length) dados[k] = l;
+    } else if (k === 'cores') {
+      const l = coresDe(v);
+      if (!l) return { erro: ERRO };
+      if (l.length) dados.cores = l;
     } else if (k === 'responde') {
       if (!RESPONDE.has(v)) return { erro: ERRO };
       dados.responde = v;

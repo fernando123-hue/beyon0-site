@@ -164,6 +164,8 @@ function fundirRespostas(briefing, dados) {
   /* a situação tocada também só vale quando muda (o reenvio não desfaz o que o modelo refinou) */
   const situacaoNova = dados.situacao && ordenada(dados.situacao) !== ordenada(tocadas.situacao) ? dados.situacao : null;
   if (situacaoNova) aplicar.situacao = situacaoNova;
+  /* as cores do logo (P1a da identidade): valem quando mudam (outro logo), entram como o resto do que ela tocou e não gastam as mudanças do "Mudar" */
+  if (dados.cores && ordenada(dados.cores) !== ordenada(tocadas.cores)) aplicar.cores = dados.cores;
   const novo = respostasParaBriefingParcial(aplicar, situacaoNova ? situacaoDeCodigos(situacaoNova) : null);
   let b = { ...antes };
   for (const [k, v] of Object.entries(novo)) {
@@ -683,6 +685,8 @@ export function criarFluxo({ banco, ia: iaBase, visitantes, pagamentos, segredoF
       /* (fluxo novo) as respostas tocadas, opcionais: esquema fechado, sem padrão; o erro não repete o valor */
       const resp = corpo?.respostas === undefined || corpo?.respostas === null ? null : respostasParciais(corpo.respostas);
       exigir(!resp || !resp.erro, 400, resp && resp.erro);
+      /* (P1a da identidade) as cores do logo só valem com o interruptor ligado; desligado, o campo é tão desconhecido quanto qualquer outro (400, como hoje) */
+      exigir(!resp || !resp.dados.cores || identidadeLigada(env), 400, 'Resposta fora da lista.');
       const msg = limparMensagem(corpo?.texto);
       exigir(msg, 400, 'Escreva uma mensagem de até 2.000 caracteres.');
       let est = await estado(vid, corpo.conversa_id);
