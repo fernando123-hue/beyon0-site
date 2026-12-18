@@ -15,6 +15,7 @@
    ou retomar a sessão), erro interno genérico (detalhe só no log, sem dado pessoal).
    ========================================================================== */
 import { criarFluxo, traduzirErro } from './_vendas/fluxo.mjs';
+import { identidadeLigada } from './_vendas/identidade.mjs';
 import { criarTransporte, ErroBanco } from './_vendas/transporte.mjs';
 import { aquecerBanco, avisarFalha } from './_vendas/aquecer-banco.mjs';
 import { criarVisitantes } from './_vendas/visitante.mjs';
@@ -112,7 +113,7 @@ export async function atender(request, env, metodo, deps, ctx, opcoes = {}) {
     const transcritorCfg = deps ? deps.transcritor : criarTranscritor(env);
     const consultor = semConsultorLocal ? false : deps ? !!deps.ia : !!(await criarIA(env));
     /* (orçamento no chat, parte 1) chat_limpo só com a chave E o consultor: sem IA a página segue pelos botões. Desligada, o campo nem existe (a resposta é a de hoje) */
-    return responder({ turnstile: cfgTurnstile.siteKey, consultor, voz: !!transcritorCfg, ...(consultor && chatLimpoLigado(env) ? { chat_limpo: true, ...(chatModelosLigado(env) ? { chat_modelos: true, ...(chatResumoLigado(env) ? { chat_resumo: true } : {}) } : {}) } : {}) });
+    return responder({ turnstile: cfgTurnstile.siteKey, consultor, voz: !!transcritorCfg, ...(consultor && identidadeLigada(env) ? { identidade: true } : {}), ...(consultor && chatLimpoLigado(env) ? { chat_limpo: true, ...(chatModelosLigado(env) ? { chat_modelos: true, ...(chatResumoLigado(env) ? { chat_resumo: true } : {}) } : {}) } : {}) });
   }
 
   /* segredoFreio: o HMAC do IP no freio diário (api/_vendas/ip.mjs); um segredo próprio, ou o do servidor do Supabase */

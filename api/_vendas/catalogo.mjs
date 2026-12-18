@@ -175,6 +175,8 @@ export function respostasParaBriefingParcial(d, situacao = null) {
   }
   if (POSSE[d.material]) { b.conteudo = { textos: POSSE[d.material] }; b.identidade_visual = { tem_logo: d.material === 'tenho' }; }
   if (d.site_atual) b.presenca = { site_atual: d.site_atual };
+  /* (P1a da identidade) as cores tiradas do logo: quem manda o logo tem logo, e o que o material já disse sobre ele fica */
+  if (d.cores && d.cores.length) b.identidade_visual = { ...(b.identidade_visual || {}), tem_logo: true, cores: d.cores };
   if (situacao) b.situacao_atual = situacao;
   return b;
 }
