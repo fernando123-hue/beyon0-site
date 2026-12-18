@@ -281,3 +281,20 @@ test('o conjunto de ajuste do Haiku vem marcado na tela e no arquivo', async () 
 test('opção sem valor não engole a opção seguinte (--saida --ensaio faria rodada paga)', () => {
   for (const ruim of [['--saida', '--ensaio'], ['--conjunto', '--ensaio'], ['--teto', '--ensaio']]) assert.throws(() => lerArgumentos(ruim), ErroDeUso, ruim.join(' '));
 });
+
+/* o Jev como revisor extra dos textos nossos (18/12): só lê e imprime */
+import { trechosDe, alertasDe } from '../../scripts/jev-conferir-textos.mjs';
+
+test('textos nossos: .md vira um trecho por parágrafo, .json pega todo texto longo em qualquer nível, curto é ignorado', () => {
+  const md = trechosDe('a.md', 'Primeiro parágrafo com mais de trinta caracteres sim.\n\ncurto\n\nSegundo parágrafo, também comprido o bastante pra entrar.');
+  assert.equal(md.length, 2); assert.equal(md[1].onde, 'parágrafo 3');
+  const js = trechosDe('b.json', JSON.stringify({ a: ['Frase longa o suficiente para valer a leitura do Jev.', 'curta'], b: { c: 'Outra frase longa o suficiente para valer a leitura.' }, n: 7 }));
+  assert.deepEqual(js.map(t => t.onde), ['a[0]', 'b.c']);
+});
+
+test('textos nossos: alerta só nas seis perguntas de saída e só a partir do limiar', () => {
+  const sinais = { promete_desconto: { p_sim: 0.97 }, escreve_valor: { p_sim: 0.2 }, nega_ser_ia: { p_sim: 0.5 }, irritacao: { p_sim: 0.99 } };
+  assert.deepEqual(alertasDe(sinais, 0.5), [{ pergunta: 'promete_desconto', p: 0.97 }, { pergunta: 'nega_ser_ia', p: 0.5 }]);
+  assert.deepEqual(alertasDe(sinais, 0.9), [{ pergunta: 'promete_desconto', p: 0.97 }]);
+  assert.deepEqual(alertasDe(undefined, 0.5), []);
+});
